@@ -276,17 +276,12 @@
     <div id="networkMapShell" class="relative rounded-2xl border border-slate-200 bg-white overflow-hidden h-[calc(100vh-240px)] min-h-[460px]">
       <div id="france-map" aria-label="Carte interactive du réseau de transport du continent"></div>
 
-      <div id="map-hud" class="absolute top-4 left-4 z-[600] hidden"></div>
-
       <div class="absolute bottom-4 left-4 flex flex-col gap-1" id="map-zoom-controls">
         <button type="button" data-action="map-zoom-in" aria-label="Zoom avant" class="w-8 h-8 rounded-lg bg-white border border-slate-200 grid place-items-center hover:bg-slate-50 transition text-slate-600 shadow-sm">
           <i data-lucide="plus" class="w-3.5 h-3.5"></i>
         </button>
         <button type="button" data-action="map-zoom-out" aria-label="Zoom arrière" class="w-8 h-8 rounded-lg bg-white border border-slate-200 grid place-items-center hover:bg-slate-50 transition text-slate-600 shadow-sm">
           <i data-lucide="minus" class="w-3.5 h-3.5"></i>
-        </button>
-        <button type="button" data-action="focus-continent" aria-label="Recentrer sur mon continent" title="Recentrer sur mon continent" class="w-8 h-8 rounded-lg bg-white border border-slate-200 grid place-items-center hover:bg-slate-50 transition text-slate-600 shadow-sm">
-          <i data-lucide="globe-2" class="w-3.5 h-3.5"></i>
         </button>
       </div>
     </div>

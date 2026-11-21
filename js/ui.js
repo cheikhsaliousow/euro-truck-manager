@@ -17,7 +17,7 @@ import {
   formatDuration, formatKm, formatMoney, formatSignedMoney, formatTonnes, formatVolume,
   round
 } from './utils.js';
-import { focusCity, focusContinent, focusMission, invalidateMap, updateTruckPosition } from './map.js';
+import { focusCity, focusMission, invalidateMap, updateTruckPosition } from './map.js';
 import { markNotificationsRead, closeModal, openModal, confirmAction } from './feedback.js';
 import { buyVehicle, selectVehicle, sellVehicle, saleValue, maintenanceCost, maintenanceDueKm, serviceVehicle, attachTrailer, detachTrailer, sellTrailer } from './fleet.js';
 import { speedFactorChanged, saveNow, resetGame } from './persistence.js';
@@ -187,67 +187,6 @@ function renderView() {
   if (S.view === 'flotte') renderFleet();
   if (['plus', 'finance', 'entreprise', 'reglages'].includes(S.view)) renderPlus();
   if (S.view === 'cartes') renderMaps();
-  if (S.view === 'carte') renderMapHud();
-}
-
-/* ────────────────────────── Carte ────────────────────────── */
-
-function renderMapHud() {
-  const hud = document.getElementById('map-hud');
-  if (!hud || !S.truck) return;
-  hud.classList.remove('hidden');
-
-  if (S.mission) {
-    const ratio = Math.round(missionProgress() * 100);
-    const phase = S.mission.phase === 'loading' ? 'Chargement' : 'En route';
-    const image = productImage(S.mission.offer.productName);
-    const hudIcon = image
-      ? `<div class="hud-icon hud-icon--product"><img src="${image}" alt=""></div>`
-      : `<div class="hud-icon">${icon('truck', 'w-4 h-4')}</div>`;
-    hud.innerHTML = `
-      <div class="hud-card">
-        <div class="hud-top">
-          ${hudIcon}
-          <div class="min-w-0">
-            <p class="hud-title">${S.mission.offer.fromName} → ${S.mission.offer.toName}</p>
-            <p class="hud-sub">${phase} · ${formatMoney(S.mission.offer.price)}</p>
-          </div>
-        </div>
-        <div class="hud-body">
-          <div class="hud-line"><span>Progression</span><b id="hud-pct">${ratio} %</b></div>
-          <div class="gauge mt-1.5"><span id="hud-progress" style="width:${ratio}%"></span></div>
-          <div class="hud-line mt-2.5"><span>Distance</span><b>${formatKm(S.mission.offer.distanceKm)}</b></div>
-          <div class="hud-line"><span>Marchandise</span><b>${S.mission.offer.productName || S.mission.offer.cargoLabel}</b></div>
-          <div class="hud-line"><span>Livraison avant</span><b>${formatGameDateTime(S.mission.offer.deadlineAt)}</b></div>
-        </div>
-        <div class="hud-foot">
-          <span class="hud-eta">Arrivée <b id="hud-eta">${formatGameDateTime(S.mission.arriveAt)}</b></span>
-          <button type="button" class="hud-link" data-view="missions">Détail</button>
-        </div>
-      </div>`;
-  } else {
-    const city = currentCity();
-    hud.innerHTML = `
-      <div class="hud-card">
-        <div class="hud-top">
-          <div class="hud-icon">${icon('truck', 'w-4 h-4')}</div>
-          <div class="min-w-0">
-            <p class="hud-title">${city ? city.name : 'Véhicule'}</p>
-            <p class="hud-sub">${S.truck.plate} · ${S.truck.model}</p>
-          </div>
-        </div>
-        <div class="hud-body">
-          <div class="hud-line"><span>Statut</span><b class="text-emerald-700">Disponible</b></div>
-          <div class="hud-line"><span>Offres sur place</span><b>${S.offers.length}</b></div>
-          <div class="hud-line"><span>Trésorerie</span><b>${formatMoney(S.money)}</b></div>
-        </div>
-        <div class="hud-foot">
-          <span class="hud-eta">${formatGameDate()} · ${formatGameTime()}</span>
-          <button type="button" class="hud-link" data-view="missions">Voir les offres</button>
-        </div>
-      </div>`;
-  }
-  renderIcons();
 }
 
 /* ────────────────────────── Missions ────────────────────────── */
@@ -1280,14 +1219,7 @@ export function updateLiveUI() {
   const wallet = document.getElementById('walletAmount');
   if (wallet) wallet.textContent = formatMoney(S.money);
 
-  if (S.view === 'carte' && S.mission) {
-    const ratio = Math.round(missionProgress() * 100);
-    const bar = document.getElementById('hud-progress');
-    const pct = document.getElementById('hud-pct');
-    const eta = document.getElementById('hud-eta');
-    if (bar) bar.style.width = `${ratio}%`;
-    if (pct) pct.textContent = `${ratio} %`;
-    if (eta) eta.textContent = formatGameDateTime(S.mission.arriveAt);
+  if (S.view === 'carte') {
     updateTruckPosition();
   }
 
@@ -1340,7 +1272,6 @@ export function openNotifications() {
 const ACTIONS = {
   'map-zoom-in': () => { if (S.map) S.map.zoomIn(); },
   'map-zoom-out': () => { if (S.map) S.map.zoomOut(); },
-  'focus-continent': () => focusContinent(),
   'notifications-open': () => openNotifications(),
   'modal-close': () => closeModal(),
   'open-history': () => { S.missionTab = 'history'; showView('missions'); },

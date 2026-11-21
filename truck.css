@@ -111,49 +111,10 @@
 .btn-dark:active, .btn-light:active, .btn-danger:active, .btn-amber:active { transform: translateY(1px); }
 .btn-dark:disabled, .btn-amber:disabled, .btn-light:disabled { opacity: .45; cursor: not-allowed; }
 
-/* ── HUD de la carte ── */
-#map-hud { width: min(268px, calc(100% - 32px)); }
+/* ── Carte en plein écran ── */
 @media (min-width: 768px) {
-  /* La barre du haut est fixée au-dessus de la carte en plein écran. */
-  body.map-view #map-hud { top: 72px; }
   body.map-view #map-zoom-controls { bottom: 20px; }
 }
-.hud-card {
-  background: #ffffff;
-  border: 1px solid rgba(226, 232, 240, .95);
-  border-radius: 14px;
-  box-shadow: 0 10px 26px rgba(15, 23, 42, .14);
-  backdrop-filter: blur(14px) saturate(1.05);
-  -webkit-backdrop-filter: blur(14px) saturate(1.05);
-  overflow: hidden;
-}
-.hud-top {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  padding: 10px 12px;
-  border-bottom: 1px solid #eef2f7;
-}
-.hud-icon {
-  width: 30px; height: 30px; border-radius: 9px;
-  display: grid; place-items: center; flex: none;
-  background: #0f172a; color: #fff;
-}
-.hud-icon svg { width: 15px; height: 15px; }
-.hud-title { font-size: 12px; font-weight: 700; color: #0f172a; line-height: 1.15; }
-.hud-sub { font-size: 9px; color: #64748b; margin-top: 2px; }
-.hud-body { padding: 10px 12px; }
-.hud-line { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; font-size: 10px; color: #475569; }
-.hud-line + .hud-line { margin-top: 5px; }
-.hud-line b { color: #0f172a; font-size: 11px; font-variant-numeric: tabular-nums; }
-.hud-foot {
-  display: flex; align-items: center; justify-content: space-between; gap: 8px;
-  padding: 8px 12px; border-top: 1px solid #eef2f7; background: rgba(248, 250, 252, .7);
-}
-.hud-eta { font-size: 9px; color: #64748b; font-weight: 600; }
-.hud-eta b { color: #0f172a; font-variant-numeric: tabular-nums; }
-.hud-link { font-size: 9px; font-weight: 700; color: #b45309; background: none; border: 0; cursor: pointer; }
-.hud-link:hover { text-decoration: underline; }
 
 /* ── Barre de progression ── */
 .gauge {
@@ -579,13 +540,6 @@ body[data-background="missions"] .mission-row.is-active { background: rgba(241, 
 .product-thumb img { width: 88%; height: 88%; object-fit: contain; display: block; }
 .product-thumb--lg { width: 54px; height: 54px; border-radius: 12px; }
 .product-thumb--fallback { color: #94a3b8; background: #f8fafc; }
-
-.hud-icon--product {
-  background: #ffffff !important;
-  border: 1px solid #e2e8f0;
-  padding: 2px;
-}
-.hud-icon--product img { width: 100%; height: 100%; object-fit: contain; display: block; }
 
 .summary-thumb { width: 22px; height: 22px; object-fit: contain; display: inline-block; }
 
