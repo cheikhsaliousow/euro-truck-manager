@@ -18,6 +18,7 @@ import {
   round
 } from './utils.js';
 import { focusCity, focusMission, invalidateMap, updateTruckPosition } from './map.js';
+import { loadRoute } from './routing.js';
 import { markNotificationsRead, closeModal, openModal, confirmAction, toast } from './feedback.js';
 import { buyVehicle, selectVehicle, sellVehicle, saleValue, maintenanceCost, maintenanceDueKm, serviceVehicle, attachTrailer, detachTrailer, sellTrailer } from './fleet.js';
 import { saveNow, resetGame, loadGame } from './persistence.js';
@@ -1232,6 +1233,13 @@ const ACTIONS = {
   'offer-select': (el) => {
     S.selectedOfferId = el.dataset.id;
     renderMissions();
+    /* Précharge l'itinéraire : l'acceptation devient instantanée. */
+    const offer = selectedOffer();
+    const from = currentCity();
+    const to = offer && S.continent && offer.toName
+      ? S.continent.cities.find(city => city.name === offer.toName)
+      : null;
+    if (from && to) loadRoute(from, to, S.truck ? S.truck.speedKmh : 80).catch(() => {});
   },
   'offer-accept': (el) => { acceptOffer(el.dataset.id); },
   'focus-mission': () => { showView('carte'); setTimeout(focusMission, 120); },
