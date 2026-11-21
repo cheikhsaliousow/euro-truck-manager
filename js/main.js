@@ -1,0 +1,42 @@
+/* ============================================================
+   Boucle principale : horloge, missions, sauvegarde.
+   ============================================================ */
+
+import { S } from './store.js';
+import { initUI, updateLiveUI } from './ui.js';
+import { initStart } from './start.js';
+import { saveGame, autosave } from './persistence.js';
+import { advanceRealTime } from './clock.js';
+import { tickMissions, tickMarket } from './missions.js';
+import { invalidateMap, updateTruckPosition } from './map.js';
+
+function boot() {
+  initUI();
+  initStart();
+
+  let last = Date.now();
+  setInterval(() => {
+    const now = Date.now();
+    const delta = now - last;
+    last = now;
+    if (!S.started) return;
+
+    advanceRealTime(delta);
+    tickMissions();
+    tickMarket();
+    updateLiveUI();
+    if (S.mission && S.mission.phase === 'driving') updateTruckPosition();
+    autosave();
+  }, 250);
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') saveGame();
+  });
+  window.addEventListener('beforeunload', () => saveGame());
+  window.addEventListener('resize', invalidateMap);
+
+  /* Accès de debug dans la console du navigateur. */
+  window.ETM = { S };
+}
+
+boot();

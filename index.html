@@ -1,0 +1,670 @@
+﻿<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="screen-orientation" content="landscape">
+<meta name="theme-color" content="#0f172a">
+<script>if (navigator.maxTouchPoints > 0) document.documentElement.classList.add('touch-device');</script>
+<title>Euro Truck Manager</title>
+
+<script src="assets/vendor/tailwind.js"></script>
+<script src="assets/vendor/leaflet/leaflet.js"></script>
+<script src="assets/vendor/protomaps/protomaps-leaflet.js"></script>
+<script src="assets/vendor/lucide.min.js"></script>
+<link href="assets/vendor/fonts.css" rel="stylesheet">
+<link rel="stylesheet" href="assets/vendor/leaflet/leaflet.css">
+<link rel="stylesheet" href="game.css">
+<link rel="stylesheet" href="truck.css">
+</head>
+
+<body class="text-slate-900 min-h-screen map-view">
+
+<div id="appBackground" aria-hidden="true"></div>
+
+<!-- ══════════════ SPLASH STUDIO ══════════════ -->
+<div id="studio-splash" aria-label="Rebellion Dev">
+  <div class="studio-stage">
+    <div class="studio-rule" aria-hidden="true"><i></i><i></i><i></i></div>
+    <p class="studio-name">REBELLION <b>DEV</b></p>
+    <p class="studio-role">If you're not happy, leave.</p>
+  </div>
+</div>
+<script>
+  (function () {
+    const splash = document.getElementById('studio-splash');
+    if (!splash) return;
+    const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const HOLD_MS = reduce ? 1400 : 3200;
+    const FADE_MS = 560;
+    let closed = false;
+    function close() {
+      if (closed) return;
+      closed = true;
+      splash.classList.add('is-done');
+      setTimeout(function () { if (splash.parentElement) splash.remove(); }, FADE_MS);
+    }
+    setTimeout(close, HOLD_MS);
+    const skipAt = performance.now() + 700;
+    function trySkip() { if (performance.now() >= skipAt) close(); }
+    window.addEventListener('pointerdown', trySkip, { once: true });
+    window.addEventListener('keydown', trySkip, { once: true });
+  })();
+</script>
+
+<!-- ══════════════ CHARGEMENT ══════════════ -->
+<div id="boot-screen" role="status" aria-label="Chargement du jeu">
+  <img id="boot-image" src="assets/loading-truck.jpg?v=20261118" alt="" decoding="async" onload="this.classList.add('is-loaded')">
+  <div id="boot-shade"></div>
+  <div id="boot-content">
+    <p class="boot-kicker">Fret · Management</p>
+    <h1 class="boot-title">Euro Truck<br><span>Manager</span></h1>
+    <div class="boot-bar-wrap"><div id="boot-bar"></div></div>
+    <div class="boot-meta"><span id="boot-status">Chargement du jeu</span><span id="boot-pct">0 %</span></div>
+  </div>
+</div>
+<script>
+  (function () {
+    const screen = document.getElementById('boot-screen');
+    const bar = document.getElementById('boot-bar');
+    const pct = document.getElementById('boot-pct');
+    if (!screen || !bar || !pct) return;
+
+    document.documentElement.classList.add('boot-lock');
+    document.body.classList.add('boot-lock');
+
+    let started = false;
+    let poll = 0;
+
+    function close() {
+      screen.classList.add('is-done');
+      document.documentElement.classList.remove('boot-lock');
+      document.body.classList.remove('boot-lock');
+      setTimeout(function () { if (screen.parentElement) screen.remove(); }, 600);
+    }
+
+    function run() {
+      if (started) return;
+      started = true;
+      clearInterval(poll);
+
+      /* La barre avance en CSS, pas en requestAnimationFrame : l'écran se
+         termine même si l'onglet est en arrière-plan. */
+      bar.style.transition = 'width 1.6s cubic-bezier(.22, .8, .2, 1)';
+      requestAnimationFrame(function () { bar.style.width = '100%'; });
+
+      let value = 0;
+      const tick = setInterval(function () {
+        value = Math.min(100, value + 5);
+        pct.textContent = value + ' %';
+        if (value >= 100) clearInterval(tick);
+      }, 80);
+
+      setTimeout(close, 2200);
+    }
+
+    /* L'écran de chargement ne démarre qu'une fois le splash du studio
+       retiré (ou tout de suite si le joueur l'a passé). */
+    if (!document.getElementById('studio-splash')) {
+      run();
+    } else {
+      poll = setInterval(function () {
+        if (!document.getElementById('studio-splash')) run();
+      }, 100);
+      /* Sécurité si le splash ne se retire pas. */
+      setTimeout(run, 8000);
+    }
+  })();
+</script>
+
+<!-- ══════════════ CRÉATION D'ENTREPRISE ══════════════ -->
+<div id="start-screen" class="start-screen fixed inset-0 z-[100] overflow-y-auto">
+  <div class="min-h-full w-full">
+    <div class="start-shell w-full min-h-screen">
+      <main class="start-main w-full max-w-4xl mx-auto min-h-screen p-6 md:p-10 flex flex-col">
+        <div class="flex items-center justify-between mb-6 pb-5 border-b border-slate-100">
+          <div class="flex items-center gap-2.5 rounded-xl bg-white/85 backdrop-blur-md px-3 py-1.5 shadow-sm">
+            <span class="brand-accent" aria-hidden="true"></span>
+            <div>
+              <p class="text-[13px] font-semibold">Euro Truck Manager</p>
+              <p class="text-[9px] text-slate-500">Fret &amp; gestion</p>
+            </div>
+          </div>
+          <span id="start-mobile-step" class="text-[9px] font-semibold text-slate-500"></span>
+        </div>
+
+        <!-- Choix de l'emplacement de sauvegarde -->
+        <div id="start-resume-panel">
+          <p class="text-[9px] font-semibold uppercase tracking-[.2em] text-emerald-700">Vos parties</p>
+          <h2 class="text-[24px] font-semibold text-slate-900 mt-1.5">Choisissez une partie</h2>
+          <p class="text-[11px] text-slate-600 mt-1.5">Trois parties disponibles, chacune indépendante.</p>
+          <div id="start-slots" class="mt-5 flex gap-3 overflow-x-auto pb-1 sm:grid sm:grid-cols-3 sm:overflow-visible"></div>
+        </div>
+
+        <!-- Flux de création -->
+        <div id="start-flow" class="flex-1 flex-col hidden">
+          <div class="flex items-center justify-between gap-3 mb-5">
+            <div>
+              <p class="text-[9px] font-semibold uppercase tracking-[.2em] text-emerald-700">Création d'entreprise</p>
+              <p id="start-step-label" class="text-[10px] text-slate-500 mt-0.5">Étape 1 sur 4</p>
+            </div>
+            <div id="start-progress" class="flex items-center gap-1.5"></div>
+          </div>
+
+          <!-- Étape 1 : continent -->
+          <section id="start-step-1">
+            <h2 class="text-[22px] font-semibold text-slate-900">Votre continent</h2>
+            <p class="text-[11px] text-slate-600 mt-1">La carte, les villes et les missions seront limitées à ce continent.</p>
+            <div class="mt-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3" id="start-continent-list"></div>
+            <p class="text-[9px] text-slate-500 mt-2">Un seul continent par partie : la carte ne montrera que celui-ci.</p>
+          </section>
+
+          <!-- Étape 2 : entreprise + ville -->
+          <section id="start-step-2" class="hidden">
+            <h2 class="text-[22px] font-semibold text-slate-900">Votre entreprise</h2>
+            <p class="text-[11px] text-slate-600 mt-1">Ces informations apparaîtront dans votre espace de gestion.</p>
+            <div class="mt-5 grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="text-[9px] font-semibold uppercase tracking-wider text-slate-500 mb-1 block">Prénom</label>
+                <input id="start-first" type="text" maxlength="30" placeholder="Thomas" data-action="start-field" data-field="firstName" data-action-on="input" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2.5 text-[12px] outline-none focus:border-slate-400">
+              </div>
+              <div>
+                <label class="text-[9px] font-semibold uppercase tracking-wider text-slate-500 mb-1 block">Nom</label>
+                <input id="start-last" type="text" maxlength="30" placeholder="Renard" data-action="start-field" data-field="lastName" data-action-on="input" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2.5 text-[12px] outline-none focus:border-slate-400">
+              </div>
+              <div class="sm:col-span-2">
+                <label class="text-[9px] font-semibold uppercase tracking-wider text-slate-500 mb-1 block">Nom de la compagnie</label>
+                <input id="start-company" type="text" maxlength="40" placeholder="Euro Transit" data-action="start-field" data-field="companyName" data-action-on="input" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2.5 text-[12px] outline-none focus:border-slate-400">
+              </div>
+              <div class="sm:col-span-2">
+                <label class="text-[9px] font-semibold uppercase tracking-wider text-slate-500 mb-1 block">Ville de base</label>
+                <div id="start-city-filters" class="flex flex-wrap gap-1 mb-2"></div>
+                <div class="relative mb-2">
+                  <i data-lucide="search" class="w-3.5 h-3.5 text-slate-500 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                  <input id="start-city-search" type="text" data-action="start-city-search" data-action-on="input" placeholder="Rechercher une ville…" class="w-full bg-white border border-slate-200 rounded-lg pl-8 pr-3 py-2 text-[11px] outline-none focus:border-slate-400">
+                </div>
+                <div id="start-city-list" class="grid grid-cols-2 sm:grid-cols-3 gap-1.5 max-h-72 overflow-y-auto pr-1"></div>
+                <p class="text-[9px] text-slate-500 mt-1.5">Votre camionnette et vos premières missions partiront de cette ville.</p>
+              </div>
+            </div>
+          </section>
+
+          <!-- Étape 3 : camionnette -->
+          <section id="start-step-3" class="hidden">
+            <h2 class="text-[22px] font-semibold text-slate-900">Votre première camionnette</h2>
+            <p class="text-[11px] text-slate-600 mt-1">Elle est incluse dans votre capital de départ. Les autres gammes s'achètent ensuite dans l'onglet Flotte.</p>
+            <div class="mt-5 grid grid-cols-1 sm:grid-cols-2 gap-3 max-h-[48vh] overflow-y-auto pr-1" id="start-vehicle-list"></div>
+            <p class="text-[9px] text-slate-500 mt-2">Vous pourrez acheter d'autres modèles dans l'onglet Flotte une fois votre entreprise lancée.</p>
+          </section>
+
+          <!-- Étape 4 : récapitulatif -->
+          <section id="start-step-4" class="hidden">
+            <h2 class="text-[22px] font-semibold text-slate-900">Prêt à démarrer ?</h2>
+            <p class="text-[11px] text-slate-600 mt-1">Vérifiez la configuration de votre nouvelle entreprise.</p>
+            <div id="start-summary" class="start-subpanel mt-5 rounded-xl p-4 space-y-2"></div>
+            <button type="button" data-action="start-create" class="start-primary mt-4 w-full rounded-xl transition px-4 py-3 text-[12px] font-semibold">Créer mon entreprise</button>
+          </section>
+
+          <p id="start-error" class="mt-3 text-[10px] text-rose-600 hidden"></p>
+
+          <div class="mt-auto pt-5 flex items-center justify-between gap-2">
+            <button type="button" id="start-back" data-action="start-back" class="start-secondary rounded-lg transition px-4 py-2.5 text-[11px] font-semibold">Retour</button>
+            <button type="button" id="start-next" data-action="start-next" class="start-primary rounded-lg transition px-5 py-2.5 text-[11px] font-semibold">Continuer</button>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════ BARRE DU HAUT ══════════════ -->
+<header class="sticky top-0 z-30 bg-white/90 backdrop-blur border-b border-slate-200">
+  <div class="max-w-[1400px] mx-auto px-3 sm:px-4 md:px-8 h-14 flex items-center gap-2 sm:gap-3 md:gap-4">
+    <nav class="top-dock hidden md:flex items-center">
+      <button data-view="carte" class="nav-item active flex flex-col items-center justify-center">
+        <i data-lucide="map" class="nav-icon"></i> <span>Carte</span>
+      </button>
+      <button data-view="missions" class="nav-item flex flex-col items-center justify-center">
+        <i data-lucide="package" class="nav-icon"></i> <span>Missions</span>
+        <span id="missions-badge" class="count-badge hidden">0</span>
+      </button>
+      <button data-view="flotte" class="nav-item flex flex-col items-center justify-center">
+        <i data-lucide="truck" class="nav-icon"></i> <span>Flotte</span>
+      </button>
+      <span class="top-dock-sep" aria-hidden="true"></span>
+      <button type="button" data-view="plus" class="nav-item flex flex-col items-center justify-center">
+        <i data-lucide="layout-grid" class="nav-icon"></i> <span>Plus</span>
+      </button>
+    </nav>
+
+    <span id="mobile-view-title" class="md:hidden text-[12px] font-semibold text-slate-900 truncate">Carte</span>
+
+    <div class="ml-auto flex items-center gap-1 sm:gap-2">
+      <button type="button" data-action="notifications-open" class="relative w-7 h-7 sm:w-9 sm:h-9 rounded-full border border-slate-200 bg-white hover:bg-slate-50 transition grid place-items-center shrink-0" aria-label="Notifications">
+        <i data-lucide="bell" class="w-4 h-4 text-slate-600"></i>
+        <span id="notification-badge" class="count-badge hidden">0</span>
+      </button>
+
+      <div id="top-clock" class="flex items-center gap-1.5 rounded-full border border-slate-200 px-2.5 py-1 shrink-0">
+        <i data-lucide="clock" class="hidden sm:block w-3.5 h-3.5 text-slate-500"></i>
+        <div class="flex flex-col items-start leading-none">
+          <span id="gameDate" class="hidden sm:block text-[8px] font-semibold text-slate-500 whitespace-nowrap">jeu. 1 janv. 2026</span>
+          <span id="gameDateNumeric" class="sm:hidden text-[8px] font-semibold text-slate-500 tabular-nums whitespace-nowrap">jeu. 01/01/26</span>
+          <span id="gameClock" class="text-[13px] font-semibold text-slate-900 tabular-nums">06:00</span>
+        </div>
+      </div>
+
+      <button type="button" data-action="money-info" class="flex items-center gap-0.5 rounded-full border border-emerald-200 bg-emerald-50 px-1.5 py-1 sm:px-3 sm:py-1.5 hover:bg-emerald-100 transition cursor-pointer whitespace-nowrap shrink-0" title="Trésorerie">
+        <i data-lucide="wallet" class="hidden sm:block w-4 h-4 text-emerald-600"></i>
+        <span id="walletAmount" class="text-[9px] sm:text-[12px] font-semibold text-emerald-800 tabular-nums">35 000 €</span>
+      </button>
+    </div>
+  </div>
+</header>
+
+<!-- ══════════════ CONTENU ══════════════ -->
+<main id="mainContent" class="max-w-[1400px] mx-auto px-4 md:px-8 py-6 pb-24 md:pb-8">
+
+  <div id="pageHeading" class="mb-5">
+    <h2 id="pageTitle" class="text-xl font-semibold text-slate-900">Carte du réseau</h2>
+    <p id="pageSubtitle" class="text-[12px] font-medium text-slate-700 mt-0.5">Votre véhicule et les routes de votre continent</p>
+    <p id="pageDate" class="text-[10px] font-semibold text-slate-600 mt-1"></p>
+  </div>
+
+  <!-- ═══════════ CARTE ═══════════ -->
+  <section class="view" data-view-name="carte">
+    <div id="networkMapShell" class="relative rounded-2xl border border-slate-200 bg-white overflow-hidden h-[calc(100vh-240px)] min-h-[460px]">
+      <div id="france-map" aria-label="Carte interactive du réseau de transport du continent"></div>
+
+      <div id="map-hud" class="absolute top-4 left-4 z-[600] hidden"></div>
+
+      <div class="absolute bottom-4 left-4 flex flex-col gap-1" id="map-zoom-controls">
+        <button type="button" data-action="map-zoom-in" aria-label="Zoom avant" class="w-8 h-8 rounded-lg bg-white border border-slate-200 grid place-items-center hover:bg-slate-50 transition text-slate-600 shadow-sm">
+          <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+        </button>
+        <button type="button" data-action="map-zoom-out" aria-label="Zoom arrière" class="w-8 h-8 rounded-lg bg-white border border-slate-200 grid place-items-center hover:bg-slate-50 transition text-slate-600 shadow-sm">
+          <i data-lucide="minus" class="w-3.5 h-3.5"></i>
+        </button>
+        <button type="button" data-action="focus-continent" aria-label="Recentrer sur mon continent" title="Recentrer sur mon continent" class="w-8 h-8 rounded-lg bg-white border border-slate-200 grid place-items-center hover:bg-slate-50 transition text-slate-600 shadow-sm">
+          <i data-lucide="globe-2" class="w-3.5 h-3.5"></i>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══════════ MISSIONS ═══════════ -->
+  <section class="view hidden" data-view-name="missions">
+    <div class="page-bar">
+      <div class="page-bar-group">
+        <div class="seg" id="mission-tabs">
+          <button type="button" data-mtab="available" class="seg-btn is-on">Disponibles <span id="tab-count-available" class="seg-count">6</span></button>
+          <button type="button" data-mtab="active" class="seg-btn">En cours</button>
+          <button type="button" data-mtab="history" class="seg-btn">Historique</button>
+        </div>
+      </div>
+      <button type="button" data-action="missions-refresh" class="btn-dark">
+        <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Actualiser les offres
+      </button>
+    </div>
+
+    <div class="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_400px] gap-3 items-start">
+      <div class="panel mission-panel overflow-hidden">
+        <div class="panel-head">
+          <p class="panel-title" id="missions-panel-title">Bourse de fret</p>
+          <p class="panel-sub" id="missions-panel-sub">Offres disponibles depuis votre position</p>
+        </div>
+        <div id="missions-list"></div>
+      </div>
+      <div class="panel mission-panel p-5" id="mission-detail"></div>
+    </div>
+  </section>
+
+  <!-- ═══════════ FLOTTE ═══════════ -->
+  <section class="view hidden" data-view-name="flotte">
+
+    <div class="flex gap-1 p-0.5 rounded-lg bg-slate-100 w-fit mb-4">
+      <button type="button" data-fleet-tab="mine" class="fleet-tab px-4 py-2 rounded-md text-[12px] font-semibold bg-white text-slate-900 shadow-sm">Mes véhicules <span id="fleet-count" class="ml-1 text-[10px] font-bold text-slate-500">0</span></button>
+      <button type="button" data-fleet-tab="shop" class="fleet-tab px-4 py-2 rounded-md text-[12px] font-medium text-slate-600 hover:text-slate-900 transition">Acheter un véhicule</button>
+      <button type="button" data-fleet-tab="trailers" class="fleet-tab px-4 py-2 rounded-md text-[12px] font-medium text-slate-600 hover:text-slate-900 transition">Remorques <span id="trailer-count" class="ml-1 text-[10px] font-bold text-slate-500">0</span></button>
+    </div>
+
+    <div id="fleet-main" class="fleet-layout grid grid-cols-1 md:grid-cols-2 gap-3 min-h-0">
+      <div class="panel fleet-stage relative flex items-center justify-center overflow-hidden">
+        <button type="button" data-action="fleet-prev" aria-label="Précédent" class="absolute left-2 md:left-3 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-white/95 border border-slate-200 hover:bg-slate-50 grid place-items-center shadow-sm transition z-10">
+          <i data-lucide="chevron-left" class="w-4 h-4 text-slate-600"></i>
+        </button>
+        <button type="button" data-action="fleet-next" aria-label="Suivant" class="absolute right-2 md:right-3 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-white/95 border border-slate-200 hover:bg-slate-50 grid place-items-center shadow-sm transition z-10">
+          <i data-lucide="chevron-right" class="w-4 h-4 text-slate-600"></i>
+        </button>
+        <div id="fleet-display" class="fleet-display">
+          <div id="truck-visual" class="truck-visual"></div>
+        </div>
+        <span id="fleet-counter" class="absolute bottom-2 left-1/2 -translate-x-1/2 z-20 bg-white/95 backdrop-blur px-2.5 py-0.5 rounded-full text-[11px] font-medium text-slate-600 tabular-nums">1 / 1</span>
+      </div>
+
+      <div class="panel fleet-info-panel p-4 md:p-6 min-w-0 min-h-0">
+        <div class="flex items-center justify-between gap-2 mb-2">
+          <p class="text-[10px] font-semibold uppercase tracking-wider text-slate-500">Véhicule</p>
+          <div class="flex items-center gap-1.5">
+            <span id="fleet-class" class="text-[9px] font-semibold px-1.5 py-0.5 rounded-full bg-slate-100 text-slate-600">Classe B</span>
+            <span id="truck-status" class="hub-chip hub-chip--open">Disponible</span>
+          </div>
+        </div>
+        <h3 class="text-xl font-semibold text-slate-900 leading-tight" id="truck-name">—</h3>
+        <p class="text-[11px] text-slate-500 mt-1 mb-4" id="truck-plate">—</p>
+        <div id="truck-info"></div>
+      </div>
+    </div>
+    <div id="fleet-maintenance" class="hidden"></div>
+  </section>
+  <section class="view hidden" data-view-name="plus">
+    <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
+
+      <button type="button" data-view="finance" class="plus-card group">
+        <div class="flex items-start justify-between gap-3">
+          <div class="w-11 h-11 rounded-xl bg-emerald-50 text-emerald-700 grid place-items-center">
+            <i data-lucide="wallet" class="w-5 h-5"></i>
+          </div>
+          <i data-lucide="arrow-up-right" class="w-4 h-4 text-slate-400 group-hover:text-slate-700 transition"></i>
+        </div>
+        <h3 class="text-[14px] font-semibold text-slate-900 mt-4">Finances</h3>
+        <p class="text-[11px] text-slate-700 mt-1">Trésorerie, revenus, coûts et dernières opérations.</p>
+      </button>
+
+      <button type="button" data-view="entreprise" class="plus-card group">
+        <div class="flex items-start justify-between gap-3">
+          <div class="w-11 h-11 rounded-xl bg-slate-900 text-white grid place-items-center">
+            <i data-lucide="building-2" class="w-5 h-5"></i>
+          </div>
+          <i data-lucide="arrow-up-right" class="w-4 h-4 text-slate-400 group-hover:text-slate-700 transition"></i>
+        </div>
+        <h3 class="text-[14px] font-semibold text-slate-900 mt-4">Entreprise</h3>
+        <p class="text-[11px] text-slate-700 mt-1">Votre compagnie, votre dépôt et vos statistiques.</p>
+      </button>
+
+      <button type="button" data-view="cartes" class="plus-card group">
+        <div class="flex items-start justify-between gap-3">
+          <div class="w-11 h-11 rounded-xl bg-sky-50 text-sky-700 grid place-items-center">
+            <i data-lucide="map" class="w-5 h-5"></i>
+          </div>
+          <i data-lucide="arrow-up-right" class="w-4 h-4 text-slate-400 group-hover:text-slate-700 transition"></i>
+        </div>
+        <h3 class="text-[14px] font-semibold text-slate-900 mt-4">Cartes hors ligne</h3>
+        <p class="text-[11px] text-slate-700 mt-1">Europe · 58,8 Mo inclus dans le jeu.</p>
+      </button>
+
+      <button type="button" data-action="open-history" class="plus-card group">
+        <div class="flex items-start justify-between gap-3">
+          <div class="w-11 h-11 rounded-xl bg-blue-50 text-blue-700 grid place-items-center">
+            <i data-lucide="history" class="w-5 h-5"></i>
+          </div>
+          <i data-lucide="arrow-up-right" class="w-4 h-4 text-slate-400 group-hover:text-slate-700 transition"></i>
+        </div>
+        <h3 class="text-[14px] font-semibold text-slate-900 mt-4">Historique</h3>
+        <p class="text-[11px] text-slate-700 mt-1">Les livraisons déjà effectuées et leurs résultats.</p>
+      </button>
+
+      <button type="button" data-action="open-offers" class="plus-card group">
+        <div class="flex items-start justify-between gap-3">
+          <div class="w-11 h-11 rounded-xl bg-indigo-50 text-indigo-700 grid place-items-center">
+            <i data-lucide="package" class="w-5 h-5"></i>
+          </div>
+          <i data-lucide="arrow-up-right" class="w-4 h-4 text-slate-400 group-hover:text-slate-700 transition"></i>
+        </div>
+        <h3 class="text-[14px] font-semibold text-slate-900 mt-4">Missions</h3>
+        <p class="text-[11px] text-slate-700 mt-1">Ouvrir la bourse de fret et choisir une mission.</p>
+      </button>
+
+      <button type="button" data-view="reglages" class="plus-card group">
+        <div class="flex items-start justify-between gap-3">
+          <div class="w-11 h-11 rounded-xl bg-slate-100 text-slate-600 grid place-items-center">
+            <i data-lucide="settings" class="w-5 h-5"></i>
+          </div>
+          <i data-lucide="arrow-up-right" class="w-4 h-4 text-slate-400 group-hover:text-slate-700 transition"></i>
+        </div>
+        <h3 class="text-[14px] font-semibold text-slate-900 mt-4">Réglages</h3>
+        <p class="text-[11px] text-slate-700 mt-1">Vitesse du temps, sauvegarde et réinitialisation.</p>
+      </button>
+
+      <button type="button" data-view="guide" class="plus-card group">
+        <div class="flex items-start justify-between gap-3">
+          <div class="w-11 h-11 rounded-xl bg-amber-50 text-amber-700 grid place-items-center">
+            <i data-lucide="book-open" class="w-5 h-5"></i>
+          </div>
+          <i data-lucide="arrow-up-right" class="w-4 h-4 text-slate-400 group-hover:text-slate-700 transition"></i>
+        </div>
+        <h3 class="text-[14px] font-semibold text-slate-900 mt-4">Guide</h3>
+        <p class="text-[11px] text-slate-700 mt-1">Comment jouer, coûts d’un trajet et pénalités.</p>
+      </button>
+    </div>
+  </section>
+
+  <!-- ═══════════ CARTES HORS LIGNE ═══════════ -->
+  <section class="view hidden" data-view-name="cartes">
+    <div class="page-bar">
+      <button type="button" data-view="plus" class="back-link">← Plus</button>
+      <span class="text-[10px] font-semibold text-slate-500">Packs vectoriels PMTiles</span>
+    </div>
+    <div class="panel overflow-hidden">
+      <div class="panel-head">
+        <p class="panel-title">Cartes hors ligne</p>
+        <p class="panel-sub">La carte Europe est incluse dans cette version.</p>
+      </div>
+      <div id="maps-list"></div>
+      <div class="p-4 border-t border-slate-100">
+        <p class="text-[9px] text-slate-400 leading-relaxed">
+          Données © OpenStreetMap contributors (ODbL) · rendu Protomaps.
+          Les packs sont stockés dans l'application et ne nécessitent aucune connexion.
+          Un fond mondial basse résolution (2,4 Mo) couvre les zones hors continent.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══════════ FINANCES ═══════════ -->
+  <section class="view hidden" data-view-name="finance">
+    <div class="page-bar">
+      <button type="button" data-view="plus" class="back-link">← Plus</button>
+      <span class="text-[10px] font-semibold text-slate-500">Depuis le début de la partie</span>
+    </div>
+    <div class="panel overflow-hidden">
+      <div class="grid grid-cols-2 sm:grid-cols-4" id="finance-kpis"></div>
+      <div class="panel-head border-t border-slate-100">
+        <p class="panel-title">Dernières opérations</p>
+      </div>
+      <div id="transactions-list" class="max-h-[62vh] overflow-y-auto"></div>
+    </div>
+  </section>
+
+  <!-- ═══════════ ENTREPRISE ═══════════ -->
+  <section class="view hidden" data-view-name="entreprise">
+    <div class="page-bar">
+      <button type="button" data-view="plus" class="back-link">← Plus</button>
+    </div>
+    <div class="grid grid-cols-1 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] gap-3 items-start">
+      <div class="panel">
+        <div class="panel-head">
+          <p class="panel-title">Votre entreprise</p>
+          <p class="panel-sub">Identité et activité</p>
+        </div>
+        <div class="p-5" id="company-info"></div>
+      </div>
+      <div class="panel p-5">
+        <p class="text-[9px] font-bold uppercase tracking-wider text-slate-500">Repères</p>
+        <dl class="mt-2">
+          <div class="kv"><dt>Date de jeu</dt><dd id="company-game-date">—</dd></div>
+          <div class="kv"><dt>Véhicule</dt><dd id="company-truck">—</dd></div>
+          <div class="kv"><dt>Position</dt><dd id="company-position">—</dd></div>
+          <div class="kv"><dt>Offres disponibles</dt><dd id="company-offers">—</dd></div>
+        </dl>
+        <p class="text-[9px] text-slate-400 mt-3 leading-relaxed">
+          Euro Truck Manager · prototype. Carte © OpenStreetMap contributors (ODbL).
+          Itinéraires : OSRM. Toutes les entreprises sont fictives.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══════════ RÉGLAGES ═══════════ -->
+  <section class="view hidden" data-view-name="reglages">
+    <div class="page-bar">
+      <button type="button" data-view="plus" class="back-link">← Plus</button>
+    </div>
+    <div class="panel">
+      <div class="panel-head">
+        <p class="panel-title">Réglages</p>
+        <p class="panel-sub">Temps, sauvegarde, partie</p>
+      </div>
+      <div class="p-5 space-y-1">
+        <div class="setting-row">
+          <div>
+            <p class="text-[12px] font-semibold text-slate-900">Vitesse du temps</p>
+            <p class="text-[10px] text-slate-500">Accélère l’horloge pour tester plus vite.</p>
+          </div>
+          <div class="seg" id="speed-seg">
+            <button type="button" data-speed="1" class="seg-btn is-on">×1</button>
+            <button type="button" data-speed="5" class="seg-btn">×5</button>
+            <button type="button" data-speed="20" class="seg-btn">×20</button>
+          </div>
+        </div>
+        <div class="setting-row">
+          <div>
+            <p class="text-[12px] font-semibold text-slate-900">Sauvegarde</p>
+            <p class="text-[10px] text-slate-500" id="save-state">Sauvegarde automatique toutes les 10 s.</p>
+          </div>
+          <button type="button" data-action="save-now" class="btn-dark">Enregistrer</button>
+        </div>
+        <div class="setting-row">
+          <div>
+            <p class="text-[12px] font-semibold text-slate-900">Recommencer</p>
+            <p class="text-[10px] text-slate-500">Efface la partie et repart de zéro.</p>
+          </div>
+          <button type="button" data-action="reset-game" class="btn-danger">Réinitialiser</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══════════ GUIDE ═══════════ -->
+  <section class="view hidden" data-view-name="guide">
+    <div class="page-bar">
+      <button type="button" data-view="plus" class="back-link">← Plus</button>
+    </div>
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-3 items-start">
+      <div class="panel">
+        <div class="panel-head">
+          <p class="panel-title">Une mission, étape par étape</p>
+        </div>
+        <div class="p-5 space-y-3">
+          <div class="guide-step">
+            <span class="guide-num">1</span>
+            <div>
+              <p class="guide-title">Choisir une offre</p>
+              <p class="guide-text">Onglet Missions : comparez la distance, le tonnage, le prix et l’heure limite de livraison.</p>
+            </div>
+          </div>
+          <div class="guide-step">
+            <span class="guide-num">2</span>
+            <div>
+              <p class="guide-title">Charger</p>
+              <p class="guide-text">Le chargement dure 30 minutes de jeu. Le véhicule reste à quai pendant ce temps.</p>
+            </div>
+          </div>
+          <div class="guide-step">
+            <span class="guide-num">3</span>
+            <div>
+              <p class="guide-title">Rouler</p>
+              <p class="guide-text">Le trajet suit le réseau routier réel. La position du véhicule se déduit de l’heure de jeu.</p>
+            </div>
+          </div>
+          <div class="guide-step">
+            <span class="guide-num">4</span>
+            <div>
+              <p class="guide-title">Livrer</p>
+              <p class="guide-text">Le fret est payé à l’arrivée. De nouvelles offres apparaissent dans la ville de livraison.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="space-y-3">
+        <div class="panel">
+          <div class="panel-head">
+            <p class="panel-title">Coûts et pénalités</p>
+          </div>
+          <div class="p-5">
+            <dl>
+              <div class="kv"><dt>Carburant</dt><dd>Selon le véhicule · 1,78 €/L</dd></div>
+              <div class="kv"><dt>Péages</dt><dd>0,075 €/km</dd></div>
+              <div class="kv"><dt>Chauffeur</dt><dd>0,16 €/km</dd></div>
+              <div class="kv"><dt>Retard</dt><dd class="neg">2,5 %/h · max 60 %</dd></div>
+              <div class="kv"><dt>Prix de base</dt><dd>1,05 €/km</dd></div>
+            </dl>
+            <p class="text-[9px] text-slate-400 mt-3">Valeurs de prototype, destinées à être équilibrées.</p>
+          </div>
+        </div>
+        <div class="panel p-5">
+          <p class="text-[9px] font-bold uppercase tracking-wider text-slate-500">Vitesse du temps</p>
+          <p class="text-[11px] text-slate-600 mt-1 leading-relaxed">
+            <b>Rapide</b> : 1 heure réelle = 7 heures de jeu. <b>Réaliste</b> : 1 heure = 1 heure.
+            <b>Express</b> : mode de test. Le multiplicateur ×1/×5/×20 s’ajoute dans Réglages.
+          </p>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- ══════════════ NAV MOBILE ══════════════ -->
+<nav class="md:hidden fixed bottom-0 inset-x-0 z-40 border-t border-slate-200 bg-white px-2 py-1.5 flex justify-around">
+  <button data-view="carte" class="nav-item active flex flex-col items-center px-3 py-1 rounded-lg text-[9px] font-semibold">
+    <i data-lucide="map" class="nav-icon w-4 h-4"></i> Carte
+  </button>
+  <button data-view="missions" class="nav-item flex flex-col items-center px-3 py-1 rounded-lg text-[9px] font-semibold text-slate-500">
+    <i data-lucide="package" class="nav-icon w-4 h-4"></i> Missions
+  </button>
+  <button data-view="flotte" class="nav-item flex flex-col items-center px-3 py-1 rounded-lg text-[9px] font-semibold text-slate-500">
+    <i data-lucide="truck" class="nav-icon w-4 h-4"></i> Flotte
+  </button>
+  <button data-view="plus" class="nav-item flex flex-col items-center px-3 py-1 rounded-lg text-[9px] font-semibold text-slate-500">
+    <i data-lucide="layout-grid" class="nav-icon w-4 h-4"></i> Plus
+  </button>
+</nav>
+
+<!-- ══════════════ TOAST ══════════════ -->
+<div id="toast" class="fixed bottom-24 md:bottom-6 left-1/2 -translate-x-1/2 z-[200] hidden max-w-[92vw]" role="status" aria-live="polite">
+  <div id="toastBox" class="flex items-center gap-2.5 rounded-xl bg-slate-900 px-4 py-2.5 shadow-2xl max-w-full">
+    <span id="toastIcon" class="shrink-0"></span>
+    <p id="toastText" class="text-[11px] font-semibold text-white"></p>
+  </div>
+</div>
+
+<!-- ══════════════ MODALES ══════════════ -->
+<div id="modal" class="hidden">
+  <div class="modal-backdrop" data-action="modal-close"></div>
+  <div class="modal-panel panel p-5 max-h-[calc(100dvh-32px)] overflow-y-auto">
+    <div class="flex items-start justify-between gap-3 mb-3">
+      <div>
+        <p class="panel-title" id="modal-title">—</p>
+        <p class="panel-sub" id="modal-sub"></p>
+      </div>
+      <button type="button" data-action="modal-close" class="w-7 h-7 rounded-md border border-slate-200 grid place-items-center hover:bg-slate-50">
+        <i data-lucide="x" class="w-3.5 h-3.5 text-slate-500"></i>
+      </button>
+    </div>
+    <div id="modal-body"></div>
+    <div id="modal-actions" class="flex flex-wrap gap-2 mt-4"></div>
+  </div>
+</div>
+
+<div id="orientation-lock" role="alertdialog" aria-modal="true" aria-labelledby="orientation-lock-title">
+  <div class="panel p-6 max-w-[420px] text-center">
+    <i data-lucide="smartphone" class="w-8 h-8 mx-auto text-slate-700"></i>
+    <h2 id="orientation-lock-title" class="text-[16px] font-semibold mt-3">Tournez votre appareil</h2>
+    <p class="text-[11px] text-slate-500 mt-1">Euro Truck Manager se joue en mode paysage.</p>
+  </div>
+</div>
+
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

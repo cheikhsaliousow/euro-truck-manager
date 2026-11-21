@@ -1,0 +1,688 @@
+﻿/* ============================================================
+   Euro Truck Manager — compléments de style
+   game.css (repris d'Euro Coach Manager) contient toute la base :
+   panneaux, dock, marqueurs, modales, écran de démarrage.
+   Ce fichier ajoute uniquement les composants propres au fret.
+   ============================================================ */
+
+/* ── Écran de chargement : camion ── */
+#boot-image { object-position: center 58%; }
+@media (max-width: 640px) {
+  /* Garde la cabine visible quand l'écran est étroit. */
+  #boot-image { object-position: 30% center; }
+}
+
+/* ── Écran de création : pas de photo de bus, un fond clair ── */
+#start-screen.start-screen {
+  background: #eef2f7 url('assets/bg-missions.jpg') center center / cover no-repeat;
+}
+#start-screen::before {
+  background: linear-gradient(180deg, rgba(255, 255, 255, .42) 0%, rgba(255, 255, 255, .60) 45%, rgba(255, 255, 255, .76) 100%);
+}
+#start-screen .start-main h2 { text-shadow: none; }
+
+/* ── Barre du haut : opaque sur les écrans de gestion ── */
+@media (min-width: 768px) {
+  body:not(.map-view) header {
+    background: rgba(255, 255, 255, .92) !important;
+    border-bottom: 1px solid #e2e8f0 !important;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, .04) !important;
+    backdrop-filter: blur(12px) saturate(1.05) !important;
+    -webkit-backdrop-filter: blur(12px) saturate(1.05) !important;
+  }
+  body:not(.map-view) #pageHeading { text-shadow: none !important; }
+}
+
+/* ── Segments (onglets) ── */
+.seg {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 10px;
+  background: #f1f5f9;
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.seg::-webkit-scrollbar { display: none; }
+.seg-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #64748b;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background .15s, color .15s, box-shadow .15s;
+}
+.seg-btn:hover { color: #0f172a; }
+.seg-btn.is-on {
+  background: #fff;
+  color: #0f172a;
+  font-weight: 700;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, .10);
+}
+.seg-count {
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: #e2e8f0;
+  color: #475569;
+  font-size: 9px;
+  font-weight: 700;
+  display: inline-grid;
+  place-items: center;
+}
+.seg-btn.is-on .seg-count { background: #0f172a; color: #fff; }
+
+/* ── Boutons ── */
+.btn-dark,
+.btn-light,
+.btn-danger,
+.btn-amber {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  border-radius: 9px;
+  padding: 8px 13px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.2;
+  cursor: pointer;
+  transition: background .15s, border-color .15s, transform .15s;
+  white-space: nowrap;
+}
+.btn-dark { background: #0f172a; border: 1px solid #0f172a; color: #fff; }
+.btn-dark:hover { background: #1e293b; border-color: #1e293b; }
+.btn-light { background: #fff; border: 1px solid #e2e8f0; color: #334155; }
+.btn-light:hover { background: #f8fafc; border-color: #cbd5e1; }
+.btn-danger { background: #fff; border: 1px solid #fecdd3; color: #be123c; }
+.btn-danger:hover { background: #fff1f2; border-color: #fda4af; }
+.btn-amber { background: #f59e0b; border: 1px solid #f59e0b; color: #1f2937; }
+.btn-amber:hover { background: #fbbf24; border-color: #fbbf24; }
+.btn-dark:active, .btn-light:active, .btn-danger:active, .btn-amber:active { transform: translateY(1px); }
+.btn-dark:disabled, .btn-amber:disabled, .btn-light:disabled { opacity: .45; cursor: not-allowed; }
+
+/* ── HUD de la carte ── */
+#map-hud { width: min(268px, calc(100% - 32px)); }
+@media (min-width: 768px) {
+  /* La barre du haut est fixée au-dessus de la carte en plein écran. */
+  body.map-view #map-hud { top: 72px; }
+  body.map-view #map-zoom-controls { bottom: 20px; }
+}
+.hud-card {
+  background: #ffffff;
+  border: 1px solid rgba(226, 232, 240, .95);
+  border-radius: 14px;
+  box-shadow: 0 10px 26px rgba(15, 23, 42, .14);
+  backdrop-filter: blur(14px) saturate(1.05);
+  -webkit-backdrop-filter: blur(14px) saturate(1.05);
+  overflow: hidden;
+}
+.hud-top {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 10px 12px;
+  border-bottom: 1px solid #eef2f7;
+}
+.hud-icon {
+  width: 30px; height: 30px; border-radius: 9px;
+  display: grid; place-items: center; flex: none;
+  background: #0f172a; color: #fff;
+}
+.hud-icon svg { width: 15px; height: 15px; }
+.hud-title { font-size: 12px; font-weight: 700; color: #0f172a; line-height: 1.15; }
+.hud-sub { font-size: 9px; color: #64748b; margin-top: 2px; }
+.hud-body { padding: 10px 12px; }
+.hud-line { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; font-size: 10px; color: #475569; }
+.hud-line + .hud-line { margin-top: 5px; }
+.hud-line b { color: #0f172a; font-size: 11px; font-variant-numeric: tabular-nums; }
+.hud-foot {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 8px 12px; border-top: 1px solid #eef2f7; background: rgba(248, 250, 252, .7);
+}
+.hud-eta { font-size: 9px; color: #64748b; font-weight: 600; }
+.hud-eta b { color: #0f172a; font-variant-numeric: tabular-nums; }
+.hud-link { font-size: 9px; font-weight: 700; color: #b45309; background: none; border: 0; cursor: pointer; }
+.hud-link:hover { text-decoration: underline; }
+
+/* ── Barre de progression ── */
+.gauge {
+  height: 6px;
+  border-radius: 999px;
+  background: #e8edf3;
+  overflow: hidden;
+}
+.gauge > span {
+  display: block;
+  height: 100%;
+  width: 0%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #f59e0b, #fbbf24);
+  transition: width .4s ease;
+}
+.gauge--green > span { background: linear-gradient(90deg, #059669, #34d399); }
+.gauge--red > span { background: linear-gradient(90deg, #dc2626, #f87171); }
+.gauge--blue > span { background: linear-gradient(90deg, #1d4ed8, #60a5fa); }
+
+/* ── Liste des missions ── */
+.mission-row {
+  width: 100%;
+  display: block;
+  text-align: left;
+  padding: 13px 16px;
+  border-bottom: 1px solid #f1f4f7;
+  background: #fff;
+  cursor: pointer;
+  transition: background .15s, box-shadow .15s;
+}
+.mission-row:last-child { border-bottom: 0; }
+.mission-row:hover { background: #f8fafc; }
+.mission-row.is-active { background: #f1f5f9; box-shadow: inset 3px 0 #0f172a; }
+.mission-row-top { display: flex; align-items: flex-start; gap: 10px; }
+.mission-route {
+  display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+  font-size: 12px; font-weight: 700; color: #0f172a; min-width: 0;
+}
+.mission-route .arrow { color: #94a3b8; display: inline-flex; }
+.mission-route .arrow svg { width: 12px; height: 12px; }
+.mission-meta {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px;
+  margin-top: 4px; font-size: 9px; font-weight: 600; color: #64748b;
+}
+.mission-meta .dot { width: 3px; height: 3px; border-radius: 50%; background: #cbd5e1; }
+.mission-price {
+  margin-left: auto; text-align: right; flex: none;
+  font-size: 13px; font-weight: 750; color: #047857; font-variant-numeric: tabular-nums;
+}
+.mission-price small { display: block; font-size: 8px; font-weight: 600; color: #94a3b8; }
+
+.chip {
+  display: inline-flex; align-items: center; gap: 3px;
+  padding: 2px 7px; border-radius: 999px;
+  font-size: 8px; font-weight: 700; letter-spacing: .03em; text-transform: uppercase;
+  background: #f1f5f9; color: #475569;
+}
+.chip--amber { background: #fffbeb; color: #b45309; }
+.chip--green { background: #ecfdf5; color: #047857; }
+.chip--blue { background: #eff6ff; color: #1d4ed8; }
+.chip--rose { background: #fff1f2; color: #be123c; }
+.chip--date { text-transform: none; letter-spacing: 0; font-weight: 600; }
+.hub-chip--busy { background: #fffbeb; color: #b45309; }
+
+/* ── Détail de mission ── */
+.detail-hero {
+  border-radius: 12px;
+  border: 1px solid #eef2f6;
+  background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
+  padding: 14px;
+}
+.detail-route { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.detail-city { font-size: 15px; font-weight: 750; color: #0f172a; }
+.detail-arrow { color: #f59e0b; }
+.kv { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 7px 0; border-bottom: 1px dashed #eef2f6; }
+.kv:last-child { border-bottom: 0; }
+.kv dt { font-size: 10px; color: #64748b; }
+.kv dd { font-size: 11px; font-weight: 650; color: #0f172a; font-variant-numeric: tabular-nums; text-align: right; }
+.kv dd.pos { color: #047857; }
+.kv dd.neg { color: #be123c; }
+
+/* ── Camion (flotte) ── */
+.truck-visual {
+  position: relative;
+  height: 300px;
+  display: grid;
+  place-items: center;
+  background:
+    radial-gradient(70% 70% at 50% 42%, rgba(255, 255, 255, .9) 0%, rgba(255, 255, 255, 0) 70%),
+    linear-gradient(160deg, #eef2f7 0%, #e2e8f0 100%);
+  overflow: hidden;
+}
+.truck-visual::after {
+  content: "";
+  position: absolute;
+  left: 8%; right: 8%; bottom: 46px;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, rgba(15, 23, 42, .18), transparent);
+}
+.truck-visual svg { width: min(88%, 520px); height: auto; position: relative; z-index: 1; }
+
+/* ── Tuiles de statistiques ── */
+.spec-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0; }
+.spec {
+  padding: 11px 12px;
+  border-bottom: 1px solid #eef2f7;
+}
+.spec:nth-child(odd) { border-right: 1px solid #eef2f7; }
+.spec-label { font-size: 8px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: #64748b; }
+.spec-value { font-size: 14px; font-weight: 700; color: #0f172a; margin-top: 3px; font-variant-numeric: tabular-nums; }
+.spec-value small { font-size: 9px; font-weight: 600; color: #94a3b8; margin-left: 2px; }
+
+/* ── Transactions ── */
+.tx-row {
+  display: flex; align-items: center; gap: 10px;
+  padding: 10px 16px; border-bottom: 1px solid #f4f7fa;
+}
+.tx-row:last-child { border-bottom: 0; }
+.tx-ico {
+  width: 26px; height: 26px; border-radius: 8px; flex: none;
+  display: grid; place-items: center; background: #f1f5f9; color: #475569;
+}
+.tx-ico svg { width: 13px; height: 13px; }
+.tx-ico.pos { background: #ecfdf5; color: #047857; }
+.tx-ico.neg { background: #fff1f2; color: #be123c; }
+.tx-main { min-width: 0; flex: 1; }
+.tx-label { font-size: 11px; font-weight: 600; color: #0f172a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tx-date { font-size: 8px; color: #94a3b8; margin-top: 1px; }
+.tx-amount { font-size: 11px; font-weight: 750; font-variant-numeric: tabular-nums; }
+.tx-amount.pos { color: #047857; }
+.tx-amount.neg { color: #be123c; }
+
+/* ── Marqueur camion sur la carte ── */
+.truck-marker { position: relative; width: 38px; height: 38px; }
+.truck-marker__disc {
+  width: 38px; height: 38px; border-radius: 12px;
+  background: #0f172a; color: #fff;
+  display: grid; place-items: center;
+  border: 2px solid #fff;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, .35), 0 0 0 1px rgba(15, 23, 42, .12);
+}
+.truck-marker__disc svg { width: 20px; height: 20px; }
+.truck-marker__pulse {
+  position: absolute; inset: -5px; border-radius: 16px;
+  border: 2px solid #f59e0b; opacity: .35;
+  animation: truckPulse 2.2s ease-out infinite; pointer-events: none;
+}
+.truck-marker--moving .truck-marker__disc { background: #1d4ed8; }
+.truck-marker--idle .truck-marker__disc { background: #0f172a; }
+.truck-marker--idle .truck-marker__pulse { border-color: #64748b; animation: none; opacity: .18; }
+@keyframes truckPulse {
+  0% { transform: scale(.92); opacity: .38; }
+  70% { transform: scale(1.28); opacity: 0; }
+  100% { transform: scale(1.28); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .truck-marker__pulse { animation: none; opacity: .2; }
+}
+
+/* ── Popup de ville ── */
+.city-popup { width: 210px; font-family: Inter, system-ui, sans-serif; }
+.city-popup__name { font-size: 13px; font-weight: 750; color: #0f172a; }
+.city-popup__region { font-size: 10px; color: #64748b; margin-top: 1px; }
+.city-popup__row { display: flex; justify-content: space-between; gap: 8px; margin-top: 8px; font-size: 10px; color: #475569; }
+.city-popup__row b { color: #0f172a; font-variant-numeric: tabular-nums; }
+.city-popup__country {
+  display: inline-flex; align-items: center; gap: 4px; margin-top: 6px;
+  font-size: 8px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase;
+  color: #b45309;
+}
+
+/* ── Villes : pins bleus façon carte mobile ── */
+.city-pin-marker { background: transparent; border: 0; }
+.city-pin-marker svg {
+  display: block;
+  filter: drop-shadow(0 2px 4px rgba(15, 23, 42, .28));
+  transition: transform .15s ease;
+  transform-origin: 50% 100%;
+}
+.city-pin-marker:hover svg { transform: scale(1.18); }
+.city-dot-marker { background: transparent; border: 0; }
+.city-dot {
+  width: 10px; height: 10px; border-radius: 50%;
+  background: #fff; border: 2px solid var(--city-color, #6366f1);
+  box-shadow: 0 1px 4px rgba(15, 23, 42, .35);
+  transition: transform .15s ease;
+}
+.city-dot--hq { width: 14px; height: 14px; border-width: 2.5px; border-color: #f59e0b; }
+.leaflet-marker-icon:hover .city-dot { transform: scale(1.35); }
+.city-dot-label {
+  background: transparent !important; border: 0 !important; box-shadow: none !important;
+  padding: 0 !important; font-size: 8px !important; font-weight: 700; color: #475569;
+  text-shadow: 0 0 3px #fff, 0 0 3px #fff, 0 0 5px rgba(255, 255, 255, .9);
+  white-space: nowrap; pointer-events: none;
+}
+.city-dot-label::before { display: none !important; }
+.city-mission-label {
+  background: transparent !important; border: 0 !important; box-shadow: none !important;
+  padding: 0 !important; font-size: 11px !important; font-weight: 650; color: #1f2937;
+  text-shadow: 0 0 3px #fff, 0 0 3px #fff, 0 0 6px rgba(255, 255, 255, .95);
+  white-space: nowrap; pointer-events: none;
+}
+.city-mission-label::before { display: none !important; }
+
+/* ── Modales : fond opaque, y compris sur la carte ── */
+#modal .modal-panel {
+  background: #ffffff !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  box-shadow: 0 24px 60px rgba(15, 23, 42, .28);
+}
+
+/* ── Divers ── */
+.mono { font-variant-numeric: tabular-nums; }
+.muted { color: #64748b; }
+.empty-state { padding: 42px 18px; text-align: center; color: #94a3b8; font-size: 11px; }
+.empty-state svg { width: 22px; height: 22px; margin: 0 auto 8px; color: #cbd5e1; }
+
+@media (max-width: 767px) {
+  .truck-visual { height: 220px; }
+  .detail-city { font-size: 13px; }
+}
+
+/* ============================================================
+   Hub « Plus » : mêmes cartes vitrées qu'Euro Coach Manager,
+   posées sur une photo de fond.
+   ============================================================ */
+
+#appBackground { filter: saturate(.96); }
+
+body[data-background="plus"] #appBackground {
+  background-image: url('assets/bg-plus.jpg');
+  opacity: 1;
+}
+body[data-background="plus"] #appBackground::after {
+  background: linear-gradient(180deg, rgba(248, 250, 252, .52) 0%, rgba(248, 250, 252, .66) 55%, rgba(248, 250, 252, .84) 100%);
+}
+
+/* Carte de menu : opaque hors du hub, vitrée sur la photo. */
+.plus-card {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  padding: 20px;
+  text-align: left;
+  cursor: pointer;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 16px;
+  transition: background .15s ease, border-color .15s ease, box-shadow .15s ease;
+}
+.plus-card:hover { border-color: #cbd5e1; box-shadow: 0 4px 14px rgba(15, 23, 42, .08); }
+
+body[data-background="plus"] .plus-card {
+  background: rgba(255, 255, 255, .38);
+  border: 1px solid rgba(255, 255, 255, .62);
+  backdrop-filter: blur(16px) saturate(1.05);
+  -webkit-backdrop-filter: blur(16px) saturate(1.05);
+  box-shadow: 0 8px 24px rgba(15, 23, 42, .08);
+  text-shadow: 0 1px 1px rgba(255, 255, 255, .28);
+}
+body[data-background="plus"] .plus-card:hover {
+  background: rgba(255, 255, 255, .50);
+  border-color: rgba(255, 255, 255, .82);
+  box-shadow: 0 10px 28px rgba(15, 23, 42, .12);
+}
+
+/* La barre du haut laisse passer la photo sur le hub. */
+@media (min-width: 768px) {
+  body[data-background="plus"] header {
+    background: transparent !important;
+    border-bottom-color: transparent !important;
+    box-shadow: none !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+  body[data-background="plus"] #pageHeading {
+    text-shadow: 0 1px 0 rgba(255, 255, 255, .95), 0 0 10px rgba(255, 255, 255, .85);
+  }
+}
+
+/* Retour vers le hub depuis un écran du menu Plus. */
+.back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 10px;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #475569;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: color .15s, border-color .15s, background .15s;
+}
+.back-link:hover { color: #0f172a; border-color: #94a3b8; background: #f8fafc; }
+
+/* Guide. */
+.guide-step { display: flex; align-items: flex-start; gap: 10px; }
+.guide-num {
+  width: 24px; height: 24px; border-radius: 8px; flex: none;
+  display: grid; place-items: center;
+  background: #0f172a; color: #ffffff;
+  font-size: 10px; font-weight: 800;
+}
+.guide-title { font-size: 11px; font-weight: 700; color: #0f172a; }
+.guide-text { font-size: 10px; line-height: 1.5; color: #64748b; margin-top: 2px; }
+
+/* ============================================================
+   Flotte : le camion dans le dépôt, photo de fond + panneaux vitrés.
+   ============================================================ */
+
+body[data-background="flotte"] #appBackground {
+  background-image: url('assets/bg-flotte.jpg');
+  opacity: 1;
+}
+body[data-background="flotte"] #appBackground::after {
+  background: linear-gradient(180deg, rgba(248, 250, 252, .34) 0%, rgba(248, 250, 252, .48) 55%, rgba(248, 250, 252, .68) 100%);
+}
+
+body[data-background="flotte"] .fleet-card {
+  background: rgba(255, 255, 255, .52);
+  border-color: rgba(255, 255, 255, .68);
+  backdrop-filter: blur(18px) saturate(1.05);
+  -webkit-backdrop-filter: blur(18px) saturate(1.05);
+  box-shadow: 0 10px 28px rgba(15, 23, 42, .12);
+}
+body[data-background="flotte"] .fleet-card--stage {
+  background: rgba(255, 255, 255, .10);
+  border-color: rgba(255, 255, 255, .50);
+}
+
+/* La photo du dépôt reste visible derrière le camion. */
+body[data-background="flotte"] .truck-visual {
+  background: linear-gradient(180deg, rgba(255, 255, 255, .04) 0%, rgba(255, 255, 255, .16) 100%);
+}
+body[data-background="flotte"] .truck-visual::after {
+  background: linear-gradient(90deg, transparent, rgba(15, 23, 42, .22), transparent);
+}
+
+@media (min-width: 768px) {
+  body[data-background="flotte"] header {
+    background: transparent !important;
+    border-bottom-color: transparent !important;
+    box-shadow: none !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+  body[data-background="flotte"] #pageHeading {
+    text-shadow: 0 1px 0 rgba(255, 255, 255, .95), 0 0 10px rgba(255, 255, 255, .85);
+  }
+}
+
+/* Lisibilité des petits textes posés sur la photo du dépôt. */
+body[data-background="flotte"] .fleet-card .panel-sub { color: #475569; }
+body[data-background="flotte"] .fleet-card .panel-head { border-bottom-color: rgba(255, 255, 255, .45); }
+
+/* Nom de produit : casse naturelle (pas en majuscules). */
+.chip--product {
+  text-transform: none;
+  letter-spacing: 0;
+  font-weight: 700;
+  font-size: 9px;
+}
+
+/* ============================================================
+   Missions : photo de bureau en fond, panneaux vitrés.
+   ============================================================ */
+
+body[data-background="missions"] #appBackground {
+  background-image: url('assets/bg-missions.jpg');
+  opacity: 1;
+}
+body[data-background="missions"] #appBackground::after {
+  background: linear-gradient(180deg, rgba(248, 250, 252, .38) 0%, rgba(248, 250, 252, .52) 55%, rgba(248, 250, 252, .70) 100%);
+}
+
+body[data-background="missions"] .mission-panel {
+  background: rgba(255, 255, 255, .80);
+  border-color: rgba(255, 255, 255, .68);
+  backdrop-filter: blur(16px) saturate(1.05);
+  -webkit-backdrop-filter: blur(16px) saturate(1.05);
+  box-shadow: 0 8px 24px rgba(15, 23, 42, .10);
+}
+
+@media (min-width: 768px) {
+  body[data-background="missions"] header {
+    background: transparent !important;
+    border-bottom-color: transparent !important;
+    box-shadow: none !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+  body[data-background="missions"] #pageHeading {
+    text-shadow: 0 1px 0 rgba(255, 255, 255, .95), 0 0 10px rgba(255, 255, 255, .85);
+  }
+}
+
+/* Liste des missions : la photo reste visible à travers les lignes. */
+body[data-background="missions"] .mission-panel { background: rgba(255, 255, 255, .72); }
+body[data-background="missions"] .mission-row { background: rgba(255, 255, 255, .60); }
+body[data-background="missions"] .mission-row:hover { background: rgba(248, 250, 252, .78); }
+body[data-background="missions"] .mission-row.is-active { background: rgba(241, 245, 249, .82); }
+
+/* ============================================================
+   Icônes produits (images fournies)
+   ============================================================ */
+
+.product-thumb {
+  width: 38px;
+  height: 38px;
+  flex: none;
+  border-radius: 10px;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
+  border: 1px solid #eef2f6;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, .04);
+}
+.product-thumb img { width: 88%; height: 88%; object-fit: contain; display: block; }
+.product-thumb--lg { width: 54px; height: 54px; border-radius: 12px; }
+.product-thumb--fallback { color: #94a3b8; background: #f8fafc; }
+
+.hud-icon--product {
+  background: #ffffff !important;
+  border: 1px solid #e2e8f0;
+  padding: 2px;
+}
+.hud-icon--product img { width: 100%; height: 100%; object-fit: contain; display: block; }
+
+.summary-thumb { width: 22px; height: 22px; object-fit: contain; display: inline-block; }
+
+/* Catégories fragiles et hors gabarit. */
+.chip--violet { background: #f5f3ff; color: #6d28d9; }
+.chip--slate { background: #f1f5f9; color: #334155; }
+
+/* Cartes hors ligne : liste des packs. */
+.map-pack-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 13px 18px;
+  border-bottom: 1px solid #f1f4f7;
+}
+.map-pack-row:last-child { border-bottom: 0; }
+.map-pack-icon {
+  width: 34px; height: 34px; border-radius: 10px; flex: none;
+  display: grid; place-items: center;
+  background: #f1f5f9; color: #475569;
+}
+.map-pack-icon.is-active { background: #eff6ff; color: #1d4ed8; }
+.map-pack-name { font-size: 12px; font-weight: 700; color: #0f172a; }
+.map-pack-active {
+  margin-left: 6px;
+  font-size: 8px; font-weight: 700; letter-spacing: .06em;
+  text-transform: uppercase; color: #1d4ed8;
+}
+.map-pack-sub { font-size: 10px; color: #64748b; margin-top: 2px; }
+
+/* ── Flotte : onglets, vitrine et fiche technique ── */
+.fleet-tab { white-space: nowrap; }
+.fleet-stage { min-height: 0; }
+/* Flèches sous la photo, comme dans Euro Coach Manager */
+.fleet-stage > button[aria-label="Précédent"],
+.fleet-stage > button[aria-label="Suivant"] {
+  top: auto;
+  bottom: 10px;
+  transform: none;
+}
+#fleet-display {
+  width: 100%;
+  display: block;
+}
+#fleet-display .truck-visual {
+  width: 100%;
+  aspect-ratio: 3 / 2;
+  height: auto;
+  min-height: 0;
+}
+#fleet-display .truck-visual svg { width: min(96%, 680px); }
+.truck-fallback {
+  display: none;
+  width: 100%;
+  height: 100%;
+  align-items: center;
+  justify-content: center;
+}
+.truck-fallback.is-visible { display: flex; }
+.fleet-info-panel { padding-bottom: 18px; }
+.fleet-info-panel h3 { letter-spacing: -0.015em; }
+@media (min-width: 1024px) {
+  #fleet-main { height: calc(100vh - 210px); }
+}
+
+/* Entretien de la flotte */
+.fleet-maintenance-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px 18px;
+  border-bottom: 1px solid #f1f4f7;
+}
+.fleet-maintenance-row:last-child { border-bottom: 0; }
+.fleet-maintenance-icon {
+  width: 34px; height: 34px; border-radius: 10px; flex: none;
+  display: grid; place-items: center;
+  background: #f1f5f9; color: #475569;
+}
+
+/* Changement de véhicule : même fondu/zoom que dans Euro Coach Manager */
+@keyframes fleetIn {
+  from { opacity: 0; transform: scale(.97); }
+  to { opacity: 1; transform: none; }
+}
+.fleet-anim { animation: fleetIn .3s ease; }
+
+/* Photos réelles des véhicules dans la vitrine de la flotte */
+#fleet-display .truck-photo {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  border-radius: 0;
+  box-shadow: none;
+}

@@ -1,0 +1,1510 @@
+/* ============================================================
+   Interface : rendu des écrans, navigation, HUD de carte.
+   Aucune règle métier ici : on lit S et on appelle les modules.
+   ============================================================ */
+
+import { S } from './store.js';
+import { CONTINENTS, citiesOf } from './continents.js';
+import { START_MODES, BRANDS, VEHICLES, VEHICLE_FAMILIES, familyOf, photoOf, countryFlag, countryName } from './data.js';
+import {
+  formatGameDate, formatGameDateCompact, formatGameDateTime, formatGameTime,
+  speedLabel, updateClockUI
+} from './clock.js';
+import {
+  acceptOffer, missionProgress, missionNetEstimate, refreshOffers, selectedOffer
+} from './missions.js';
+import {
+  formatDuration, formatKm, formatMoney, formatSignedMoney, formatTonnes, formatVolume,
+  round
+} from './utils.js';
+import { focusCity, focusContinent, focusMission, invalidateMap, updateTruckPosition } from './map.js';
+import { markNotificationsRead, closeModal, openModal, confirmAction } from './feedback.js';
+import { buyVehicle, selectVehicle, sellVehicle, saleValue, maintenanceCost, maintenanceDueKm, serviceVehicle, attachTrailer, detachTrailer, sellTrailer } from './fleet.js';
+import { speedFactorChanged, saveNow, resetGame } from './persistence.js';
+
+import { productImage } from './product-images.js';
+
+/* Préchargement des photos de la flotte : évite tout temps d'attente
+   quand on fait défiler les véhicules. */
+const preloadedPhotos = new Set();
+let allPhotosScheduled = false;
+
+function preloadPhoto(src) {
+  if (!src || preloadedPhotos.has(src)) return;
+  preloadedPhotos.add(src);
+  const image = new Image();
+  image.decoding = 'async';
+  image.src = src;
+  if (typeof image.decode === 'function') image.decode().catch(() => {});
+}
+
+/* Boutique : tous les véhicules (hors remorques) mélangés, du moins cher au plus cher. */
+export function shopList() {
+  return VEHICLES.filter(vehicle => vehicle.kind !== 'trailer')
+    .sort((a, b) => (Number(a.price) || 0) - (Number(b.price) || 0));
+}
+
+/* Les remorques restent séparées : elles ont leur propre catalogue. */
+export function trailerShopList() {
+  return VEHICLES.filter(vehicle => vehicle.kind === 'trailer')
+    .sort((a, b) => (Number(a.price) || 0) - (Number(b.price) || 0));
+}
+
+function currentTrailerList() {
+  const park = S.trailers || [];
+  return (S.trailerShop || !park.length) ? trailerShopList() : park;
+}
+
+function preloadAllPhotos() {
+  if (allPhotosScheduled) return;
+  allPhotosScheduled = true;
+  const run = () => {
+    for (const vehicle of VEHICLES) preloadPhoto(photoOf(vehicle));
+  };
+  if ('requestIdleCallback' in window) requestIdleCallback(run, { timeout: 1200 });
+  else setTimeout(run, 250);
+}
+
+const VIEW_META = {
+  carte: ['Carte du réseau', 'Votre véhicule et les routes de votre continent'],
+  missions: ['Missions de fret', 'Offres, mission en cours et historique'],
+  flotte: ['Flotte', 'Le véhicule, son état et son équipement'],
+  plus: ['Plus', 'Finances, entreprise et réglages'],
+  cartes: ['Cartes hors ligne', 'Pack vectoriel Europe'],
+  finance: ['Finances', 'Trésorerie, revenus et opérations'],
+  entreprise: ['Entreprise', 'Votre compagnie, votre dépôt et vos résultats'],
+  reglages: ['Réglages', 'Vitesse du temps, sauvegarde et partie'],
+  guide: ['Guide', 'Comprendre une mission et ses coûts']
+};
+
+/* Les écrans accessibles depuis le hub « Plus » gardent son onglet actif. */
+const PLUS_SPACE = ['plus', 'finance', 'entreprise', 'reglages', 'guide', 'cartes'];
+
+const icon = (name, cls = 'w-4 h-4') => `<i data-lucide="${name}" class="${cls}"></i>`;
+
+function renderIcons() {
+  if (window.lucide) window.lucide.createIcons();
+}
+
+/* Vignette du produit : image fournie, sinon icône de catégorie. */
+function productThumb(item, size = 'sm') {
+  const name = item && (item.productName || item.cargoLabel);
+  const src = name ? productImage(name) : null;
+  const cls = size === 'lg' ? 'product-thumb product-thumb--lg' : 'product-thumb';
+  if (!src) {
+    return `<div class="${cls} product-thumb--fallback">${icon(item && item.cargoIcon ? item.cargoIcon : 'package', 'w-4 h-4')}</div>`;
+  }
+  return `<div class="${cls}"><img src="${src}" alt="" loading="lazy"></div>`;
+}
+
+function cargoChipClass(id) {
+  return {
+    frais: 'chip--blue',
+    adr: 'chip--rose',
+    animaux: 'chip--green',
+    fragile: 'chip--violet',
+    hors_gabarit: 'chip--slate'
+  }[id] || 'chip--amber';
+}
+
+export function currentCity() {
+  if (!S.truck || !S.company) return null;
+  return citiesOf(S.company.continent).find(city => city.name === S.truck.city) || null;
+}
+
+/* ────────────────────────── Navigation ────────────────────────── */
+
+export function showView(name) {
+  if (!VIEW_META[name]) return;
+  const previousView = S.view;
+  S.view = name;
+  /* Chaque changement de page repart du haut, comme dans Euro Coach Manager. */
+  if (previousView !== name) window.scrollTo(0, 0);
+  document.body.classList.toggle('map-view', name === 'carte');
+
+  /* Photo de fond des menus, comme dans Euro Coach Manager. */
+  const backdrops = { plus: 'plus', flotte: 'flotte', missions: 'missions' };
+  if (backdrops[name]) document.body.dataset.background = backdrops[name];
+  else document.body.removeAttribute('data-background');
+
+  document.querySelectorAll('.view').forEach(view => {
+    view.classList.toggle('hidden', view.dataset.viewName !== name);
+  });
+  const activeView = PLUS_SPACE.includes(name) ? 'plus' : name;
+  document.querySelectorAll('.nav-item[data-view]').forEach(button => {
+    button.classList.toggle('active', button.dataset.view === activeView);
+  });
+
+  const meta = VIEW_META[name];
+  const title = document.getElementById('pageTitle');
+  const subtitle = document.getElementById('pageSubtitle');
+  const mobileTitle = document.getElementById('mobile-view-title');
+  if (title) title.textContent = meta[0];
+  if (subtitle) subtitle.textContent = meta[1];
+  if (mobileTitle) mobileTitle.textContent = meta[0];
+
+  if (name === 'carte') {
+    setTimeout(() => {
+      invalidateMap();
+      updateTruckPosition();
+      if (S.mission && !S.routeFocused) {
+        focusMission();
+        S.routeFocused = true;
+      }
+    }, 120);
+  }
+  renderView();
+  renderIcons();
+}
+
+export function renderAll() {
+  renderHeader();
+  updateClockUI();
+  renderView();
+  renderIcons();
+}
+
+function renderHeader() {
+  const wallet = document.getElementById('walletAmount');
+  if (wallet) wallet.textContent = formatMoney(S.money);
+
+  const missionsBadge = document.getElementById('missions-badge');
+  if (missionsBadge) {
+    const count = S.mission ? 1 : S.offers.length;
+    missionsBadge.textContent = String(count);
+    missionsBadge.classList.toggle('hidden', count === 0);
+  }
+
+  const notifBadge = document.getElementById('notification-badge');
+  if (notifBadge) {
+    notifBadge.textContent = String(S.unread);
+    notifBadge.classList.toggle('hidden', S.unread === 0);
+  }
+}
+
+function renderView() {
+  if (S.view === 'missions') renderMissions();
+  if (S.view === 'flotte') renderFleet();
+  if (['plus', 'finance', 'entreprise', 'reglages'].includes(S.view)) renderPlus();
+  if (S.view === 'cartes') renderMaps();
+  if (S.view === 'carte') renderMapHud();
+}
+
+/* ────────────────────────── Carte ────────────────────────── */
+
+function renderMapHud() {
+  const hud = document.getElementById('map-hud');
+  if (!hud || !S.truck) return;
+  hud.classList.remove('hidden');
+
+  if (S.mission) {
+    const ratio = Math.round(missionProgress() * 100);
+    const phase = S.mission.phase === 'loading' ? 'Chargement' : 'En route';
+    const image = productImage(S.mission.offer.productName);
+    const hudIcon = image
+      ? `<div class="hud-icon hud-icon--product"><img src="${image}" alt=""></div>`
+      : `<div class="hud-icon">${icon('truck', 'w-4 h-4')}</div>`;
+    hud.innerHTML = `
+      <div class="hud-card">
+        <div class="hud-top">
+          ${hudIcon}
+          <div class="min-w-0">
+            <p class="hud-title">${S.mission.offer.fromName} → ${S.mission.offer.toName}</p>
+            <p class="hud-sub">${phase} · ${formatMoney(S.mission.offer.price)}</p>
+          </div>
+        </div>
+        <div class="hud-body">
+          <div class="hud-line"><span>Progression</span><b id="hud-pct">${ratio} %</b></div>
+          <div class="gauge mt-1.5"><span id="hud-progress" style="width:${ratio}%"></span></div>
+          <div class="hud-line mt-2.5"><span>Distance</span><b>${formatKm(S.mission.offer.distanceKm)}</b></div>
+          <div class="hud-line"><span>Marchandise</span><b>${S.mission.offer.productName || S.mission.offer.cargoLabel}</b></div>
+          <div class="hud-line"><span>Livraison avant</span><b>${formatGameDateTime(S.mission.offer.deadlineAt)}</b></div>
+        </div>
+        <div class="hud-foot">
+          <span class="hud-eta">Arrivée <b id="hud-eta">${formatGameDateTime(S.mission.arriveAt)}</b></span>
+          <button type="button" class="hud-link" data-view="missions">Détail</button>
+        </div>
+      </div>`;
+  } else {
+    const city = currentCity();
+    hud.innerHTML = `
+      <div class="hud-card">
+        <div class="hud-top">
+          <div class="hud-icon">${icon('truck', 'w-4 h-4')}</div>
+          <div class="min-w-0">
+            <p class="hud-title">${city ? city.name : 'Véhicule'}</p>
+            <p class="hud-sub">${S.truck.plate} · ${S.truck.model}</p>
+          </div>
+        </div>
+        <div class="hud-body">
+          <div class="hud-line"><span>Statut</span><b class="text-emerald-700">Disponible</b></div>
+          <div class="hud-line"><span>Offres sur place</span><b>${S.offers.length}</b></div>
+          <div class="hud-line"><span>Trésorerie</span><b>${formatMoney(S.money)}</b></div>
+        </div>
+        <div class="hud-foot">
+          <span class="hud-eta">${formatGameDate()} · ${formatGameTime()}</span>
+          <button type="button" class="hud-link" data-view="missions">Voir les offres</button>
+        </div>
+      </div>`;
+  }
+  renderIcons();
+}
+
+/* ────────────────────────── Missions ────────────────────────── */
+
+function tabButton(tab, label, count) {
+  const on = S.missionTab === tab;
+  return `<button type="button" data-mtab="${tab}" class="seg-btn ${on ? 'is-on' : ''}">
+    ${label}${count != null ? ` <span class="seg-count">${count}</span>` : ''}
+  </button>`;
+}
+
+export function renderMissions() {
+  const tabs = document.getElementById('mission-tabs');
+  if (tabs) {
+    tabs.innerHTML = [
+      tabButton('available', 'Disponibles', S.offers.length),
+      tabButton('active', 'En cours', S.mission ? 1 : 0),
+      tabButton('history', 'Historique', S.history.length)
+    ].join('');
+  }
+
+  const list = document.getElementById('missions-list');
+  const detail = document.getElementById('mission-detail');
+  if (!list || !detail) return;
+
+  if (S.missionTab === 'available') {
+    if (!S.offers.length) {
+      list.innerHTML = emptyState('package', S.mission
+        ? 'Votre véhicule est en mission. De nouvelles offres arriveront à la livraison.'
+        : 'Aucune offre pour le moment. Actualisez la bourse de fret.');
+      detail.innerHTML = S.mission ? activeMissionDetail() : emptyState('handshake', 'Sélectionnez une offre pour voir son détail.');
+    } else {
+      if (!S.offers.some(offer => offer.id === S.selectedOfferId)) S.selectedOfferId = S.offers[0].id;
+      list.innerHTML = S.offers.map(offerRow).join('');
+      detail.innerHTML = offerDetail(selectedOffer());
+    }
+  } else if (S.missionTab === 'active') {
+    list.innerHTML = S.mission ? activeMissionRow() : emptyState('route', 'Aucune mission en cours.');
+    detail.innerHTML = S.mission ? activeMissionDetail() : emptyState('clipboard-list', 'Acceptez une offre pour démarrer un trajet.');
+  } else {
+    list.innerHTML = S.history.length
+      ? S.history.map(historyRow).join('')
+      : emptyState('history', 'Aucune livraison effectuée pour le moment.');
+    detail.innerHTML = S.history.length ? historyDetail(S.history[0]) : emptyState('truck', 'Votre première livraison apparaîtra ici.');
+  }
+
+  renderIcons();
+}
+
+function emptyState(iconName, text) {
+  return `<div class="empty-state">${icon(iconName, 'w-5 h-5 mx-auto mb-2')}<p>${text}</p></div>`;
+}
+
+function offerRow(offer) {
+  const net = missionNetEstimate(offer);
+  const selected = S.selectedOfferId === offer.id;
+  return `
+    <button type="button" class="mission-row ${selected ? 'is-active' : ''}" data-action="offer-select" data-id="${offer.id}">
+      <div class="mission-row-top">
+        ${productThumb(offer)}
+        <div class="min-w-0 flex-1">
+          <div class="mission-route">
+            <span>${offer.fromName}</span>
+            <span class="arrow">${icon('arrow-right', 'w-3 h-3')}</span>
+            <span>${offer.toName}</span>
+          </div>
+          <div class="mission-meta">
+            <span>${formatKm(offer.distanceKm)}</span>
+            <span class="dot"></span>
+            <span>${formatTonnes(offer.weightKg)}</span>
+            <span class="dot"></span>
+            <span>${formatVolume(offer.volumeM3)}</span>
+            <span class="dot"></span>
+            <span>${offer.shipper}</span>
+          </div>
+          <div class="mt-1.5 flex flex-wrap gap-1">
+            <span class="chip ${cargoChipClass(offer.cargoId)} chip--product">${offer.productName || offer.cargoLabel}</span>
+            <span class="chip chip--date">Avant ${formatGameDateCompact(offer.deadlineAt)} · ${formatGameTime(offer.deadlineAt)}</span>
+          </div>
+        </div>
+        <div class="mission-price">
+          ${formatMoney(offer.price)}
+          <small>${round(net.net / Math.max(1, offer.distanceKm), 2).toFixed(2)} €/km net</small>
+        </div>
+      </div>
+    </button>`;
+}
+
+function offerDetail(offer) {
+  if (!offer) return emptyState('handshake', 'Sélectionnez une offre pour voir son détail.');
+  const net = missionNetEstimate(offer);
+  const busy = !!S.mission;
+  return `
+    <div class="detail-hero">
+      <div class="flex items-start justify-between gap-3">
+        <div class="flex items-start gap-3 min-w-0">
+          ${productThumb(offer, 'lg')}
+          <div class="min-w-0">
+            <p class="text-[9px] font-bold uppercase tracking-wider text-slate-500">Offre de fret</p>
+            <div class="detail-route mt-1">
+              <span class="detail-city">${offer.fromName}</span>
+              <span class="detail-arrow">${icon('arrow-right', 'w-4 h-4')}</span>
+              <span class="detail-city">${offer.toName}</span>
+            </div>
+            <p class="text-[10px] text-slate-500 mt-1">${offer.shipper}</p>
+          </div>
+        </div>
+        <div class="text-right shrink-0">
+          <p class="text-[22px] font-extrabold text-emerald-700 tabular-nums leading-none">${formatMoney(offer.price)}</p>
+          <p class="text-[9px] font-semibold text-slate-500 mt-1">${round(offer.price / Math.max(1, offer.distanceKm), 2).toFixed(2)} €/km brut</p>
+        </div>
+      </div>
+    </div>
+
+    <dl class="mt-3">
+      <div class="kv"><dt>Distance routière</dt><dd>${formatKm(offer.distanceKm)}</dd></div>
+      <div class="kv"><dt>Durée estimée</dt><dd>${formatDuration(offer.travelMin)}</dd></div>
+      <div class="kv"><dt>Marchandise</dt><dd>${offer.productName || offer.cargoLabel}</dd></div>
+      <div class="kv"><dt>Catégorie</dt><dd>${offer.cargoLabel}</dd></div>
+      <div class="kv"><dt>Poids / volume</dt><dd>${formatTonnes(offer.weightKg)} · ${formatVolume(offer.volumeM3)}</dd></div>
+      <div class="kv"><dt>Transport adapté</dt><dd>${offer.cargoNeeds}</dd></div>
+      <div class="kv"><dt>Chargement</dt><dd>${formatGameDateTime(S.gameMinutes + 30)}</dd></div>
+      <div class="kv"><dt>Livraison avant</dt><dd>${formatGameDateTime(offer.deadlineAt)}</dd></div>
+      <div class="kv"><dt>Pénalité de retard</dt><dd class="neg">2,5 %/h · max 60 %</dd></div>
+    </dl>
+
+    <div class="mt-3 rounded-xl border border-emerald-100 bg-emerald-50/60 p-3">
+      <div class="flex items-center justify-between">
+        <p class="text-[10px] font-bold uppercase tracking-wider text-emerald-800">Revenu net estimé</p>
+        <p class="text-[16px] font-extrabold text-emerald-800 tabular-nums">${formatSignedMoney(net.net)}</p>
+      </div>
+      <div class="mt-2 grid grid-cols-3 gap-2 text-[9px] text-slate-600">
+        <div><span class="block text-slate-400">${S.truck.energy === 'electric' ? 'Recharge' : 'Carburant'}</span><b class="text-rose-700">−${formatMoney(net.fuel)}</b></div>
+        <div><span class="block text-slate-400">Péages</span><b class="text-rose-700">−${formatMoney(net.tolls)}</b></div>
+        <div><span class="block text-slate-400">Chauffeur</span><b class="text-rose-700">−${formatMoney(net.driver)}</b></div>
+      </div>
+    </div>
+
+    <button type="button" class="btn-amber w-full mt-3" data-action="offer-accept" data-id="${offer.id}" ${busy ? 'disabled' : ''}>
+      ${icon('check', 'w-4 h-4')} ${busy ? 'Véhicule en mission' : 'Accepter la mission'}
+    </button>
+    <p class="text-[9px] text-slate-400 mt-2 text-center">Chargement 30 min, puis trajet calculé sur le réseau routier.</p>`;
+}
+
+function activeMissionRow() {
+  const mission = S.mission;
+  const ratio = Math.round(missionProgress() * 100);
+  const phase = mission.phase === 'loading' ? 'Chargement' : 'En route';
+  return `
+    <div class="mission-row">
+      <div class="mission-row-top">
+        ${productThumb(mission.offer)}
+        <div class="min-w-0 flex-1">
+          <div class="mission-route">
+            <span>${mission.offer.fromName}</span>
+            <span class="arrow">${icon('arrow-right', 'w-3 h-3')}</span>
+            <span>${mission.offer.toName}</span>
+          </div>
+          <div class="mission-meta">
+            <span class="chip chip--amber">${phase}</span>
+            <span>${formatKm(mission.offer.distanceKm)}</span>
+            <span class="dot"></span>
+            <span>${mission.offer.productName || mission.offer.cargoLabel}</span>
+          </div>
+          <div class="gauge mt-2"><span style="width:${ratio}%"></span></div>
+        </div>
+        <div class="mission-price">${ratio} %<small>${formatMoney(mission.offer.price)}</small></div>
+      </div>
+    </div>`;
+}
+
+function activeMissionDetail() {
+  const mission = S.mission;
+  if (!mission) return emptyState('route', 'Aucune mission en cours.');
+  const offer = mission.offer;
+  const ratio = Math.round(missionProgress() * 100);
+  const phase = mission.phase === 'loading' ? 'Chargement en cours' : 'En route';
+  const remaining = Math.max(0, mission.arriveAt - S.gameMinutes);
+
+  return `
+    <div class="detail-hero">
+      <div class="flex items-center justify-between gap-2">
+        <span class="chip chip--green">${phase}</span>
+        <span class="text-[10px] font-semibold text-slate-500">${formatMoney(offer.price)}</span>
+      </div>
+      <div class="flex items-center gap-3 mt-2">
+        ${productThumb(offer, 'lg')}
+        <div class="detail-route">
+          <span class="detail-city">${offer.fromName}</span>
+          <span class="detail-arrow">${icon('arrow-right', 'w-4 h-4')}</span>
+          <span class="detail-city">${offer.toName}</span>
+        </div>
+      </div>
+      <div class="flex items-center justify-between mt-3 text-[10px] text-slate-500">
+        <span>Progression</span><b class="text-slate-900" id="mission-pct">${ratio} %</b>
+      </div>
+      <div class="gauge mt-1"><span id="mission-progress-bar" style="width:${ratio}%"></span></div>
+      <div class="flex items-center justify-between mt-2 text-[10px] text-slate-500">
+        <span>Temps restant</span><b class="text-slate-900" id="mission-eta">${formatDuration(remaining)}</b>
+      </div>
+    </div>
+
+    <dl class="mt-3">
+      <div class="kv"><dt>Expéditeur</dt><dd>${offer.shipper}</dd></div>
+      <div class="kv"><dt>Marchandise</dt><dd>${offer.productName || offer.cargoLabel} · ${offer.cargoLabel}</dd></div>
+      <div class="kv"><dt>Distance</dt><dd>${formatKm(offer.distanceKm)}</dd></div>
+      <div class="kv"><dt>Départ</dt><dd>${formatGameDateTime(mission.departAt)}</dd></div>
+      <div class="kv"><dt>Arrivée estimée</dt><dd>${formatGameDateTime(mission.arriveAt)}</dd></div>
+      <div class="kv"><dt>Livraison avant</dt><dd>${formatGameDateTime(offer.deadlineAt)}</dd></div>
+    </dl>
+
+    <button type="button" class="btn-dark w-full mt-3" data-action="focus-mission">
+      ${icon('map', 'w-4 h-4')} Voir le véhicule sur la carte
+    </button>`;
+}
+
+function historyRow(record) {
+  return `
+    <div class="mission-row">
+      <div class="mission-row-top">
+        ${productThumb(record)}
+        <div class="min-w-0 flex-1">
+          <div class="mission-route">
+            <span>${record.fromName}</span>
+            <span class="arrow">${icon('arrow-right', 'w-3 h-3')}</span>
+            <span>${record.toName}</span>
+          </div>
+          <div class="mission-meta">
+            <span>${formatGameDateCompact(record.arrivedAt)} · ${formatGameTime(record.arrivedAt)}</span>
+            <span class="dot"></span>
+            <span>${formatKm(record.distanceKm)}</span>
+            <span class="dot"></span>
+            <span>${record.productName || record.cargoLabel}</span>
+            ${record.lateMinutes > 0 ? '<span class="chip chip--rose">Retard</span>' : '<span class="chip chip--green">À l’heure</span>'}
+          </div>
+        </div>
+        <div class="mission-price ${record.net >= 0 ? '' : 'text-rose-700'}">${formatSignedMoney(record.net)}<small>net</small></div>
+      </div>
+    </div>`;
+}
+
+function historyDetail(record) {
+  return `
+    <div class="detail-hero">
+      <p class="text-[9px] font-bold uppercase tracking-wider text-slate-500">Dernière livraison</p>
+      <div class="flex items-center gap-3 mt-1">
+        ${productThumb(record, 'lg')}
+        <div class="detail-route">
+          <span class="detail-city">${record.fromName}</span>
+          <span class="detail-arrow">${icon('arrow-right', 'w-4 h-4')}</span>
+          <span class="detail-city">${record.toName}</span>
+        </div>
+      </div>
+      <p class="text-[10px] text-slate-500 mt-1">${formatGameDate(record.arrivedAt)} · ${formatGameTime(record.arrivedAt)}</p>
+    </div>
+    <dl class="mt-3">
+      <div class="kv"><dt>Marchandise</dt><dd>${record.productName || record.cargoLabel}</dd></div>
+      <div class="kv"><dt>Distance</dt><dd>${formatKm(record.distanceKm)}</dd></div>
+      <div class="kv"><dt>Prix du fret</dt><dd class="pos">${formatMoney(record.price)}</dd></div>
+      <div class="kv"><dt>Pénalité</dt><dd class="${record.penalty ? 'neg' : ''}">${record.penalty ? `−${formatMoney(record.penalty)}` : 'Aucune'}</dd></div>
+      <div class="kv"><dt>Retard</dt><dd class="${record.lateMinutes ? 'neg' : 'pos'}">${record.lateMinutes ? formatDuration(record.lateMinutes) : 'Aucun'}</dd></div>
+      <div class="kv"><dt>Revenu net</dt><dd class="${record.net >= 0 ? 'pos' : 'neg'}">${formatSignedMoney(record.net)}</dd></div>
+    </dl>
+    <p class="text-[9px] text-slate-400 mt-3">Le détail complet des opérations est dans « Plus → Finances ».</p>`;
+}
+
+/* ────────────────────────── Flotte ────────────────────────── */
+
+const BADGE_SHAPES = {
+  fleur: `
+    <circle r="10" fill="#1e3a8a" stroke="#fbbf24" stroke-width="1"/>
+    <path d="M0 -6.2c1.5 2.3 2.3 3.9 2.3 5.2 0 1-.6 1.9-1.6 2.3.6.8 1 1.6 1 2.5 0 1.5-1 2.7-2.4 3.1V9.5h-1.2V6.9C-3.3 6.5-4.3 5.3-4.3 3.8c0-.9.4-1.7 1-2.5-.9-.4-1.5-1.3-1.5-2.3 0-1.3.8-2.9 2.3-5.2.5 1.7.9 2.7 1.4 3.1.5-.4.9-1.4 1.1-3.1z" fill="#fbbf24"/>
+  `,
+  sun: `
+    <circle r="10" fill="#0f172a"/>
+    <g stroke="#dc2626" stroke-width="1.3" stroke-linecap="round">
+      <path d="M0 -7.6V-5.4M0 7.6V5.4M-7.6 0H-5.4M7.6 0H5.4"/>
+      <path d="M-5.4 -5.4l1.5 1.5M5.4 5.4l-1.5-1.5M-5.4 5.4l1.5-1.5M5.4 -5.4l-1.5 1.5"/>
+    </g>
+    <circle r="4.1" fill="#dc2626"/>
+  `,
+  bull: `
+    <circle r="10" fill="#7f1d1d" stroke="#e5e7eb" stroke-width="1"/>
+    <path d="M-6.8 -4.1c1.4 1.8 3 2.4 4.4 2.5L-2.4 -6l2 4.4c.1.1.3.1.4 0L2 -6l.4 4.4c1.4-.1 3-.7 4.4-2.5 1.2 3.6-.5 7.6-4.8 8.6C-2.7 3.5-4.4-.5-6.8-4.1z" fill="#f8fafc"/>
+    <circle cx="-1.7" cy=".1" r=".75" fill="#7f1d1d"/>
+    <circle cx="1.7" cy=".1" r=".75" fill="#7f1d1d"/>
+  `,
+  bullstar: `
+    <circle r="10" fill="#111827"/>
+    <path d="M0 -8.2l2.4 5 5.5.8-4 3.9.9 5.5L0 4.4l-4.8 2.8.9-5.5-4-3.9 5.5-.8z" fill="none" stroke="#dc2626" stroke-width="1.8" stroke-linejoin="round"/>
+    <path d="M-4.8 -2.9c1 1.3 2.1 1.7 3.1 1.8L-1.7 -4.2l1.4 3.1c.1.1.2.1.3 0l1.4-3.1.3 3.1c1-.1 2.1-.5 3.1-1.8.9 2.5-.3 5.4-3.4 6.1C-2.9 2.5-5.7-.4-4.8-2.9z" fill="#cbd5e1"/>
+  `,
+  lion: `
+    <circle r="10" fill="#0f172a"/>
+    <path d="M0 -8l1.6 2.2 2.6-1.1-.2 2.8 2.6.9-1.7 2.2 1.5 2.4-2.8.2-.7 2.7L0 6.6l-2.9 2.7-.7-2.7-2.8-.2 1.5-2.4L-6.6 1.8l2.6-.9-.2-2.8 2.6 1.1z" fill="#cbd5e1"/>
+    <path d="M-3.8 -4.2l-1.4-2 2.6.7M3.8 -4.2l1.4-2-2.6.7" fill="#cbd5e1"/>
+    <circle r="4.3" fill="#94a3b8"/>
+    <circle cx="-1.4" cy="-.4" r=".55" fill="#0f172a"/>
+    <circle cx="1.4" cy="-.4" r=".55" fill="#0f172a"/>
+    <path d="M-1.2 1.6h2.4l-1.2 1.4z" fill="#0f172a"/>
+  `,
+  goldlion: `
+    <circle r="10" fill="#1c1917"/>
+    <path d="M0 -8l1.6 2.2 2.6-1.1-.2 2.8 2.6.9-1.7 2.2 1.5 2.4-2.8.2-.7 2.7L0 6.6l-2.9 2.7-.7-2.7-2.8-.2 1.5-2.4L-6.6 1.8l2.6-.9-.2-2.8 2.6 1.1z" fill="#f59e0b"/>
+    <path d="M-3.8 -4.2l-1.4-2 2.6.7M3.8 -4.2l1.4-2-2.6.7" fill="#f59e0b"/>
+    <circle r="4.3" fill="#fbbf24"/>
+    <circle cx="-1.4" cy="-.4" r=".55" fill="#78350f"/>
+    <circle cx="1.4" cy="-.4" r=".55" fill="#78350f"/>
+    <path d="M-1.2 1.6h2.4l-1.2 1.4z" fill="#78350f"/>
+  `,
+  boltred: `
+    <circle r="10" fill="#b91c1c" stroke="#f8fafc" stroke-width="1"/>
+    <path d="M1.2 -7.2L-4.6 .2h3.7l-1 6.9L4.6 -1.4H.9z" fill="#fbbf24"/>
+  `,
+  boltblack: `
+    <path d="M0 -9.4l7.4 4.3v10.2L0 9.4l-7.4-4.3V-5.1z" fill="#111827" stroke="#cbd5e1" stroke-width="1"/>
+    <path d="M1.1 -6.4L-4.5 .3h3.5l-.9 6.2L4.2 -1.2H.8z" fill="#f8fafc"/>
+  `,
+  axe: `
+    <circle r="10" fill="#1d4ed8" stroke="#cbd5e1" stroke-width="1"/>
+    <rect x="-.9" y="-6.2" width="1.8" height="11.2" rx=".9" fill="#cbd5e1"/>
+    <path d="M-1 -5.6l-5.2 2.4v6.4l5.2 2.4zM1 -5.6l5.2 2.4v6.4L1 5.6z" fill="#e2e8f0"/>
+    <path d="M-1 -5.6l-5.2 2.4 5.2 2.4zM1 -5.6l5.2 2.4L1 -.8z" fill="#94a3b8"/>
+  `,
+  spartan: `
+    <circle r="10" fill="#7f1d1d" stroke="#f59e0b" stroke-width="1"/>
+    <path d="M-5.8 -1.4C-5.8 -5 -3.2 -7.6 0 -7.6s5.8 2.6 5.8 6.2c0 2.2-1.1 4.1-2.8 5.2l.4 2.2H-3.4l.4-2.2C-4.7 2.7-5.8 .8-5.8 -1.4z" fill="#fbbf24"/>
+    <path d="M-6.4 -4.6C-5.2-7.8-2.9-9.4 0-9.4s5.2 1.6 6.4 4.8c-2-1.4-4-2-6.4-2s-4.4.6-6.4 2z" fill="#dc2626"/>
+    <path d="M-2.2 .2h1.4v3.4h-1.4zM.8 .2h1.4v3.4H.8z" fill="#7f1d1d"/>
+    <path d="M-1.4 1.4h2.8v1.1h-2.8z" fill="#7f1d1d"/>
+  `,
+  mountain: `
+    <circle r="10" fill="#1e3a8a" stroke="#e2e8f0" stroke-width="1"/>
+    <path d="M-7 4.2L-2.6 -5.4 0 -.2l1.9 -3.1L7 4.2z" fill="#f8fafc"/>
+    <path d="M-2.6 -5.4l1.5 3.1-1.5 1.1-1.2-1.1z" fill="#cbd5e1"/>
+  `,
+  rhino: `
+    <path d="M0 -9.4l7.2 2.1v5.2c0 5-4.1 8.4-7.2 10.3-3.1-1.9-7.2-5.3-7.2-10.3v-5.2z" fill="#14532d" stroke="#f59e0b" stroke-width="1"/>
+    <path d="M-4.6 2.2c0-2.2 1.7-3.8 4.2-3.8h2.8l2.2-2.2 1 2.2c1.1.5 1.8 1.6 1.8 2.8V5h-2.2l-1 2h-1.9l-1-2h-2.6l-1 2h-1.9l-.4-4.8z" fill="#fbbf24"/>
+    <path d="M-4.6 .4l-1.6-2.5 1.9.2.8 1.9z" fill="#fbbf24"/>
+  `,
+  snowflake: `
+    <circle r="10" fill="#1e3a8a" stroke="#e2e8f0" stroke-width="1"/>
+    <g stroke="#f8fafc" stroke-width="1.3" stroke-linecap="round">
+      <path d="M0 -6.6V6.6M-5.7 -3.3L5.7 3.3M-5.7 3.3L5.7 -3.3"/>
+      <path d="M0 -6.6l-1.5 1.6M0 -6.6l1.5 1.6M0 6.6l-1.5-1.6M0 6.6l1.5-1.6"/>
+      <path d="M-5.7 -3.3l2.1.1M-5.7 -3.3l.1 2.1M5.7 3.3l-2.1-.1M5.7 3.3l-.1-2.1"/>
+      <path d="M-5.7 3.3l2.1-.1M-5.7 3.3l.1-2.1M5.7 -3.3l-2.1.1M5.7 -3.3l-.1 2.1"/>
+    </g>
+  `,
+  bear: `
+    <circle r="10" fill="#1e3a8a" stroke="#e2e8f0" stroke-width="1"/>
+    <path d="M-6.2 4.2c.5-2 1.6-3.2 3.2-4.2.5-2 2-3.3 3.8-3.3 1.6 0 3 .8 3.7 2l1.6.3c1.4 0 2.4 1 2.4 2.2 0 .8-.4 1.4-1 1.8.2.4.3.8.3 1.2H-6.2z" fill="#f8fafc"/>
+    <circle cx="6.4" cy="-.8" r=".5" fill="#1e3a8a"/>
+    <path d="M-4.2 4.2l.6 1.6M-1 4.2l.5 1.6M1.8 4.2l.5 1.6M4.6 4.2l.5 1.6" stroke="#f8fafc" stroke-width="1.4" stroke-linecap="round"/>
+  `,
+  condor: `
+    <path d="M0 -9.2L8.6 8.4H-8.6z" fill="#b91c1c" stroke="#f59e0b" stroke-width="1"/>
+    <path d="M0 -5.4l1.4 2.8 3.6.6-2.6 2.4.7 3.5L0 2.6l-3.1 1.3.7-3.5-2.6-2.4 3.6-.6z" fill="#fbbf24"/>
+    <path d="M-4.4 2.2L0 -2l4.4 4.2-2.6-.6L0 3.8l-1.8-2.2z" fill="#fde68a"/>
+  `,
+  sunlogo: `
+    <circle r="10" fill="#16a34a" stroke="#f8fafc" stroke-width="1"/>
+    <circle r="3.8" fill="#f97316"/>
+    <g stroke="#fbbf24" stroke-width="1.4" stroke-linecap="round">
+      <path d="M0 -7.2V-5.2M0 7.2V5.2M-7.2 0H-5.2M7.2 0H5.2"/>
+      <path d="M-5.1 -5.1l1.4 1.4M5.1 5.1l-1.4-1.4M-5.1 5.1l1.4-1.4M5.1 -5.1l-1.4 1.4"/>
+    </g>
+  `,
+  swirl: `
+    <circle r="10" fill="#2563eb"/>
+    <g fill="#f8fafc">
+      <path d="M0 -7.6c3.6 0 6.6 2.4 7.4 5.6-2.6-1.4-5.4-1.1-7.4.8-2-1.9-4.8-2.2-7.4-.8.8-3.2 3.8-5.6 7.4-5.6z"/>
+      <path d="M7.2 -1.2c1.4 3.2.5 6.9-2.2 9.2-1.2-2.7-3.5-4.3-6-4.2 0-2.7-1.3-5.2-3.4-6.6 3.2-1.5 7.2-.8 9.6 1.6z" opacity=".9"/>
+      <path d="M-7.2 -1.2c-1.4 3.2-.5 6.9 2.2 9.2 1.2-2.7 3.5-4.3 6-4.2 0-2.7 1.3-5.2 3.4-6.6-3.2-1.5-7.2-.8-9.6 1.6z" opacity=".75"/>
+    </g>
+  `,
+  maple: `
+    <circle r="10" fill="#111827"/>
+    <path d="M0 -7.8l1.2 2.6 2.4-.9-.7 2.7 2.2.8-1.8 1.8 1.4 1.9-2.6.3.4 2.4L0 2.9l-2.5 1.5.4-2.4-2.6-.3 1.4-1.9-1.8-1.8 2.2-.8-.7-2.7 2.4.9z" fill="#cbd5e1"/>
+    <circle r="8.6" fill="none" stroke="#64748b" stroke-width="1.5" stroke-dasharray="2.2 2.2"/>
+  `,
+  molecule: `
+    <circle r="10" fill="#1d4ed8" stroke="#f8fafc" stroke-width="1"/>
+    <path d="M0 -4.2L-3.7 2.2M0 -4.2L3.7 2.2M-3.7 2.2L3.7 2.2" stroke="#e2e8f0" stroke-width="1.2"/>
+    <g fill="#cbd5e1">
+      <circle cx="0" cy="-4.2" r="2.3"/>
+      <circle cx="-3.7" cy="2.2" r="2.3"/>
+      <circle cx="3.7" cy="2.2" r="2.3"/>
+    </g>
+  `,
+  pinwheel: `
+    <circle r="10" fill="#78350f" stroke="#f8fafc" stroke-width="1"/>
+    <g fill="#f97316">
+      <path d="M0 0L-1.4 -7.6 2.8 -6.4z"/>
+      <path d="M0 0L7.6 -1.4 6.4 2.8z"/>
+      <path d="M0 0L1.4 7.6 -2.8 6.4z"/>
+      <path d="M0 0L-7.6 1.4 -6.4 -2.8z"/>
+    </g>
+    <circle r="1.6" fill="#fde68a"/>
+  `
+};
+
+function brandBadge(brandId, x = 0, y = 0, scale = 1) {
+  const brand = BRANDS[brandId] || BRANDS.auvray;
+  return `<g transform="translate(${x} ${y}) scale(${scale})">${BADGE_SHAPES[brand.badge] || BADGE_SHAPES.fleur}</g>`;
+}
+
+function vanArt(vehicle) {
+  const brand = BRANDS[vehicle.brandId] || BRANDS.auvray;
+  const body = vehicle.color || '#f8fafc';
+  const dark = ['#111827', '#1d4ed8', '#b91c1c', '#4d5d2a', '#64748b', '#1e3a8a', '#475569', '#14b8a6'].includes(body);
+  const outline = dark ? '#475569' : '#cbd5e1';
+  const belt = dark ? 'rgba(255,255,255,.35)' : 'rgba(255,255,255,.9)';
+  const text = dark ? '#e2e8f0' : '#64748b';
+  const fourgon = familyOf(vehicle) === 'fourgon';
+  const highRoof = fourgon
+    ? `<path d="M104 62V46c0-5 4-9 9-9h198v25z" fill="${body}" stroke="${outline}" stroke-width="2"/>
+       <path d="M318 62V50c0-5 4-9 9-9h35c9 0 17 4 22 11l10 14z" fill="${body}" stroke="${outline}" stroke-width="2"/>`
+    : '';
+
+  return `<svg viewBox="0 0 520 200" role="img" aria-label="${brand.name} ${vehicle.model}">
+    <ellipse cx="260" cy="174" rx="200" ry="9" fill="#0f172a" opacity=".10"/>
+    <path d="M96 146V78c0-9 7-16 16-16h206v84z" fill="${body}" stroke="${outline}" stroke-width="2"/>
+    ${highRoof}
+    <path d="M318 62h44c9 0 17 4 22 11l38 52c2 3 3 6 3 10v11H318z" fill="${body}" stroke="${outline}" stroke-width="2"/>
+    <path d="M330 72h28c5 0 10 2 13 6l24 33h-65z" fill="#bae6fd" opacity=".9"/>
+    <path d="M342 78h16c3 0 6 1 8 4l16 24h-40z" fill="#e0f2fe"/>
+    <rect x="104" y="70" width="200" height="64" rx="3" fill="${belt}" opacity=".55"/>
+    <path d="M104 134h394" stroke="${outline}" stroke-width="2"/>
+    <rect x="96" y="146" width="402" height="9" rx="4" fill="#334155"/>
+    <rect x="92" y="110" width="10" height="15" rx="3" fill="#f59e0b"/>
+    <rect x="420" y="118" width="10" height="10" rx="3" fill="#fde68a"/>
+    <g fill="#0f172a"><circle cx="176" cy="155" r="26"/><circle cx="376" cy="155" r="26"/></g>
+    <g fill="#cbd5e1"><circle cx="176" cy="155" r="9"/><circle cx="376" cy="155" r="9"/></g>
+    <path d="M316 62v84" stroke="${outline}" stroke-width="1.6"/>
+    <text x="118" y="100" font-size="13" font-weight="800" letter-spacing="2" fill="${text}" font-family="Inter, sans-serif">${brand.name.toUpperCase()}</text>
+    <text x="118" y="116" font-size="9" letter-spacing="2.2" fill="${text}" opacity=".8" font-family="Inter, sans-serif">${vehicle.model.toUpperCase()}</text>
+    ${brandBadge(vehicle.brandId, 404, 101, 1.25)}
+  </svg>`;
+}
+
+function tractorArt(vehicle) {
+  const brand = BRANDS[vehicle.brandId] || BRANDS.auvray;
+  const body = vehicle.color || '#4b5563';
+  const dark = ['#111827', '#1d4ed8', '#b91c1c', '#4d5d2a', '#64748b', '#1e3a8a', '#475569', '#14b8a6', '#4b5563', '#334155'].includes(body);
+  const outline = dark ? '#475569' : '#cbd5e1';
+  const text = dark ? '#e2e8f0' : '#64748b';
+
+  return `<svg viewBox="0 0 520 200" role="img" aria-label="${brand.name} ${vehicle.model}">
+    <ellipse cx="270" cy="176" rx="210" ry="9" fill="#0f172a" opacity=".10"/>
+    <rect x="86" y="136" width="380" height="10" rx="4" fill="#334155"/>
+    <path d="M232 124h72l-7 12h-58z" fill="#1e293b"/>
+    <rect x="146" y="112" width="92" height="24" rx="10" fill="#cbd5e1" stroke="#94a3b8" stroke-width="1.5"/>
+    <path d="M146 124h92" stroke="#94a3b8" stroke-width="1"/>
+    <path d="M318 144V58c0-10 7-16 17-16h40c27 0 50 11 65 32l23 34c2 3 3 6 3 9v27z" fill="${body}" stroke="${outline}" stroke-width="2"/>
+    <path d="M318 58h40c24 0 45 8 60 24l9 10H318z" fill="${body}" stroke="${outline}" stroke-width="2"/>
+    <path d="M380 60h25c14 0 26 5 35 16l18 24h-78z" fill="#bae6fd" opacity=".92"/>
+    <path d="M390 66h16c9 0 17 4 23 11l11 15h-50z" fill="#e0f2fe"/>
+    <rect x="332" y="64" width="34" height="30" rx="4" fill="#bae6fd" opacity=".9"/>
+    <path d="M374 60v80M318 84h56" stroke="${outline}" stroke-width="1.4"/>
+    <rect x="350" y="103" width="14" height="3" rx="1.5" fill="${text}"/>
+    <rect x="432" y="86" width="28" height="34" rx="3" fill="#111827"/>
+    <rect x="438" y="128" width="16" height="6" rx="2" fill="#fde68a"/>
+    <rect x="432" y="124" width="12" height="5" rx="2" fill="#f8fafc" opacity=".85"/>
+    <path d="M318 134h150v9H318z" fill="#334155"/>
+    <text x="322" y="126" font-size="8" font-weight="700" letter-spacing="1.6" fill="${text}" font-family="Inter, sans-serif">${brand.name.toUpperCase()}</text>
+    ${brandBadge(vehicle.brandId, 446, 103, 1.35)}
+    <g fill="#0f172a"><circle cx="150" cy="152" r="25"/><circle cx="209" cy="152" r="25"/><circle cx="404" cy="152" r="25"/></g>
+    <g fill="#cbd5e1"><circle cx="150" cy="152" r="9"/><circle cx="209" cy="152" r="9"/><circle cx="404" cy="152" r="9"/></g>
+  </svg>`;
+}
+
+function benneArt(vehicle) {
+  const brand = BRANDS[vehicle.brandId] || BRANDS.titano;
+  const body = vehicle.color || '#4d5d2a';
+  const dark = ['#111827', '#1d4ed8', '#b91c1c', '#4d5d2a', '#64748b', '#1e3a8a', '#475569', '#92400e', '#334155'].includes(body);
+  const outline = dark ? '#475569' : '#cbd5e1';
+  const text = dark ? '#e2e8f0' : '#64748b';
+
+  return `<svg viewBox="0 0 520 200" role="img" aria-label="${brand.name} ${vehicle.model}">
+    <ellipse cx="270" cy="176" rx="214" ry="9" fill="#0f172a" opacity=".10"/>
+    <path d="M64 128l12-72c1-6 5-9 11-9h200v81z" fill="${body}" stroke="${outline}" stroke-width="2"/>
+    <path d="M88 52v70M124 50v72M160 50v72M196 50v72M232 50v72M268 50v72M300 50v72" stroke="${outline}" stroke-width="1.3" opacity=".55"/>
+    <rect x="66" y="120" width="252" height="10" rx="2" fill="#334155"/>
+    <rect x="88" y="136" width="378" height="10" rx="4" fill="#334155"/>
+    <path d="M318 144V58c0-10 7-16 17-16h40c27 0 50 11 65 32l23 34c2 3 3 6 3 9v27z" fill="${body}" stroke="${outline}" stroke-width="2"/>
+    <path d="M318 58h40c24 0 45 8 60 24l9 10H318z" fill="${body}" stroke="${outline}" stroke-width="2"/>
+    <path d="M380 60h25c14 0 26 5 35 16l18 24h-78z" fill="#bae6fd" opacity=".92"/>
+    <path d="M390 66h16c9 0 17 4 23 11l11 15h-50z" fill="#e0f2fe"/>
+    <rect x="332" y="64" width="34" height="30" rx="4" fill="#bae6fd" opacity=".9"/>
+    <path d="M374 60v80M318 84h56" stroke="${outline}" stroke-width="1.4"/>
+    <rect x="432" y="86" width="28" height="34" rx="3" fill="#111827"/>
+    <rect x="438" y="128" width="16" height="6" rx="2" fill="#fde68a"/>
+    <path d="M318 134h150v9H318z" fill="#334155"/>
+    <text x="322" y="126" font-size="8" font-weight="700" letter-spacing="1.6" fill="${text}" font-family="Inter, sans-serif">${brand.name.toUpperCase()}</text>
+    ${brandBadge(vehicle.brandId, 446, 103, 1.35)}
+    <g fill="#0f172a"><circle cx="130" cy="152" r="25"/><circle cx="190" cy="152" r="25"/><circle cx="250" cy="152" r="25"/><circle cx="404" cy="152" r="25"/></g>
+    <g fill="#cbd5e1"><circle cx="130" cy="152" r="9"/><circle cx="190" cy="152" r="9"/><circle cx="250" cy="152" r="9"/><circle cx="404" cy="152" r="9"/></g>
+  </svg>`;
+}
+
+function frigoArt(vehicle) {
+  const brand = BRANDS[vehicle.brandId] || BRANDS.frigor;
+  const body = vehicle.color || '#1e3a8a';
+  const dark = ['#111827', '#1d4ed8', '#b91c1c', '#4d5d2a', '#64748b', '#1e3a8a', '#475569', '#92400e', '#334155', '#16a34a'].includes(body);
+  const outline = dark ? '#475569' : '#cbd5e1';
+  const text = dark ? '#e2e8f0' : '#64748b';
+
+  return `<svg viewBox="0 0 520 200" role="img" aria-label="${brand.name} ${vehicle.model}">
+    <ellipse cx="260" cy="176" rx="210" ry="9" fill="#0f172a" opacity=".10"/>
+    <path d="M54 142V52c0-8 6-14 14-14h246v104z" fill="${body}" stroke="${outline}" stroke-width="2"/>
+    <path d="M68 52v90M92 50v92M116 50v92M140 50v92M164 50v92M188 50v92M212 50v92M236 50v92M260 50v92M284 50v92M308 50v92" stroke="${outline}" stroke-width="1.2" opacity=".35"/>
+    <rect x="244" y="18" width="72" height="34" rx="7" fill="#f8fafc" stroke="#cbd5e1" stroke-width="2"/>
+    <path d="M252 28h56M252 34h56M252 40h56" stroke="#94a3b8" stroke-width="2"/>
+    <text x="76" y="106" font-size="13" font-weight="800" letter-spacing="2" fill="${text}" font-family="Inter, sans-serif">${brand.name.toUpperCase()}</text>
+    <text x="76" y="122" font-size="9" letter-spacing="2.2" fill="${text}" opacity=".8" font-family="Inter, sans-serif">${vehicle.model.toUpperCase()}</text>
+    <rect x="54" y="142" width="410" height="9" rx="4" fill="#334155"/>
+    <path d="M318 142V58c0-10 7-16 17-16h40c27 0 50 11 65 32l23 34c2 3 3 6 3 9v25z" fill="${body}" stroke="${outline}" stroke-width="2"/>
+    <path d="M318 58h40c24 0 45 8 60 24l9 10H318z" fill="${body}" stroke="${outline}" stroke-width="2"/>
+    <path d="M380 60h25c14 0 26 5 35 16l18 24h-78z" fill="#bae6fd" opacity=".92"/>
+    <path d="M390 66h16c9 0 17 4 23 11l11 15h-50z" fill="#e0f2fe"/>
+    <rect x="332" y="64" width="34" height="30" rx="4" fill="#bae6fd" opacity=".9"/>
+    <path d="M374 60v76M318 84h56" stroke="${outline}" stroke-width="1.4"/>
+    <rect x="432" y="86" width="28" height="34" rx="3" fill="#111827"/>
+    <rect x="438" y="128" width="16" height="6" rx="2" fill="#fde68a"/>
+    <text x="322" y="126" font-size="8" font-weight="700" letter-spacing="1.6" fill="${text}" font-family="Inter, sans-serif">${brand.name.toUpperCase()}</text>
+    ${brandBadge(vehicle.brandId, 446, 103, 1.35)}
+    <g fill="#0f172a"><circle cx="150" cy="152" r="25"/><circle cx="360" cy="152" r="25"/><circle cx="414" cy="152" r="25"/></g>
+    <g fill="#cbd5e1"><circle cx="150" cy="152" r="9"/><circle cx="360" cy="152" r="9"/><circle cx="414" cy="152" r="9"/></g>
+  </svg>`;
+}
+
+function trailerArt(vehicle) {
+  const brand = BRANDS[vehicle.brandId] || BRANDS.aerotrail;
+  const body = vehicle.color || '#f8fafc';
+  const dark = ['#111827', '#1d4ed8', '#b91c1c', '#4d5d2a', '#64748b', '#1e3a8a', '#475569', '#92400e', '#334155', '#16a34a', '#14532d', '#78350f'].includes(body);
+  const outline = dark ? '#475569' : '#cbd5e1';
+  const text = dark ? '#e2e8f0' : '#64748b';
+
+  return `<svg viewBox="0 0 520 200" role="img" aria-label="${brand.name} ${vehicle.model}">
+    <ellipse cx="260" cy="176" rx="200" ry="9" fill="#0f172a" opacity=".10"/>
+    <rect x="48" y="34" width="386" height="108" rx="5" fill="${body}" stroke="${outline}" stroke-width="2"/>
+    <path d="M60 50v76M88 46v84M116 46v84M144 46v84M172 46v84M200 46v84M228 46v84M256 46v84M284 46v84M312 46v84M340 46v84M368 46v84M396 46v84M420 46v84" stroke="${outline}" stroke-width="1.1" opacity=".3"/>
+    <text x="74" y="92" font-size="13" font-weight="800" letter-spacing="2" fill="${text}" font-family="Inter, sans-serif">${brand.name.toUpperCase()}</text>
+    <text x="74" y="108" font-size="9" letter-spacing="2.2" fill="${text}" opacity=".8" font-family="Inter, sans-serif">${vehicle.model.toUpperCase()}</text>
+    <rect x="48" y="142" width="386" height="9" rx="3" fill="#334155"/>
+    <rect x="70" y="120" width="110" height="22" rx="4" fill="#cbd5e1" opacity=".8"/>
+    <path d="M70 131h110" stroke="#94a3b8" stroke-width="1"/>
+    <rect x="52" y="151" width="8" height="22" rx="2" fill="#334155"/>
+    <rect x="410" y="151" width="8" height="22" rx="2" fill="#334155"/>
+    ${brandBadge(vehicle.brandId, 398, 78, 1.45)}
+    <g fill="#0f172a"><circle cx="110" cy="154" r="24"/><circle cx="166" cy="154" r="24"/><circle cx="222" cy="154" r="24"/></g>
+    <g fill="#cbd5e1"><circle cx="110" cy="154" r="8"/><circle cx="166" cy="154" r="8"/><circle cx="222" cy="154" r="8"/></g>
+    <rect x="250" y="146" width="6" height="18" rx="2" fill="#f59e0b"/>
+  </svg>`;
+}
+
+function cityOf(vehicle) {
+  if (!vehicle || !S.company) return null;
+  return citiesOf(S.company.continent).find(city => city.name === vehicle.city) || null;
+}
+
+function specSheet(vehicle, mode) {
+  const family = familyOf(vehicle);
+  const isTrailer = family === 'remorque';
+  const electric = vehicle.energy === 'electric';
+  const energyLabel = isTrailer
+    ? (electric ? 'Électrique (frigo)' : 'Diesel (frigo)')
+    : electric ? 'Électrique' : vehicle.energy === 'essence' ? 'Essence' : 'Diesel';
+  const capacityLabel = isTrailer
+    ? (electric ? 'Batterie frigo' : 'Réservoir frigo')
+    : electric ? 'Batterie' : 'Réservoir';
+  const capacityRow = vehicle.capacityValue
+    ? [['Capacité', `${Number(vehicle.capacityValue).toLocaleString('fr-FR')} ${vehicle.capacityUnit || ''}`.trim()]]
+    : [];
+  const rows = [
+    ['Catégorie', (VEHICLE_FAMILIES[family] || VEHICLE_FAMILIES.camionnette).singular],
+    ['Marque', vehicle.brand],
+    ['Pays', vehicle.country],
+    ['Modèle', vehicle.model],
+    ['Classe', vehicle.class],
+    ['Années', vehicle.years],
+    ['Longueur', `${vehicle.lengthM.toLocaleString('fr-FR')} m`],
+    [family === 'tracteur' ? 'Charge tractée' : 'Charge utile', formatTonnes(vehicle.payloadKg)],
+    ...capacityRow,
+    ['Volume', `${vehicle.volumeM3} m³`],
+    [capacityLabel, `${vehicle.tankL} ${vehicle.energyUnit}`],
+    ['Consommation', isTrailer ? 'N/A' : `${vehicle.lPer100} ${vehicle.energyUnit}/100 km`],
+    ['Autonomie', isTrailer ? 'N/A' : `${vehicle.rangeKm.toLocaleString('fr-FR')} km`],
+    ...(electric && vehicle.rechargeMin ? [['Recharge', `${vehicle.rechargeMin} min (DC)`]] : []),
+    ['Énergie', energyLabel],
+    ['Vitesse max', isTrailer ? `${vehicle.speedKmh} km/h (tractée)` : `${vehicle.speedKmh} km/h`],
+    ['Puissance', isTrailer ? 'N/A' : `${vehicle.powerCh} ch`],
+    ['Entretien', `${vehicle.maintenanceKm.toLocaleString('fr-FR')} km`],
+    ...(mode === 'shop' ? [['Prix neuf', formatMoney(vehicle.price)]] : [])
+  ];
+
+  return `
+    <div class="mt-3 pt-3 border-t border-slate-100">
+      <div class="flex items-center justify-between mb-2">
+        <h4 class="text-[10px] font-semibold uppercase tracking-wider text-slate-500">Fiche technique</h4>
+      </div>
+      <div class="grid grid-cols-2 sm:grid-cols-3 gap-x-3 gap-y-1.5">
+        ${rows.map(([label, value]) => `
+          <div class="min-w-0">
+            <div class="text-[8px] text-slate-500 leading-tight">${label}</div>
+            <div class="text-[10px] font-semibold text-slate-800 leading-tight break-words">${value}</div>
+          </div>`).join('')}
+      </div>
+    </div>`;
+}
+
+export function renderFleetMaintenance() {
+  const box = document.getElementById('fleet-maintenance');
+  if (!box) return;
+
+  box.innerHTML = `
+    <div class="panel overflow-hidden">
+      <div class="panel-head">
+        <p class="panel-title">Entretien de la flotte</p>
+        <p class="panel-sub">Révision selon le kilométrage de chaque modèle</p>
+      </div>
+      ${[...S.fleet, ...(S.trailers || [])].map(vehicle => {
+        const due = maintenanceDueKm(vehicle);
+        const cost = maintenanceCost(vehicle);
+        const wear = Math.round(vehicle.wear);
+        const overdue = due <= 0;
+        const button = S.money >= cost;
+        const isTrailer = familyOf(vehicle) === 'remorque';
+        return `
+          <div class="fleet-maintenance-row">
+            <div class="fleet-maintenance-icon">${icon(isTrailer ? 'container' : 'wrench', 'w-4 h-4')}</div>
+            <div class="min-w-0 flex-1">
+              <p class="text-[12px] font-bold text-slate-900">${vehicle.brand} ${vehicle.model}
+                <span class="ml-1 text-[9px] font-semibold text-slate-500">${vehicle.plate}</span>
+                ${isTrailer ? '<span class="ml-1 text-[8px] font-bold uppercase tracking-wider text-sky-700">Remorque</span>' : ''}
+              </p>
+              <p class="text-[9px] text-slate-500 mt-0.5">
+                ${formatKm(vehicle.odoKm)} · révision tous les ${vehicle.maintenanceKm.toLocaleString('fr-FR')} km
+              </p>
+              <div class="flex items-center gap-2 mt-1.5">
+                <div class="gauge ${wear > 70 ? 'gauge--red' : wear > 40 ? 'gauge--blue' : 'gauge--green'} flex-1"><span style="width:${wear}%"></span></div>
+                <span class="text-[9px] font-semibold text-slate-600 tabular-nums">Usure ${wear} %</span>
+              </div>
+              <p class="text-[9px] font-semibold mt-1 ${overdue ? 'text-rose-600' : 'text-slate-500'}">
+                ${overdue ? 'Révision à faire maintenant' : `Prochaine révision dans ${formatKm(due)}`}
+              </p>
+            </div>
+            <div class="text-right shrink-0">
+              <p class="text-[12px] font-bold text-slate-900 tabular-nums">${formatMoney(cost)}</p>
+              <button type="button" data-action="fleet-service" data-id="${vehicle.id}"
+                class="mt-1.5 rounded-md px-2.5 py-1 text-[10px] font-semibold transition ${button ? 'bg-slate-900 text-white hover:bg-slate-800' : 'bg-slate-100 text-slate-400 cursor-not-allowed'}">
+                Réviser
+              </button>
+            </div>
+          </div>`;
+      }).join('')}
+    </div>`;
+
+  renderIcons();
+}
+
+/* La vitrine et la fiche occupent la hauteur visible restante, comme dans
+   Euro Coach Manager ; la fiche défile à l'intérieur si besoin. */
+export function fitFleetToViewport() {
+  const main = document.getElementById('fleet-main');
+  const view = document.querySelector('[data-view-name="flotte"]');
+  if (!main || !view || view.classList.contains('hidden') || main.classList.contains('hidden')) return;
+  /* En dessous de 768 px la grille est empilée : on laisse la page défiler. */
+  if (window.innerWidth < 768) {
+    main.style.height = '';
+    return;
+  }
+  const top = main.getBoundingClientRect().top + window.scrollY;
+  const available = Math.round(window.innerHeight - top - 16);
+  main.style.height = available >= 300 ? `${available}px` : '';
+}
+
+export function renderFleet() {
+  if (!S.truck || !S.fleet.length) return;
+  preloadAllPhotos();
+  requestAnimationFrame(fitFleetToViewport);
+  const tab = ['shop', 'trailers'].includes(S.fleetTab) ? S.fleetTab : 'mine';
+  const trailerPark = S.trailers || [];
+  /* Sans remorque dans le parc, on montre directement le catalogue, comme
+     pour les véhicules : la liste s'affiche sans écran vide intermédiaire. */
+  const trailerShopMode = tab === 'trailers' && (!!S.trailerShop || !trailerPark.length);
+  const list = tab === 'shop'
+    ? shopList()
+    : tab === 'trailers'
+      ? (trailerShopMode ? trailerShopList() : trailerPark)
+      : S.fleet;
+  const indexKey = tab === 'trailers' ? 'trailerIndex' : 'fleetIndex';
+
+  const main = document.getElementById('fleet-main');
+  const maintenance = document.getElementById('fleet-maintenance');
+
+  document.querySelectorAll('.fleet-tab').forEach(button => {
+    const on = button.dataset.fleetTab === tab;
+    button.classList.toggle('bg-white', on);
+    button.classList.toggle('text-slate-900', on);
+    button.classList.toggle('shadow-sm', on);
+    button.classList.toggle('font-semibold', on);
+    button.classList.toggle('text-slate-600', !on);
+    button.classList.toggle('font-medium', !on);
+  });
+
+  if (tab === 'maintenance') {
+    if (main) main.classList.add('hidden');
+    if (maintenance) {
+      maintenance.classList.remove('hidden');
+      renderFleetMaintenance();
+    }
+    return;
+  }
+  if (main) main.classList.remove('hidden');
+  if (maintenance) maintenance.classList.add('hidden');
+
+  const plate = document.getElementById('truck-plate');
+  const visual = document.getElementById('truck-visual');
+  const name = document.getElementById('truck-name');
+  const status = document.getElementById('truck-status');
+  const classBadge = document.getElementById('fleet-class');
+  const counter = document.getElementById('fleet-counter');
+  const info = document.getElementById('truck-info');
+  const countBadge = document.getElementById('fleet-count');
+  const trailerCountBadge = document.getElementById('trailer-count');
+  if (!visual || !info) return;
+
+  if (countBadge) countBadge.textContent = String(S.fleet.length);
+  if (trailerCountBadge) trailerCountBadge.textContent = String((S.trailers || []).length);
+
+  if (!list.length) {
+    visual.innerHTML = `<div class="grid place-items-center h-full text-slate-300"><i data-lucide="container" class="w-14 h-14"></i></div>`;
+    if (name) name.textContent = 'Aucune remorque';
+    if (plate) plate.textContent = 'Votre parc de remorques est vide';
+    if (classBadge) classBadge.textContent = '—';
+    if (status) {
+      status.textContent = 'Disponible';
+      status.className = 'hub-chip hub-chip--open';
+    }
+    if (counter) counter.textContent = '0 / 0';
+    info.innerHTML = `<div class="py-10 text-center">
+      <i data-lucide="container" class="w-10 h-10 text-slate-300 mx-auto mb-3"></i>
+      <p class="text-[13px] font-medium text-slate-700">Aucune remorque</p>
+      <p class="text-[11px] text-slate-500 mt-1">Votre parc de remorques est vide.</p>
+      <button type="button" data-action="fleet-trailer-shop" class="btn-dark mt-4 inline-flex items-center gap-2 px-4 py-2 text-[11px] font-semibold rounded-lg">
+        <i data-lucide="plus" class="w-3.5 h-3.5"></i> Acheter une remorque
+      </button>
+    </div>`;
+    renderIcons();
+    return;
+  }
+
+  let index = Number(S[indexKey]) || 0;
+  if (index >= list.length) index = 0;
+  if (index < 0) index = 0;
+  S[indexKey] = index;
+
+  const vehicle = list[index];
+  const brand = BRANDS[vehicle.brandId] || { name: vehicle.brand, country: vehicle.country };
+  const isShop = tab === 'shop';
+  const isTrailerTab = tab === 'trailers';
+  const isTrailerShop = isTrailerTab && trailerShopMode;
+  const isBuying = isShop || isTrailerShop;
+  const isActive = !isShop && !isTrailerTab && S.truck.id === vehicle.id;
+  const isAttached = isTrailerTab && !isTrailerShop && S.activeTrailerId === vehicle.id && S.truck.family === 'tracteur';
+
+  if (name) name.textContent = `${vehicle.brand} ${vehicle.model}`;
+  if (plate) {
+    plate.textContent = isBuying
+      ? `${vehicle.type} · ${vehicle.energy === 'electric' ? 'électrique' : vehicle.energy === 'diesel-frigo' ? 'diesel frigo' : vehicle.energy}`
+      : `${vehicle.plate} · ${vehicle.type}`;
+  }
+  if (classBadge) classBadge.textContent = `Classe ${vehicle.class}`;
+  if (counter) counter.textContent = `${index + 1} / ${list.length}`;
+
+  if (status) {
+    let label = 'Neuf';
+    let tone = 'hub-chip--open';
+    if (isBuying) {
+      label = 'Neuf';
+    } else if (isTrailerTab) {
+      label = isAttached ? 'Attelée' : 'Disponible';
+      if (isAttached) tone = 'hub-chip--busy';
+    } else {
+      if (isActive && S.mission) {
+        label = S.mission.phase === 'loading' ? 'Chargement' : 'En route';
+        tone = 'hub-chip--busy';
+      } else if (isActive) {
+        label = 'Véhicule actif';
+      } else {
+        label = 'Garé';
+      }
+    }
+    status.textContent = label;
+    status.className = `hub-chip ${tone}`;
+  }
+
+  const photo = photoOf(vehicle);
+  for (const offset of [0, 1, -1, 2]) {
+    const neighbor = list[(index + offset + list.length) % list.length];
+    const neighborPhoto = photoOf(neighbor);
+    if (neighborPhoto) preloadPhoto(neighborPhoto);
+  }
+  const family = familyOf(vehicle);
+  const fallback = family === 'tracteur'
+    ? tractorArt(vehicle)
+    : family === 'benne'
+      ? benneArt(vehicle)
+      : family === 'frigorifique'
+        ? frigoArt(vehicle)
+        : family === 'remorque' ? trailerArt(vehicle) : vanArt(vehicle);
+
+  visual.innerHTML = `
+    <div class="truck-fallback ${photo ? '' : 'is-visible'}">${fallback}</div>
+    ${photo ? `<img class="truck-photo" src="${photo}" alt="${brand.name} ${vehicle.model}" width="1280" height="853" loading="eager" fetchpriority="high" decoding="async">` : ''}`;
+
+  if (photo) {
+    const image = visual.querySelector('img.truck-photo');
+    const fallbackNode = visual.querySelector('.truck-fallback');
+    if (image) {
+      image.addEventListener('error', () => {
+        image.style.display = 'none';
+        if (fallbackNode) fallbackNode.classList.add('is-visible');
+      }, { once: true });
+    }
+  }
+
+  /* Même transition que dans Euro Coach Manager : on relance l'animation
+     fondu + zoom sur la vitrine à chaque changement de véhicule. */
+  const display = document.getElementById('fleet-display');
+  if (display) {
+    display.classList.remove('fleet-anim');
+    void display.offsetWidth;
+    display.classList.add('fleet-anim');
+  }
+
+  const city = cityOf(vehicle);
+  const energyPct = vehicle.tankL ? Math.round((vehicle.fuelL / vehicle.tankL) * 100) : 0;
+  const wearPct = Math.round(vehicle.wear);
+  const energyName = vehicle.energy === 'electric' ? 'Batterie' : vehicle.energy === 'diesel-frigo' ? 'Réservoir frigo' : 'Carburant';
+  const attached = (S.trailers || []).find(trailer => trailer.id === S.activeTrailerId) || null;
+
+  const conditionBlock = isBuying
+    ? `<p class="text-[11px] text-slate-600 leading-relaxed">${family === 'remorque' ? 'Remorque neuve' : 'Véhicule neuf'}, livré dans votre ville actuelle (${S.truck.city}).</p>`
+    : `<div class="space-y-2.5 pb-4 border-b border-slate-100">
+        <div class="flex justify-between text-[12px]">
+          <span class="text-slate-600">Position</span>
+          <span class="font-medium text-slate-900">${city ? city.name : vehicle.city}${city ? ` · ${countryFlag(city)} ${countryName(city)}` : ''}</span>
+        </div>
+        ${isActive && S.mission ? `
+          <div class="rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-2">
+            <p class="text-[8px] font-bold uppercase tracking-wider text-amber-800">Mission en cours</p>
+            <p class="text-[11px] font-semibold text-slate-900 mt-0.5">${S.mission.offer.fromName} → ${S.mission.offer.toName}</p>
+            <p class="text-[9px] text-slate-600">${formatMoney(S.mission.offer.price)} · arrive ${formatGameDateTime(S.mission.arriveAt)}</p>
+          </div>` : ''}
+        ${isActive && S.truck.family === 'tracteur' ? `
+          <div class="rounded-lg border ${attached ? 'border-sky-200 bg-sky-50' : 'border-slate-200 bg-slate-50'} px-2.5 py-2">
+            <p class="text-[8px] font-bold uppercase tracking-wider ${attached ? 'text-sky-800' : 'text-slate-500'}">Remorque attelée</p>
+            <p class="text-[11px] font-semibold text-slate-900 mt-0.5">${attached ? `${attached.brand} ${attached.model} · ${formatTonnes(attached.payloadKg)}` : 'Aucune'}</p>
+            ${attached ? `<p class="text-[9px] text-slate-600">${attached.type}</p>` : ''}
+          </div>` : ''}
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <div class="flex items-center justify-between text-[10px] text-slate-500 mb-1"><span>${energyName}</span><b class="text-slate-900">${energyPct} %</b></div>
+            <div class="gauge ${energyPct < 20 ? 'gauge--red' : 'gauge--green'}"><span style="width:${energyPct}%"></span></div>
+          </div>
+          <div>
+            <div class="flex items-center justify-between text-[10px] text-slate-500 mb-1"><span>Usure</span><b class="text-slate-900">${wearPct} %</b></div>
+            <div class="gauge ${wearPct > 70 ? 'gauge--red' : wearPct > 40 ? 'gauge--blue' : 'gauge--green'}"><span style="width:${wearPct}%"></span></div>
+          </div>
+        </div>
+      </div>`;
+
+  let actions = '';
+  if (isBuying) {
+    const affordable = S.money >= vehicle.price;
+    actions = `
+      <div class="mt-4 border-t border-slate-100 pt-4">
+        <p class="text-[9px] font-semibold uppercase tracking-[0.18em] text-slate-500">Prix neuf</p>
+        <p class="mt-0.5 text-[26px] font-bold tracking-tight text-slate-900 tabular-nums">${formatMoney(vehicle.price)}</p>
+        <button type="button" data-action="fleet-buy" data-id="${vehicle.id}" ${affordable ? '' : 'disabled'}
+          class="mt-3 w-full rounded-lg py-2.5 text-[12px] font-semibold transition ${affordable ? 'bg-slate-900 text-white hover:bg-slate-800' : 'cursor-not-allowed bg-slate-100 text-slate-400'}">
+          ${family === 'remorque' ? 'Acheter cette remorque' : 'Acheter ce véhicule'}
+        </button>
+        ${affordable ? '' : `<p class="mt-2 text-center text-[9px] font-semibold text-rose-600">Trésorerie insuffisante (${formatMoney(S.money)})</p>`}
+        ${isTrailerShop && trailerPark.length ? `<button type="button" data-action="fleet-trailer-park" class="btn-light w-full mt-2">${icon('chevron-left', 'w-4 h-4')} Retour à mes remorques</button>` : ''}
+      </div>`;
+  } else if (isTrailerTab) {
+    const canTow = S.truck.family === 'tracteur';
+    actions = `
+      <div class="mt-4 flex flex-col gap-2">
+        ${isAttached
+          ? `<button type="button" class="btn-dark w-full" data-action="fleet-detach">${icon('unlink', 'w-4 h-4')} Dételer la remorque</button>`
+          : `<button type="button" class="btn-dark w-full" data-action="fleet-attach" data-id="${vehicle.id}" ${canTow ? '' : 'disabled'}>${icon('link', 'w-4 h-4')} Atteler au tracteur</button>`}
+        ${canTow ? '' : `<p class="text-[9px] font-semibold text-amber-700 text-center">Sélectionnez d'abord un tracteur routier comme véhicule actif.</p>`}
+        <button type="button" class="btn-light w-full" data-action="fleet-trailer-shop">${icon('plus', 'w-4 h-4')} Acheter une remorque</button>
+        <div class="flex items-center justify-between gap-2 rounded-lg border border-slate-200 px-3 py-2">
+          <div>
+            <p class="text-[8px] font-semibold uppercase tracking-wider text-slate-500">Valeur de revente</p>
+            <p class="text-[11px] font-bold text-slate-900">${formatMoney(saleValue(vehicle))}</p>
+          </div>
+          <button type="button" class="text-[10px] font-semibold text-rose-600 hover:text-rose-700 transition" data-action="fleet-sell-trailer" data-id="${vehicle.id}">Vendre</button>
+        </div>
+      </div>`;
+  } else {
+    actions = `
+      <div class="mt-4 flex flex-col gap-2">
+        ${isActive
+          ? `<button type="button" class="btn-dark w-full" data-action="focus-truck">${icon('map', 'w-4 h-4')} Voir sur la carte</button>`
+          : `<button type="button" class="btn-dark w-full" data-action="fleet-select" data-id="${vehicle.id}">${icon('check', 'w-4 h-4')} Utiliser ce véhicule</button>`}
+        ${isActive && S.truck.family === 'tracteur' ? `<button type="button" class="btn-light w-full" data-action="fleet-open-trailers">${icon('container', 'w-4 h-4')} Gérer les remorques</button>` : ''}
+        <div class="flex items-center justify-between gap-2 rounded-lg border border-slate-200 px-3 py-2">
+          <div>
+            <p class="text-[8px] font-semibold uppercase tracking-wider text-slate-500">Valeur de revente</p>
+            <p class="text-[11px] font-bold text-slate-900">${formatMoney(saleValue(vehicle))}</p>
+          </div>
+          <button type="button" class="text-[10px] font-semibold text-rose-600 hover:text-rose-700 transition" data-action="fleet-sell" data-id="${vehicle.id}">Vendre</button>
+        </div>
+      </div>`;
+  }
+
+  info.innerHTML = `${conditionBlock}${specSheet(vehicle, isBuying ? 'shop' : 'mine')}${actions}`;
+  renderIcons();
+}
+
+/* ────────────────────────── Cartes hors ligne ────────────────────────── */
+
+export function renderMaps() {
+  const list = document.getElementById('maps-list');
+  if (!list) return;
+  const active = S.company && S.company.continent;
+
+  list.innerHTML = CONTINENTS.filter(continent => continent.id === 'europe').map(continent => {
+    const isActive = continent.id === active;
+    return `
+      <div class="map-pack-row">
+        <div class="map-pack-icon ${isActive ? 'is-active' : ''}">${icon(continent.icon, 'w-4 h-4')}</div>
+        <div class="min-w-0 flex-1">
+          <p class="map-pack-name">${continent.name}${isActive ? '<span class="map-pack-active">Partie en cours</span>' : ''}</p>
+          <p class="map-pack-sub">${continent.cities.length} villes · ${continent.packSizeMo.toLocaleString('fr-FR')} Mo</p>
+        </div>
+        <span class="chip chip--green">Installée</span>
+      </div>`;
+  }).join('');
+
+  renderIcons();
+}
+
+/* ────────────────────────── Plus ────────────────────────── */
+
+export function renderPlus() {
+  const kpis = document.getElementById('finance-kpis');
+  if (kpis) {
+    const balance = S.totals.revenue - S.totals.cost;
+    kpis.innerHTML = [
+      ['Trésorerie', formatMoney(S.money), 'text-slate-900'],
+      ['Revenus', formatMoney(S.totals.revenue), 'text-emerald-700'],
+      ['Coûts', formatMoney(S.totals.cost), 'text-rose-700'],
+      ['Bénéfice net', formatSignedMoney(balance), balance >= 0 ? 'text-emerald-700' : 'text-rose-700']
+    ].map(([label, value, tone]) => `
+      <div class="stat-tile">
+        <p class="stat-label">${label}</p>
+        <p class="stat-value ${tone}">${value}</p>
+      </div>`).join('');
+  }
+
+  const transactions = document.getElementById('transactions-list');
+  if (transactions) {
+    transactions.innerHTML = S.transactions.length
+      ? S.transactions.slice(0, 12).map(tx => `
+        <div class="tx-row">
+          <div class="tx-ico ${tx.amount >= 0 ? 'pos' : 'neg'}">${icon(tx.icon, 'w-3.5 h-3.5')}</div>
+          <div class="tx-main">
+            <p class="tx-label">${tx.label}</p>
+            <p class="tx-date">${formatGameDateCompact(tx.at)} · ${formatGameTime(tx.at)}</p>
+          </div>
+          <p class="tx-amount ${tx.amount >= 0 ? 'pos' : 'neg'}">${formatSignedMoney(tx.amount)}</p>
+        </div>`).join('')
+      : emptyState('receipt', 'Aucune opération pour le moment.');
+  }
+
+  const company = document.getElementById('company-info');
+  if (company && S.company) {
+    const mode = START_MODES.find(item => item.msPerGameMinute === S.gameMsPerMinute);
+    company.innerHTML = `
+      <div class="flex items-center gap-3">
+        <div class="w-11 h-11 rounded-xl bg-slate-900 text-white grid place-items-center">${icon('truck', 'w-5 h-5')}</div>
+        <div class="min-w-0">
+          <p class="text-[14px] font-bold text-slate-900 truncate">${S.company.name}</p>
+          <p class="text-[10px] text-slate-500">${S.company.owner} · fondée le ${formatGameDate(S.company.foundedAt)}</p>
+        </div>
+      </div>
+      <dl class="mt-4">
+        <div class="kv"><dt>Dépôt de départ</dt><dd>${S.company.homeCity}</dd></div>
+        <div class="kv"><dt>Mode de temps</dt><dd>${mode ? mode.name : speedLabel(S.gameMsPerMinute)} · ×${S.speedFactor}</dd></div>
+        <div class="kv"><dt>Missions livrées</dt><dd>${S.totals.missions}</dd></div>
+        <div class="kv"><dt>Distance parcourue</dt><dd>${formatKm(S.totals.km)}</dd></div>
+      </dl>`;
+  }
+
+  /* Repères de l'écran Entreprise. */
+  const gameDate = document.getElementById('company-game-date');
+  if (gameDate) gameDate.textContent = `${formatGameDate()} · ${formatGameTime()}`;
+  const truckRef = document.getElementById('company-truck');
+  if (truckRef && S.truck) truckRef.textContent = `${S.truck.brand} ${S.truck.model}`;
+  const positionRef = document.getElementById('company-position');
+  if (positionRef) {
+    const city = currentCity();
+    positionRef.textContent = city ? `${city.name} (${countryName(city)})` : '—';
+  }
+  const offersRef = document.getElementById('company-offers');
+  if (offersRef) offersRef.textContent = String(S.offers.length);
+
+  const speedSeg = document.getElementById('speed-seg');
+  if (speedSeg) {
+    speedSeg.querySelectorAll('[data-speed]').forEach(button => {
+      button.classList.toggle('is-on', Number(button.dataset.speed) === S.speedFactor);
+    });
+  }
+  renderIcons();
+}
+
+/* ────────────────────────── Live ────────────────────────── */
+
+export function updateLiveUI() {
+  updateClockUI();
+  const wallet = document.getElementById('walletAmount');
+  if (wallet) wallet.textContent = formatMoney(S.money);
+
+  if (S.view === 'carte' && S.mission) {
+    const ratio = Math.round(missionProgress() * 100);
+    const bar = document.getElementById('hud-progress');
+    const pct = document.getElementById('hud-pct');
+    const eta = document.getElementById('hud-eta');
+    if (bar) bar.style.width = `${ratio}%`;
+    if (pct) pct.textContent = `${ratio} %`;
+    if (eta) eta.textContent = formatGameDateTime(S.mission.arriveAt);
+    updateTruckPosition();
+  }
+
+  if (S.view === 'missions' && S.mission) {
+    const ratio = Math.round(missionProgress() * 100);
+    const bar = document.getElementById('mission-progress-bar');
+    const pct = document.getElementById('mission-pct');
+    const eta = document.getElementById('mission-eta');
+    if (bar) bar.style.width = `${ratio}%`;
+    if (pct) pct.textContent = `${ratio} %`;
+    if (eta) eta.textContent = formatDuration(Math.max(0, S.mission.arriveAt - S.gameMinutes));
+  }
+}
+
+export function updateSaveState(text) {
+  const el = document.getElementById('save-state');
+  if (el) el.textContent = text;
+}
+
+/* ────────────────────────── Notifications ────────────────────────── */
+
+export function openNotifications() {
+  const body = S.notifications.length
+    ? `<div class="space-y-2 max-h-[60vh] overflow-y-auto pr-1">${S.notifications.map(item => `
+        <div class="notif-item ${item.read ? '' : 'is-unread'} rounded-lg border border-slate-200 px-3 py-2.5">
+          <div class="flex items-start gap-2">
+            <span class="w-6 h-6 rounded-md grid place-items-center shrink-0 ${item.type === 'money' ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'}">
+              ${icon(item.type === 'money' ? 'wallet' : item.type === 'mission' ? 'package' : 'bell', 'w-3.5 h-3.5')}
+            </span>
+            <div class="min-w-0">
+              <p class="text-[11px] font-semibold text-slate-900">${item.title}</p>
+              <p class="text-[10px] text-slate-600 leading-snug mt-0.5">${item.body}</p>
+              <p class="text-[8px] text-slate-400 mt-1">${formatGameDateCompact(item.at)} · ${formatGameTime(item.at)}</p>
+            </div>
+          </div>
+        </div>`).join('')}</div>`
+    : emptyState('bell-off', 'Aucune notification.');
+
+  markNotificationsRead();
+  openModal({
+    title: 'Notifications',
+    sub: 'Journal des événements de la partie',
+    body,
+    actions: [{ label: 'Fermer', className: 'btn-light' }]
+  });
+}
+
+/* ────────────────────────── Actions globales ────────────────────────── */
+
+const ACTIONS = {
+  'map-zoom-in': () => { if (S.map) S.map.zoomIn(); },
+  'map-zoom-out': () => { if (S.map) S.map.zoomOut(); },
+  'focus-continent': () => focusContinent(),
+  'notifications-open': () => openNotifications(),
+  'modal-close': () => closeModal(),
+  'open-history': () => { S.missionTab = 'history'; showView('missions'); },
+  'open-offers': () => { S.missionTab = 'available'; showView('missions'); },
+  'missions-refresh': () => refreshOffers(),
+  'offer-select': (el) => {
+    S.selectedOfferId = el.dataset.id;
+    renderMissions();
+  },
+  'offer-accept': (el) => { acceptOffer(el.dataset.id); },
+  'focus-mission': () => { showView('carte'); setTimeout(focusMission, 120); },
+  'focus-truck': () => {
+    showView('carte');
+    setTimeout(() => {
+      if (S.mission) focusMission();
+      else if (S.truck) focusCity(S.truck.city, 7);
+    }, 140);
+  },
+  'fleet-prev': () => {
+    const isTrailers = S.fleetTab === 'trailers';
+    const list = S.fleetTab === 'shop' ? shopList() : isTrailers ? currentTrailerList() : S.fleet;
+    if (!list.length) return;
+    const key = isTrailers ? 'trailerIndex' : 'fleetIndex';
+    S[key] = ((Number(S[key]) || 0) - 1 + list.length) % list.length;
+    renderFleet();
+  },
+  'fleet-next': () => {
+    const isTrailers = S.fleetTab === 'trailers';
+    const list = S.fleetTab === 'shop' ? shopList() : isTrailers ? currentTrailerList() : S.fleet;
+    if (!list.length) return;
+    const key = isTrailers ? 'trailerIndex' : 'fleetIndex';
+    S[key] = ((Number(S[key]) || 0) + 1) % list.length;
+    renderFleet();
+  },
+  'fleet-open-trailers': () => {
+    S.fleetTab = 'trailers';
+    S.trailerShop = false;
+    S.trailerIndex = Math.max(0, (S.trailers || []).findIndex(trailer => trailer.id === S.activeTrailerId));
+    renderFleet();
+  },
+  'fleet-trailer-shop': () => {
+    S.fleetTab = 'trailers';
+    S.trailerShop = true;
+    S.trailerIndex = 0;
+    renderFleet();
+  },
+  'fleet-trailer-park': () => {
+    S.trailerShop = false;
+    S.trailerIndex = 0;
+    renderFleet();
+  },
+  'fleet-attach': (el) => { if (attachTrailer(el.dataset.id)) renderFleet(); },
+  'fleet-detach': () => { if (detachTrailer()) renderFleet(); },
+  'fleet-sell-trailer': (el) => {
+    const trailer = (S.trailers || []).find(item => item.id === el.dataset.id);
+    if (!trailer) return;
+    confirmAction({
+      title: 'Vendre cette remorque ?',
+      message: `${trailer.brand} ${trailer.model} sera retirée de votre parc pour ${formatMoney(saleValue(trailer))}. Cette action est définitive.`,
+      confirmLabel: 'Vendre',
+      danger: true,
+      onConfirm: () => {
+        sellTrailer(el.dataset.id);
+        renderFleet();
+      }
+    });
+  },
+  'fleet-buy': (el) => { buyVehicle(el.dataset.id); },
+  'fleet-select': (el) => { if (selectVehicle(el.dataset.id)) renderFleet(); },
+  'fleet-service': (el) => {
+    if (serviceVehicle(el.dataset.id)) renderFleetMaintenance();
+  },
+  'fleet-sell': (el) => {
+    const vehicle = S.fleet.find(item => item.id === el.dataset.id);
+    if (!vehicle) return;
+    confirmAction({
+      title: 'Vendre ce véhicule ?',
+      message: `${vehicle.brand} ${vehicle.model} sera retiré de votre flotte pour ${formatMoney(saleValue(vehicle))}. Cette action est définitive.`,
+      confirmLabel: 'Vendre',
+      danger: true,
+      onConfirm: () => {
+        sellVehicle(el.dataset.id);
+        renderFleet();
+      }
+    });
+  },
+  'money-info': () => openModal({
+    title: 'Trésorerie',
+    sub: 'Vue rapide',
+    body: `
+      <div class="stat-grid">
+        <div class="stat-tile !border-0"><p class="stat-label">Disponible</p><p class="stat-value text-emerald-700">${formatMoney(S.money)}</p></div>
+      </div>
+      <dl class="mt-2">
+        <div class="kv"><dt>Revenus cumulés</dt><dd class="pos">${formatMoney(S.totals.revenue)}</dd></div>
+        <div class="kv"><dt>Coûts cumulés</dt><dd class="neg">${formatMoney(S.totals.cost)}</dd></div>
+        <div class="kv"><dt>Bénéfice net</dt><dd class="${S.totals.revenue - S.totals.cost >= 0 ? 'pos' : 'neg'}">${formatSignedMoney(S.totals.revenue - S.totals.cost)}</dd></div>
+      </dl>
+      <p class="text-[9px] text-slate-400 mt-3">Le détail des opérations est dans « Plus → Finances ».</p>`,
+    actions: [
+      { label: 'Voir les finances', className: 'btn-dark', onClick: () => showView('plus') },
+      { label: 'Fermer', className: 'btn-light' }
+    ]
+  }),
+  'save-now': () => saveNow(),
+  'reset-game': () => confirmAction({
+    title: 'Réinitialiser la partie ?',
+    message: 'Toute la progression (entreprise, trésorerie, missions, historique) sera effacée. Cette action est définitive.',
+    confirmLabel: 'Tout effacer',
+    danger: true,
+    onConfirm: () => resetGame()
+  })
+};
+
+export function initUI() {
+  S.onChange = () => renderAll();
+  S.onNotify = () => {
+    if (!document.getElementById('modal') || document.getElementById('modal').classList.contains('hidden')) return;
+    if (document.getElementById('modal-title').textContent === 'Notifications') openNotifications();
+  };
+  window.addEventListener('resize', () => requestAnimationFrame(fitFleetToViewport));
+
+  document.addEventListener('click', event => {
+    const viewButton = event.target.closest('[data-view]');
+    if (viewButton && viewButton.dataset.view) {
+      event.preventDefault();
+      showView(viewButton.dataset.view);
+      return;
+    }
+
+    const tab = event.target.closest('[data-mtab]');
+    if (tab) {
+      event.preventDefault();
+      S.missionTab = tab.dataset.mtab;
+      renderMissions();
+      return;
+    }
+
+    const fleetTab = event.target.closest('[data-fleet-tab]');
+    if (fleetTab) {
+      event.preventDefault();
+      S.fleetTab = fleetTab.dataset.fleetTab;
+      S.trailerShop = false;
+      if (S.fleetTab === 'trailers') S.trailerIndex = 0;
+      else S.fleetIndex = 0;
+      renderFleet();
+      return;
+    }
+
+    const speed = event.target.closest('[data-speed]');
+    if (speed) {
+      event.preventDefault();
+      speedFactorChanged(Number(speed.dataset.speed));
+      return;
+    }
+
+    const actionEl = event.target.closest('[data-action]');
+    if (!actionEl) return;
+    const action = actionEl.dataset.action;
+    if (action.startsWith('start-')) return; // géré par start.js
+    const handler = ACTIONS[action];
+    if (handler) {
+      event.preventDefault();
+      handler(actionEl);
+    }
+  });
+}

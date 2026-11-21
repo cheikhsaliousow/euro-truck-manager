@@ -1,0 +1,56 @@
+/* ============================================================
+   Finances : trésorerie, opérations, coûts d'une mission.
+   Seul ce module modifie S.money.
+   ============================================================ */
+
+import { S } from './store.js';
+import { ECONOMY, TRUCK_MODEL } from './data.js';
+import { uid } from './utils.js';
+
+export function addTransaction(label, amount, options = {}) {
+  const value = Math.round(Number(amount) || 0);
+  if (value === 0) return null;
+
+  S.money += value;
+  if (value > 0) S.totals.revenue += value;
+  else S.totals.cost += -value;
+
+  const tx = {
+    id: uid('tx'),
+    label,
+    amount: value,
+    at: S.gameMinutes,
+    icon: options.icon || (value > 0 ? 'arrow-down-left' : 'arrow-up-right'),
+    kind: value > 0 ? 'revenue' : 'cost'
+  };
+  S.transactions.unshift(tx);
+  if (S.transactions.length > 80) S.transactions.length = 80;
+  return tx;
+}
+
+export function estimateMissionCost(offer) {
+  const distance = Number(offer.distanceKm) || 0;
+  const vehicle = S.truck || TRUCK_MODEL;
+  const lPer100 = vehicle.lPer100 || TRUCK_MODEL.lPer100;
+  const energyPrice = vehicle.energyPrice || ECONOMY.fuelPrice;
+  const liters = (distance * lPer100) / 100;
+  return {
+    fuel: liters * energyPrice,
+    tolls: distance * ECONOMY.tollPerKm,
+    driver: distance * ECONOMY.driverPerKm,
+    liters
+  };
+}
+
+export function missionNet(offer) {
+  const costs = estimateMissionCost(offer);
+  return {
+    ...costs,
+    revenue: offer.price,
+    net: offer.price - costs.fuel - costs.tolls - costs.driver
+  };
+}
+
+export function totalBalance() {
+  return S.totals.revenue - S.totals.cost;
+}

@@ -1,0 +1,55 @@
+/* ============================================================
+   État unique du jeu.
+   Tout module lit/écrit dans S ; aucun état métier ailleurs.
+   ============================================================ */
+
+export const S = {
+  version: 1,
+
+  /* Partie */
+  started: false,
+  company: null,
+  activeSaveSlot: 1,
+
+  /* Temps */
+  gameMinutes: 0,
+  gameMsPerMinute: 8571,
+  speedFactor: 1,
+  lastRealMs: Date.now(),
+  lastSaveMs: Date.now(),
+
+  /* Argent */
+  money: 0,
+  transactions: [],
+  totals: { revenue: 0, cost: 0, missions: 0, km: 0 },
+
+  /* Flotte */
+  fleet: [],
+  activeVehicleId: null,
+  trailers: [],
+  activeTrailerId: null,
+  truck: null,
+  mission: null,
+  offers: [],
+  history: [],
+
+  /* Interface */
+  view: 'carte',
+  missionTab: 'available',
+  fleetTab: 'mine',
+  fleetIndex: 0,
+  trailerIndex: 0,
+  trailerShop: false,
+  selectedOfferId: null,
+  notifications: [],
+  unread: 0,
+
+  /* Carte */
+  map: null,
+  mapReady: false,
+  layers: {},
+  truckMarker: null,
+  routeLine: null,
+  routeFocused: false,
+  cityMarkers: new Map(),
+};
