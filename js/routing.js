@@ -1,6 +1,9 @@
 /* ============================================================
    Itinéraires routiers.
-   OSRM quand internet est disponible, ligne droite sinon.
+   1. Graphe routier local (assets/routes) : vrai tracé OSM,
+      aucun réseau, fonctionne hors ligne.
+   2. OSRM public si le graphe ne couvre pas la liaison.
+   3. Courbe de secours entre les deux villes.
    La position du camion est ensuite déduite de l'heure de jeu :
    on n'anime jamais un trajet image par image.
    ============================================================ */
@@ -10,11 +13,16 @@ const OSRM_ENDPOINTS = [
   'https://routing.openstreetmap.de/routed-car/route/v1/driving/'
 ];
 const ROUTE_TIMEOUT_MS = 9000;
-const CACHE_KEY = 'etm.routes.v1';
+const CACHE_KEY = 'etm.routes.v2';
 const CACHE_LIMIT = 250;
 
+const GRAPH_URL = 'assets/routes/graph.json';
+const EDGE_URL = 'assets/routes/e/';
+
 const memoryCache = new Map();
+const edgeCache = new Map();
 let cacheLoaded = false;
+let graphPromise = null;
 
 export function haversine(a, b) {
   const R = 6371;
@@ -29,6 +37,7 @@ export function haversine(a, b) {
 function loadCache() {
   if (cacheLoaded) return;
   cacheLoaded = true;
+  try { localStorage.removeItem('etm.routes.v1'); } catch (error) { /* ignore */ }
   try {
     const raw = localStorage.getItem(CACHE_KEY);
     if (!raw) return;
@@ -47,6 +56,8 @@ function persistCache() {
 }
 
 function cacheKey(from, to) {
+  const name = city => (city && city.name ? city.name : '');
+  if (name(from) && name(to)) return `${name(from)}>${name(to)}`;
   return `${from.coords[0].toFixed(3)},${from.coords[1].toFixed(3)}>${to.coords[0].toFixed(3)},${to.coords[1].toFixed(3)}`;
 }
 
@@ -57,6 +68,144 @@ function cumulativeFrom(coords) {
   }
   return cumulative;
 }
+
+/* ─────────────── Graphe routier local ─────────────── */
+
+async function loadGraph() {
+  if (!graphPromise) {
+    graphPromise = fetch(GRAPH_URL, { cache: 'force-cache' })
+      .then(response => (response.ok ? response.json() : null))
+      .catch(() => null);
+  }
+  return graphPromise;
+}
+
+async function loadEdge(id) {
+  if (edgeCache.has(id)) return edgeCache.get(id);
+  const promise = fetch(`${EDGE_URL}${id}.json`, { cache: 'force-cache' })
+    .then(response => (response.ok ? response.json() : null))
+    .catch(() => null);
+  edgeCache.set(id, promise);
+  return promise;
+}
+
+function graphAdjacency(graph) {
+  if (graph._adjacency) return graph._adjacency;
+  const adjacency = new Map();
+  Object.keys(graph.cities || {}).forEach(name => adjacency.set(name, []));
+  (graph.edges || []).forEach(edge => {
+    if (!adjacency.has(edge.a)) adjacency.set(edge.a, []);
+    if (!adjacency.has(edge.b)) adjacency.set(edge.b, []);
+    adjacency.get(edge.a).push({ to: edge.b, km: edge.km, edge });
+    adjacency.get(edge.b).push({ to: edge.a, km: edge.km, edge });
+  });
+  graph._adjacency = adjacency;
+  return adjacency;
+}
+
+function shortestGraphPath(graph, from, to) {
+  if (!graph || !from || !to) return null;
+  const adjacency = graphAdjacency(graph);
+  if (!adjacency.has(from) || !adjacency.has(to)) return null;
+  if (from === to) return [];
+
+  const distances = new Map([[from, 0]]);
+  const previous = new Map();
+  const visited = new Set();
+
+  while (visited.size < adjacency.size) {
+    let best = null;
+    for (const [node, distance] of distances) {
+      if (visited.has(node)) continue;
+      if (!best || distance < best.distance) best = { node, distance };
+    }
+    if (!best) break;
+    if (best.node === to) break;
+    visited.add(best.node);
+    for (const link of adjacency.get(best.node) || []) {
+      const next = best.distance + link.km;
+      if (next < (distances.get(link.to) ?? Infinity)) {
+        distances.set(link.to, next);
+        previous.set(link.to, { node: best.node, edge: link.edge });
+      }
+    }
+  }
+  if (!previous.has(to)) return null;
+
+  const steps = [];
+  let current = to;
+  while (current !== from) {
+    const step = previous.get(current);
+    if (!step) return null;
+    steps.push({ from: step.node, to: current, edge: step.edge });
+    current = step.node;
+  }
+  return steps.reverse();
+}
+
+function nearestGraphCity(graph, coords) {
+  if (!graph || !Array.isArray(coords)) return null;
+  let best = null;
+  Object.entries(graph.cities || {}).forEach(([name, city]) => {
+    if (!city || !Array.isArray(city.point)) return;
+    const km = haversine(coords, city.point);
+    if (!best || km < best.km) best = { name, km };
+  });
+  return best;
+}
+
+function dedupePush(coords, point) {
+  const last = coords[coords.length - 1];
+  if (last && Math.abs(last[0] - point[0]) < 0.00001 && Math.abs(last[1] - point[1]) < 0.00001) return;
+  coords.push(post(point));
+}
+
+/* Point sans mutation : évite de partager les tableaux du graphe. */
+function post(point) {
+  return [Number(point[0]), Number(point[1])];
+}
+
+async function localRoute(from, to, speedKmh = 80) {
+  if (!from || !to || !Array.isArray(from.coords) || !Array.isArray(to.coords)) return null;
+  const graph = await loadGraph();
+  if (!graph || !graph.cities) return null;
+
+  const directStart = from.name && graph.cities[from.name] ? from.name : null;
+  const directEnd = to.name && graph.cities[to.name] ? to.name : null;
+  const startNode = directStart || (nearestGraphCity(graph, from.coords) || {}).name;
+  const endNode = directEnd || (nearestGraphCity(graph, to.coords) || {}).name;
+  if (!startNode || !endNode) return null;
+
+  const steps = shortestGraphPath(graph, startNode, endNode);
+  if (!steps) return null;
+
+  const segments = await Promise.all(steps.map(step => loadEdge(step.edge.id)));
+  if (segments.some(segment => !Array.isArray(segment) || segment.length < 2)) return null;
+
+  const coords = [];
+  dedupePush(coords, from.coords);
+  dedupePush(coords, graph.cities[startNode].point);
+  steps.forEach((step, index) => {
+    const edge = step.edge;
+    const segment = edge.a === step.from ? segments[index] : segments[index].slice().reverse();
+    segment.forEach(point => dedupePush(coords, point));
+  });
+  dedupePush(coords, graph.cities[endNode].point);
+  dedupePush(coords, to.coords);
+  if (coords.length < 2) return null;
+
+  const cumulative = cumulativeFrom(coords);
+  const distanceKm = Math.max(1, cumulative[cumulative.length - 1]);
+  return {
+    coords,
+    cumulative,
+    distanceKm,
+    durationMin: (distanceKm / speedKmh) * 60,
+    source: 'local'
+  };
+}
+
+/* ─────────────── Secours ─────────────── */
 
 function directRoute(from, to, speedKmh = 80) {
   const coords = [];
@@ -109,25 +258,40 @@ async function fetchOsrm(endpoint, from, to) {
   }
 }
 
-/* Renvoie toujours un itinéraire : OSRM, cache, ou ligne droite. */
+/* Renvoie toujours un itinéraire : graphe local, OSRM, puis secours. */
 export async function loadRoute(from, to, speedKmh = 80) {
   loadCache();
   const key = cacheKey(from, to);
   const cached = memoryCache.get(key);
   if (cached) return cached;
 
-  for (const endpoint of OSRM_ENDPOINTS) {
+  const local = await localRoute(from, to, speedKmh);
+  /* Un détour de plus de 50 % trahit un maillon manquant dans le graphe
+     (ex. Paris–Lille via Bruxelles) : on préfère alors l'itinéraire
+     direct, plus proche de la réalité et de l'économie du jeu. */
+  const straightKm = Math.max(1, haversine(from.coords, to.coords));
+  if (local && local.distanceKm <= straightKm * 1.5) {
+    memoryCache.set(key, local);
+    return local;
+  }
+  if (local) {
+    /* Graphe incomplet : secours immédiat, sans attendre le réseau. */
+    const fallback = directRoute(from, to, speedKmh);
+    memoryCache.set(key, fallback);
+    return fallback;
+  }
+  for (const endpoint of (navigator.onLine === false ? [] : OSRM_ENDPOINTS)) {
     const route = await fetchOsrm(endpoint, from, to);
     if (route) {
       memoryCache.set(key, route);
-      persistCache();
+      /* Une géométrie OSRM très détaillée ne tient pas dans localStorage. */
+      if (route.coords.length <= 1200) persistCache();
       return route;
     }
   }
 
   const fallback = directRoute(from, to, speedKmh);
   memoryCache.set(key, fallback);
-  persistCache();
   return fallback;
 }
 
@@ -159,11 +323,13 @@ export function pointOnRoute(route, km) {
 }
 
 export function routeProgressKm(route, ratio) {
-  const total = route && route.cumulative ? route.cumulative[route.cumulative.length - 1] : 0;
-  return total * Math.max(0, Math.min(1, ratio));
+  if (!route || !route.cumulative || !route.cumulative.length) return 0;
+  const total = route.cumulative[route.cumulative.length - 1] || 0;
+  return total * Math.max(0, Math.min(1, Number(ratio) || 0));
 }
 
 export function clearRouteCache() {
   memoryCache.clear();
+  edgeCache.clear();
   try { localStorage.removeItem(CACHE_KEY); } catch (error) { /* ignore */ }
 }

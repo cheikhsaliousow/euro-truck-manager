@@ -18,9 +18,16 @@ import {
   round
 } from './utils.js';
 import { focusCity, focusMission, invalidateMap, updateTruckPosition } from './map.js';
-import { markNotificationsRead, closeModal, openModal, confirmAction } from './feedback.js';
+import { markNotificationsRead, closeModal, openModal, confirmAction, toast } from './feedback.js';
 import { buyVehicle, selectVehicle, sellVehicle, saleValue, maintenanceCost, maintenanceDueKm, serviceVehicle, attachTrailer, detachTrailer, sellTrailer } from './fleet.js';
-import { speedFactorChanged, saveNow, resetGame } from './persistence.js';
+import { saveNow, resetGame, loadGame } from './persistence.js';
+import { settings, setSetting, resetSettings } from './settings.js';
+import { BANKS, takeLoan, repayLoan, quote } from './bank.js';
+import { objectivesSummary } from './objectives.js';
+import {
+  renderMail, renderBank, renderBankSimulator, renderStats, renderObjectivesPage,
+  renderAccount, renderRanking, renderMarket, renderSettingsPage
+} from './pages.js';
 
 import { productImage } from './product-images.js';
 
@@ -69,16 +76,19 @@ const VIEW_META = {
   carte: ['Carte du réseau', 'Votre véhicule et les routes de votre continent'],
   missions: ['Missions de fret', 'Offres, mission en cours et historique'],
   flotte: ['Flotte', 'Le véhicule, son état et son équipement'],
-  plus: ['Plus', 'Finances, entreprise et réglages'],
-  cartes: ['Cartes hors ligne', 'Pack vectoriel Europe'],
-  finance: ['Finances', 'Trésorerie, revenus et opérations'],
-  entreprise: ['Entreprise', 'Votre compagnie, votre dépôt et vos résultats'],
-  reglages: ['Réglages', 'Vitesse du temps, sauvegarde et partie'],
-  guide: ['Guide', 'Comprendre une mission et ses coûts']
+  mail: ['Mail', 'Les nouvelles de votre entreprise'],
+  plus: ['Plus', 'Banque, statistiques et réglages'],
+  banque: ['Banque', 'Prêts et remboursements'],
+  statistiques: ['Statistiques', 'Revenus, coûts et performances'],
+  objectifs: ['Objectifs', 'Vos défis de carrière'],
+  compte: ['Compte', 'Profil, entreprise et achats'],
+  classement: ['Classement', 'Saison 1 des transporteurs'],
+  marche: ['Marché', 'Carburant et cours du fret'],
+  parametres: ['Paramètres', 'Sauvegarde, affichage et préférences']
 };
 
 /* Les écrans accessibles depuis le hub « Plus » gardent son onglet actif. */
-const PLUS_SPACE = ['plus', 'finance', 'entreprise', 'reglages', 'guide', 'cartes'];
+const PLUS_SPACE = ['plus', 'banque', 'statistiques', 'objectifs', 'compte', 'classement', 'marche', 'parametres'];
 
 const icon = (name, cls = 'w-4 h-4') => `<i data-lucide="${name}" class="${cls}"></i>`;
 
@@ -123,7 +133,7 @@ export function showView(name) {
   document.body.classList.toggle('map-view', name === 'carte');
 
   /* Photo de fond des menus, comme dans Euro Coach Manager. */
-  const backdrops = { plus: 'plus', flotte: 'flotte', missions: 'missions' };
+  const backdrops = { plus: 'plus', flotte: 'flotte', missions: 'missions', mail: 'mail' };
   if (backdrops[name]) document.body.dataset.background = backdrops[name];
   else document.body.removeAttribute('data-background');
 
@@ -185,8 +195,8 @@ function renderHeader() {
 function renderView() {
   if (S.view === 'missions') renderMissions();
   if (S.view === 'flotte') renderFleet();
-  if (['plus', 'finance', 'entreprise', 'reglages'].includes(S.view)) renderPlus();
-  if (S.view === 'cartes') renderMaps();
+  if (S.view === 'mail') { renderMail(); renderIcons(); }
+  if (PLUS_SPACE.includes(S.view)) renderPlus();
 }
 
 /* ────────────────────────── Missions ────────────────────────── */
@@ -1117,98 +1127,25 @@ export function renderFleet() {
 
 /* ────────────────────────── Cartes hors ligne ────────────────────────── */
 
-export function renderMaps() {
-  const list = document.getElementById('maps-list');
-  if (!list) return;
-  const active = S.company && S.company.continent;
-
-  list.innerHTML = CONTINENTS.filter(continent => continent.id === 'europe').map(continent => {
-    const isActive = continent.id === active;
-    return `
-      <div class="map-pack-row">
-        <div class="map-pack-icon ${isActive ? 'is-active' : ''}">${icon(continent.icon, 'w-4 h-4')}</div>
-        <div class="min-w-0 flex-1">
-          <p class="map-pack-name">${continent.name}${isActive ? '<span class="map-pack-active">Partie en cours</span>' : ''}</p>
-          <p class="map-pack-sub">${continent.cities.length} villes · ${continent.packSizeMo.toLocaleString('fr-FR')} Mo</p>
-        </div>
-        <span class="chip chip--green">Installée</span>
-      </div>`;
-  }).join('');
-
-  renderIcons();
-}
-
 /* ────────────────────────── Plus ────────────────────────── */
 
 export function renderPlus() {
-  const kpis = document.getElementById('finance-kpis');
-  if (kpis) {
-    const balance = S.totals.revenue - S.totals.cost;
-    kpis.innerHTML = [
-      ['Trésorerie', formatMoney(S.money), 'text-slate-900'],
-      ['Revenus', formatMoney(S.totals.revenue), 'text-emerald-700'],
-      ['Coûts', formatMoney(S.totals.cost), 'text-rose-700'],
-      ['Bénéfice net', formatSignedMoney(balance), balance >= 0 ? 'text-emerald-700' : 'text-rose-700']
-    ].map(([label, value, tone]) => `
-      <div class="stat-tile">
-        <p class="stat-label">${label}</p>
-        <p class="stat-value ${tone}">${value}</p>
-      </div>`).join('');
+  const summary = objectivesSummary();
+  const count = document.getElementById('plus-objectives-count');
+  if (count) count.textContent = `${summary.done}/${summary.total}`;
+  const next = document.getElementById('plus-objectives-next');
+  if (next) {
+    next.textContent = summary.next ? summary.next.label : 'Tous les objectifs atteints';
+    next.classList.toggle('hidden', !summary.next);
   }
 
-  const transactions = document.getElementById('transactions-list');
-  if (transactions) {
-    transactions.innerHTML = S.transactions.length
-      ? S.transactions.slice(0, 12).map(tx => `
-        <div class="tx-row">
-          <div class="tx-ico ${tx.amount >= 0 ? 'pos' : 'neg'}">${icon(tx.icon, 'w-3.5 h-3.5')}</div>
-          <div class="tx-main">
-            <p class="tx-label">${tx.label}</p>
-            <p class="tx-date">${formatGameDateCompact(tx.at)} · ${formatGameTime(tx.at)}</p>
-          </div>
-          <p class="tx-amount ${tx.amount >= 0 ? 'pos' : 'neg'}">${formatSignedMoney(tx.amount)}</p>
-        </div>`).join('')
-      : emptyState('receipt', 'Aucune opération pour le moment.');
-  }
-
-  const company = document.getElementById('company-info');
-  if (company && S.company) {
-    const mode = START_MODES.find(item => item.msPerGameMinute === S.gameMsPerMinute);
-    company.innerHTML = `
-      <div class="flex items-center gap-3">
-        <div class="w-11 h-11 rounded-xl bg-slate-900 text-white grid place-items-center">${icon('truck', 'w-5 h-5')}</div>
-        <div class="min-w-0">
-          <p class="text-[14px] font-bold text-slate-900 truncate">${S.company.name}</p>
-          <p class="text-[10px] text-slate-500">${S.company.owner} · fondée le ${formatGameDate(S.company.foundedAt)}</p>
-        </div>
-      </div>
-      <dl class="mt-4">
-        <div class="kv"><dt>Dépôt de départ</dt><dd>${S.company.homeCity}</dd></div>
-        <div class="kv"><dt>Mode de temps</dt><dd>${mode ? mode.name : speedLabel(S.gameMsPerMinute)} · ×${S.speedFactor}</dd></div>
-        <div class="kv"><dt>Missions livrées</dt><dd>${S.totals.missions}</dd></div>
-        <div class="kv"><dt>Distance parcourue</dt><dd>${formatKm(S.totals.km)}</dd></div>
-      </dl>`;
-  }
-
-  /* Repères de l'écran Entreprise. */
-  const gameDate = document.getElementById('company-game-date');
-  if (gameDate) gameDate.textContent = `${formatGameDate()} · ${formatGameTime()}`;
-  const truckRef = document.getElementById('company-truck');
-  if (truckRef && S.truck) truckRef.textContent = `${S.truck.brand} ${S.truck.model}`;
-  const positionRef = document.getElementById('company-position');
-  if (positionRef) {
-    const city = currentCity();
-    positionRef.textContent = city ? `${city.name} (${countryName(city)})` : '—';
-  }
-  const offersRef = document.getElementById('company-offers');
-  if (offersRef) offersRef.textContent = String(S.offers.length);
-
-  const speedSeg = document.getElementById('speed-seg');
-  if (speedSeg) {
-    speedSeg.querySelectorAll('[data-speed]').forEach(button => {
-      button.classList.toggle('is-on', Number(button.dataset.speed) === S.speedFactor);
-    });
-  }
+  if (S.view === 'banque') renderBank();
+  if (S.view === 'statistiques') renderStats();
+  if (S.view === 'objectifs') renderObjectivesPage();
+  if (S.view === 'compte') renderAccount();
+  if (S.view === 'classement') renderRanking();
+  if (S.view === 'marche') renderMarket();
+  if (S.view === 'parametres') renderSettingsPage();
   renderIcons();
 }
 
@@ -1218,6 +1155,12 @@ export function updateLiveUI() {
   updateClockUI();
   const wallet = document.getElementById('walletAmount');
   if (wallet) wallet.textContent = formatMoney(S.money);
+
+  const unread = S.unread || 0;
+  document.querySelectorAll('.mail-badge').forEach(badge => {
+    badge.textContent = String(unread);
+    badge.classList.toggle('hidden', unread === 0);
+  });
 
   if (S.view === 'carte') {
     updateTruckPosition();
@@ -1268,6 +1211,15 @@ export function openNotifications() {
 }
 
 /* ────────────────────────── Actions globales ────────────────────────── */
+
+function previewLoan() {
+  const box = document.getElementById('loan-preview');
+  const amountEl = document.getElementById('loan-amount');
+  const termEl = document.getElementById('loan-term');
+  if (!box || !amountEl || !termEl) return;
+  const offer = quote(box.dataset.bank || BANKS[0].id, Number(amountEl.value), Number(termEl.value));
+  box.innerHTML = `Échéance <b class="text-slate-900">${formatMoney(offer.daily)}/jour</b> · coût total <b class="text-slate-900">${formatMoney(offer.total)}</b> · intérêts ${formatMoney(offer.interest)}`;
+}
 
 const ACTIONS = {
   'map-zoom-in': () => { if (S.map) S.map.zoomIn(); },
@@ -1370,13 +1322,142 @@ const ACTIONS = {
         <div class="kv"><dt>Coûts cumulés</dt><dd class="neg">${formatMoney(S.totals.cost)}</dd></div>
         <div class="kv"><dt>Bénéfice net</dt><dd class="${S.totals.revenue - S.totals.cost >= 0 ? 'pos' : 'neg'}">${formatSignedMoney(S.totals.revenue - S.totals.cost)}</dd></div>
       </dl>
-      <p class="text-[9px] text-slate-400 mt-3">Le détail des opérations est dans « Plus → Finances ».</p>`,
+      <p class="text-[9px] text-slate-400 mt-3">Le détail des opérations est dans « Plus → Statistiques ».</p>`,
     actions: [
-      { label: 'Voir les finances', className: 'btn-dark', onClick: () => showView('plus') },
+      { label: 'Voir les statistiques', className: 'btn-dark', onClick: () => showView('statistiques') },
       { label: 'Fermer', className: 'btn-light' }
     ]
   }),
   'save-now': () => saveNow(),
+  'mail-folder': (el) => {
+    S.mailFolder = el.dataset.folder;
+    S.mailSelectedId = null;
+    renderMail();
+    renderIcons();
+  },
+  'mail-select': (el) => {
+    S.mailSelectedId = el.dataset.id;
+    const item = (S.notifications || []).find(entry => entry.id === el.dataset.id);
+    if (item && !item.read) {
+      item.read = true;
+      S.unread = Math.max(0, (S.unread || 0) - 1);
+    }
+    renderMail();
+    renderIcons();
+  },
+  'mail-back': () => {
+    S.mailSelectedId = null;
+    renderMail();
+    renderIcons();
+  },
+  'mail-unread': (el) => {
+    const item = (S.notifications || []).find(entry => entry.id === el.dataset.id);
+    if (item) {
+      item.read = false;
+      S.unread = (S.unread || 0) + 1;
+    }
+    S.mailSelectedId = null;
+    renderMail();
+    renderIcons();
+  },
+  'mail-delete': (el) => {
+    const index = (S.notifications || []).findIndex(entry => entry.id === el.dataset.id);
+    if (index >= 0) {
+      const [item] = S.notifications.splice(index, 1);
+      if (item && !item.read) S.unread = Math.max(0, (S.unread || 0) - 1);
+      toast('Message supprimé.', { icon: 'trash-2', tone: 'red' });
+    }
+    S.mailSelectedId = null;
+    renderMail();
+    renderIcons();
+  },
+  'mail-read-all': () => {
+    markNotificationsRead();
+    renderMail();
+    renderIcons();
+  },
+  'bank-open': (el) => {
+    const bank = BANKS.find(item => item.id === el.dataset.bank) || BANKS[0];
+    openModal({
+      title: `Prêt ${bank.name}`,
+      sub: `${(bank.rate * 100).toFixed(1)} % par an · ${bank.description}`,
+      body: `
+        <div class="space-y-3">
+          <div>
+            <label class="text-[9px] font-semibold uppercase tracking-wider text-slate-500 block mb-1">Montant</label>
+            <input id="loan-amount" type="number" min="${bank.min}" max="${bank.max}" step="500" value="${Math.min(bank.max, Math.max(bank.min, 50000))}" data-action="loan-preview" data-action-on="input" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-[12px] outline-none focus:border-slate-400">
+            <p class="text-[9px] text-slate-500 mt-1">De ${formatMoney(bank.min)} à ${formatMoney(bank.max)}</p>
+          </div>
+          <div>
+            <label class="text-[9px] font-semibold uppercase tracking-wider text-slate-500 block mb-1">Durée</label>
+            <select id="loan-term" data-action="loan-preview" data-action-on="change" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-[12px] outline-none focus:border-slate-400">
+              ${bank.terms.map(days => `<option value="${days}">${days} jours</option>`).join('')}
+            </select>
+          </div>
+          <div id="loan-preview" data-bank="${bank.id}" class="rounded-xl bg-slate-50 px-3 py-2.5 text-[10px] text-slate-600"></div>
+        </div>`,
+      actions: [
+        { label: 'Annuler', className: 'btn-light' },
+        {
+          label: 'Emprunter',
+          className: 'btn-dark',
+          onClick: () => {
+            const amountEl = document.getElementById('loan-amount');
+            const termEl = document.getElementById('loan-term');
+            if (!amountEl || !termEl) return;
+            if (takeLoan(bank.id, Number(amountEl.value), Number(termEl.value))) renderPlus();
+          }
+        }
+      ]
+    });
+    previewLoan();
+  },
+  'loan-preview': () => previewLoan(),
+  'bank-sim': () => renderBankSimulator(),
+  'bank-repay': () => confirmAction({
+    title: 'Solder votre prêt ?',
+    message: 'Le montant restant sera débité de votre trésorerie immédiatement.',
+    confirmLabel: 'Rembourser',
+    danger: true,
+    onConfirm: () => {
+      if (repayLoan()) renderPlus();
+    }
+  }),
+  'autosave-toggle': () => {
+    setSetting('autosave', !settings.autosave);
+    const element = document.getElementById('autosave-switch');
+    if (element) {
+      element.classList.toggle('on', !!settings.autosave);
+      element.setAttribute('aria-checked', String(!!settings.autosave));
+    }
+    toast(settings.autosave ? 'Sauvegarde automatique activée.' : 'Sauvegarde automatique désactivée.', { icon: 'save', tone: settings.autosave ? 'green' : 'amber' });
+  },
+  'notif-toggle': (el) => {
+    const key = el.dataset.key;
+    if (!key) return;
+    setSetting(key, !settings[key]);
+    el.classList.toggle('on', !!settings[key]);
+    el.setAttribute('aria-checked', String(!!settings[key]));
+  },
+  'settings-quality': (el) => {
+    setSetting('quality', el.value);
+    toast('Qualité graphique mise à jour.', { icon: 'monitor', tone: 'green' });
+  },
+  'settings-reset': () => {
+    resetSettings();
+    renderSettingsPage();
+    renderIcons();
+    toast('Réglages réinitialisés.', { icon: 'rotate-ccw', tone: 'green' });
+  },
+  'game-load': () => {
+    if (loadGame(S.activeSaveSlot)) {
+      renderAll();
+      renderIcons();
+      toast('Sauvegarde chargée.', { icon: 'rotate-ccw', tone: 'green' });
+    } else {
+      toast('Aucune sauvegarde à charger.', { icon: 'alert-triangle', tone: 'red' });
+    }
+  },
   'reset-game': () => confirmAction({
     title: 'Réinitialiser la partie ?',
     message: 'Toute la progression (entreprise, trésorerie, missions, historique) sera effacée. Cette action est définitive.',
@@ -1421,13 +1502,6 @@ export function initUI() {
       return;
     }
 
-    const speed = event.target.closest('[data-speed]');
-    if (speed) {
-      event.preventDefault();
-      speedFactorChanged(Number(speed.dataset.speed));
-      return;
-    }
-
     const actionEl = event.target.closest('[data-action]');
     if (!actionEl) return;
     const action = actionEl.dataset.action;
@@ -1438,4 +1512,17 @@ export function initUI() {
       handler(actionEl);
     }
   });
+
+  /* Champs et sélecteurs : même table d'actions, uniquement sur l'événement prévu. */
+  const runFieldAction = (target, type) => {
+    if (!target || !target.closest) return;
+    const actionEl = target.closest(`[data-action][data-action-on="${type}"]`);
+    if (!actionEl) return;
+    const action = actionEl.dataset.action;
+    if (action.startsWith('start-')) return;
+    const handler = ACTIONS[action];
+    if (handler) handler(actionEl);
+  };
+  document.addEventListener('input', event => runFieldAction(event.target, 'input'));
+  document.addEventListener('change', event => runFieldAction(event.target, 'change'));
 }

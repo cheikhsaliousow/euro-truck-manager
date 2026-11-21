@@ -22,8 +22,8 @@ function ramp(stops) {
 const COLORS = {
   land: '#f2efe9',
   water: '#aad3df',
-  nature: '#cdebb0',
-  urban: '#e8e6e1',
+  nature: '#e7efdb',
+  urban: '#e9e7e2',
   boundary: '#c4b5d4',
   motorway: '#e892a2',
   motorwayCase: '#c1546a',
@@ -42,17 +42,17 @@ const COLORS = {
 };
 
 const WIDTHS = {
-  motorwayCase: ramp([[3, 1.2], [4, 1.7], [5, 2.6], [6, 4.0], [7, 5.2]]),
-  motorway: ramp([[3, 0.8], [4, 1.1], [5, 1.8], [6, 2.9], [7, 3.9]]),
-  trunkCase: ramp([[4, 1.0], [5, 1.5], [6, 2.7], [7, 4.0]]),
-  trunk: ramp([[4, 0.7], [5, 1.0], [6, 1.9], [7, 3.0]]),
-  primaryCase: ramp([[4, 0.9], [5, 1.3], [6, 2.3], [7, 3.4]]),
-  primary: ramp([[4, 0.6], [5, 0.9], [6, 1.6], [7, 2.5]]),
-  secondaryCase: ramp([[5, 0.9], [6, 1.7], [7, 2.5]]),
-  secondary: ramp([[5, 0.6], [6, 1.1], [7, 1.8]]),
-  localCase: ramp([[6, 1.1], [7, 1.9]]),
-  local: ramp([[6, 0.7], [7, 1.3]]),
-  path: ramp([[7, 1.0]])
+  motorwayCase: ramp([[3, 0.9], [4, 1.2], [5, 1.8], [6, 2.8], [7, 3.8]]),
+  motorway: ramp([[3, 0.6], [4, 0.8], [5, 1.2], [6, 2.0], [7, 2.8]]),
+  trunkCase: ramp([[4, 0.8], [5, 1.2], [6, 2.0], [7, 3.0]]),
+  trunk: ramp([[4, 0.5], [5, 0.8], [6, 1.4], [7, 2.2]]),
+  primaryCase: ramp([[4, 0.7], [5, 1.0], [6, 1.7], [7, 2.6]]),
+  primary: ramp([[4, 0.4], [5, 0.7], [6, 1.2], [7, 1.9]]),
+  secondaryCase: ramp([[5, 0.7], [6, 1.3], [7, 2.0]]),
+  secondary: ramp([[5, 0.5], [6, 0.9], [7, 1.4]]),
+  localCase: ramp([[6, 0.9], [7, 1.6]]),
+  local: ramp([[6, 0.5], [7, 1.0]]),
+  path: ramp([[7, 0.8]])
 };
 
 export function createVectorMapLayer(url, bounds) {

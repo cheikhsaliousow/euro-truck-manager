@@ -43,6 +43,12 @@ export const S = {
   selectedOfferId: null,
   notifications: [],
   unread: 0,
+  mailFolder: 'all',
+  mailSearch: '',
+  mailSelectedId: null,
+
+  /* Banque */
+  loan: null,
 
   /* Carte */
   map: null,

@@ -4,6 +4,7 @@
    ============================================================ */
 
 import { S } from './store.js';
+import { settings } from './settings.js';
 import { citiesOf, continentById } from './continents.js';
 import { catchUpOffline, formatGameTime } from './clock.js';
 import { completeMission, generateOffers, tickMissions } from './missions.js';
@@ -84,6 +85,7 @@ function snapshot() {
     unread: S.unread,
     missionTab: S.missionTab,
     selectedOfferId: S.selectedOfferId,
+    loan: S.loan || null,
     savedAt: Date.now(),
     lastRealMs: Date.now()
   };
@@ -185,6 +187,10 @@ export function loadGame(slot = S.activeSaveSlot) {
   S.unread = Number(saved.unread) || 0;
   S.missionTab = saved.missionTab || 'available';
   S.selectedOfferId = saved.selectedOfferId || null;
+  S.loan = saved.loan || null;
+  S.mailFolder = 'all';
+  S.mailSearch = '';
+  S.mailSelectedId = null;
   S.started = true;
   if (!S.mission) S.missionTab = 'available';
 
@@ -245,6 +251,7 @@ export function resetGame() {
 
 export function autosave() {
   if (!S.started) return;
+  if (!settings.autosave) return;
   if (Date.now() - S.lastSaveMs < 10000) return;
   saveGame();
   const state = document.getElementById('save-state');

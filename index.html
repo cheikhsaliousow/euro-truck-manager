@@ -224,12 +224,16 @@
       <button data-view="carte" class="nav-item active flex flex-col items-center justify-center">
         <i data-lucide="map" class="nav-icon"></i> <span>Carte</span>
       </button>
-      <button data-view="missions" class="nav-item flex flex-col items-center justify-center">
+      <button data-view="missions" class="nav-item relative flex flex-col items-center justify-center">
         <i data-lucide="package" class="nav-icon"></i> <span>Missions</span>
         <span id="missions-badge" class="count-badge hidden">0</span>
       </button>
       <button data-view="flotte" class="nav-item flex flex-col items-center justify-center">
         <i data-lucide="truck" class="nav-icon"></i> <span>Flotte</span>
+      </button>
+      <button data-view="mail" class="nav-item relative flex flex-col items-center justify-center">
+        <i data-lucide="mail" class="nav-icon"></i> <span>Mail</span>
+        <span class="mail-badge count-badge hidden">0</span>
       </button>
       <span class="top-dock-sep" aria-hidden="true"></span>
       <button type="button" data-view="plus" class="nav-item flex flex-col items-center justify-center">
@@ -354,257 +358,385 @@
   </section>
   <section class="view hidden" data-view-name="plus">
     <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
-
-      <button type="button" data-view="finance" class="plus-card group">
+      <button type="button" data-view="banque" class="plus-card group">
         <div class="flex items-start justify-between gap-3">
-          <div class="w-11 h-11 rounded-xl bg-emerald-50 text-emerald-700 grid place-items-center">
-            <i data-lucide="wallet" class="w-5 h-5"></i>
+          <div class="w-11 h-11 rounded-xl bg-emerald-50 text-emerald-700 grid place-items-center"><i data-lucide="landmark" class="w-5 h-5"></i></div>
+          <div class="flex items-center gap-2">
+            
+            <i data-lucide="arrow-up-right" class="w-4 h-4 text-slate-300 group-hover:text-slate-600 transition"></i>
           </div>
-          <i data-lucide="arrow-up-right" class="w-4 h-4 text-slate-400 group-hover:text-slate-700 transition"></i>
         </div>
-        <h3 class="text-[14px] font-semibold text-slate-900 mt-4">Finances</h3>
-        <p class="text-[11px] text-slate-700 mt-1">Trésorerie, revenus, coûts et dernières opérations.</p>
+        <h3 class="text-[14px] font-semibold text-slate-900 mt-4">Banque</h3>
+        <p class="text-[11px] text-slate-600 mt-1">Comparez les banques, simulez un prêt et suivez vos remboursements.</p>
+        
       </button>
-
-      <button type="button" data-view="entreprise" class="plus-card group">
+      <button type="button" data-view="statistiques" class="plus-card group">
         <div class="flex items-start justify-between gap-3">
-          <div class="w-11 h-11 rounded-xl bg-slate-900 text-white grid place-items-center">
-            <i data-lucide="building-2" class="w-5 h-5"></i>
+          <div class="w-11 h-11 rounded-xl bg-blue-50 text-blue-700 grid place-items-center"><i data-lucide="bar-chart-3" class="w-5 h-5"></i></div>
+          <div class="flex items-center gap-2">
+            
+            <i data-lucide="arrow-up-right" class="w-4 h-4 text-slate-300 group-hover:text-slate-600 transition"></i>
           </div>
-          <i data-lucide="arrow-up-right" class="w-4 h-4 text-slate-400 group-hover:text-slate-700 transition"></i>
         </div>
-        <h3 class="text-[14px] font-semibold text-slate-900 mt-4">Entreprise</h3>
-        <p class="text-[11px] text-slate-700 mt-1">Votre compagnie, votre dépôt et vos statistiques.</p>
+        <h3 class="text-[14px] font-semibold text-slate-900 mt-4">Statistiques</h3>
+        <p class="text-[11px] text-slate-600 mt-1">Analysez vos revenus, vos dépenses, vos tonnes livrées et vos performances.</p>
+        
       </button>
-
-      <button type="button" data-view="cartes" class="plus-card group">
+      <button type="button" data-view="objectifs" class="plus-card group">
         <div class="flex items-start justify-between gap-3">
-          <div class="w-11 h-11 rounded-xl bg-sky-50 text-sky-700 grid place-items-center">
-            <i data-lucide="map" class="w-5 h-5"></i>
+          <div class="w-11 h-11 rounded-xl bg-indigo-50 text-indigo-700 grid place-items-center"><i data-lucide="target" class="w-5 h-5"></i></div>
+          <div class="flex items-center gap-2">
+            <span id="plus-objectives-count" class="text-[10px] font-semibold text-slate-600 tabular-nums">0/12</span>
+            <i data-lucide="arrow-up-right" class="w-4 h-4 text-slate-300 group-hover:text-slate-600 transition"></i>
           </div>
-          <i data-lucide="arrow-up-right" class="w-4 h-4 text-slate-400 group-hover:text-slate-700 transition"></i>
         </div>
-        <h3 class="text-[14px] font-semibold text-slate-900 mt-4">Cartes hors ligne</h3>
-        <p class="text-[11px] text-slate-700 mt-1">Europe · 58,8 Mo inclus dans le jeu.</p>
+        <h3 class="text-[14px] font-semibold text-slate-900 mt-4">Objectifs</h3>
+        <p class="text-[11px] text-slate-600 mt-1">Suivez votre progression, vos défis et vos rapports hebdomadaires.</p>
+        <p id="plus-objectives-next" class="hidden text-[10px] font-semibold text-indigo-600 mt-1.5 truncate"></p>
       </button>
-
-      <button type="button" data-action="open-history" class="plus-card group">
+      <button type="button" data-view="compte" class="plus-card group">
         <div class="flex items-start justify-between gap-3">
-          <div class="w-11 h-11 rounded-xl bg-blue-50 text-blue-700 grid place-items-center">
-            <i data-lucide="history" class="w-5 h-5"></i>
+          <div class="w-11 h-11 rounded-xl bg-slate-100 text-slate-600 grid place-items-center"><i data-lucide="user-round" class="w-5 h-5"></i></div>
+          <div class="flex items-center gap-2">
+            
+            <i data-lucide="arrow-up-right" class="w-4 h-4 text-slate-300 group-hover:text-slate-600 transition"></i>
           </div>
-          <i data-lucide="arrow-up-right" class="w-4 h-4 text-slate-400 group-hover:text-slate-700 transition"></i>
         </div>
-        <h3 class="text-[14px] font-semibold text-slate-900 mt-4">Historique</h3>
-        <p class="text-[11px] text-slate-700 mt-1">Les livraisons déjà effectuées et leurs résultats.</p>
+        <h3 class="text-[14px] font-semibold text-slate-900 mt-4">Compte</h3>
+        <p class="text-[11px] text-slate-600 mt-1">Profil, entreprise et achats.</p>
+        
       </button>
-
-      <button type="button" data-action="open-offers" class="plus-card group">
+      <button type="button" data-view="classement" class="plus-card group">
         <div class="flex items-start justify-between gap-3">
-          <div class="w-11 h-11 rounded-xl bg-indigo-50 text-indigo-700 grid place-items-center">
-            <i data-lucide="package" class="w-5 h-5"></i>
+          <div class="w-11 h-11 rounded-xl bg-amber-50 text-amber-700 grid place-items-center"><i data-lucide="trophy" class="w-5 h-5"></i></div>
+          <div class="flex items-center gap-2">
+            <span class="text-[10px] font-semibold text-amber-700">Saison 1</span>
+            <i data-lucide="arrow-up-right" class="w-4 h-4 text-slate-300 group-hover:text-slate-600 transition"></i>
           </div>
-          <i data-lucide="arrow-up-right" class="w-4 h-4 text-slate-400 group-hover:text-slate-700 transition"></i>
         </div>
-        <h3 class="text-[14px] font-semibold text-slate-900 mt-4">Missions</h3>
-        <p class="text-[11px] text-slate-700 mt-1">Ouvrir la bourse de fret et choisir une mission.</p>
+        <h3 class="text-[14px] font-semibold text-slate-900 mt-4">Classement</h3>
+        <p class="text-[11px] text-slate-600 mt-1">Comparez votre entreprise aux autres transporteurs.</p>
+        
       </button>
-
-      <button type="button" data-view="reglages" class="plus-card group">
+      <button type="button" data-view="marche" class="plus-card group">
         <div class="flex items-start justify-between gap-3">
-          <div class="w-11 h-11 rounded-xl bg-slate-100 text-slate-600 grid place-items-center">
-            <i data-lucide="settings" class="w-5 h-5"></i>
+          <div class="w-11 h-11 rounded-xl bg-emerald-50 text-emerald-700 grid place-items-center"><i data-lucide="shopping-basket" class="w-5 h-5"></i></div>
+          <div class="flex items-center gap-2">
+            
+            <i data-lucide="arrow-up-right" class="w-4 h-4 text-slate-300 group-hover:text-slate-600 transition"></i>
           </div>
-          <i data-lucide="arrow-up-right" class="w-4 h-4 text-slate-400 group-hover:text-slate-700 transition"></i>
         </div>
-        <h3 class="text-[14px] font-semibold text-slate-900 mt-4">Réglages</h3>
-        <p class="text-[11px] text-slate-700 mt-1">Vitesse du temps, sauvegarde et réinitialisation.</p>
+        <h3 class="text-[14px] font-semibold text-slate-900 mt-4">Marché</h3>
+        <p class="text-[11px] text-slate-600 mt-1">Prix du carburant et cours du fret sur votre continent.</p>
+        
       </button>
-
-      <button type="button" data-view="guide" class="plus-card group">
+      <button type="button" data-view="parametres" class="plus-card group">
         <div class="flex items-start justify-between gap-3">
-          <div class="w-11 h-11 rounded-xl bg-amber-50 text-amber-700 grid place-items-center">
-            <i data-lucide="book-open" class="w-5 h-5"></i>
+          <div class="w-11 h-11 rounded-xl bg-slate-100 text-slate-600 grid place-items-center"><i data-lucide="settings" class="w-5 h-5"></i></div>
+          <div class="flex items-center gap-2">
+            
+            <i data-lucide="arrow-up-right" class="w-4 h-4 text-slate-300 group-hover:text-slate-600 transition"></i>
           </div>
-          <i data-lucide="arrow-up-right" class="w-4 h-4 text-slate-400 group-hover:text-slate-700 transition"></i>
         </div>
-        <h3 class="text-[14px] font-semibold text-slate-900 mt-4">Guide</h3>
-        <p class="text-[11px] text-slate-700 mt-1">Comment jouer, coûts d’un trajet et pénalités.</p>
+        <h3 class="text-[14px] font-semibold text-slate-900 mt-4">Paramètres</h3>
+        <p class="text-[11px] text-slate-600 mt-1">Sauvegarde, affichage et préférences de jeu.</p>
+        
       </button>
     </div>
   </section>
 
-  <!-- ═══════════ CARTES HORS LIGNE ═══════════ -->
-  <section class="view hidden" data-view-name="cartes">
+  <!-- MAIL -->
+  <section class="view hidden" data-view-name="mail">
+    <div id="mail-app" class="mail-app">
+      <aside class="mail-sidebar">
+        <div class="mail-sidebar-head">
+          <p class="text-[10px] font-semibold uppercase tracking-wider text-slate-500">Messagerie</p>
+          <p class="text-[9px] text-slate-500 mt-0.5">Partenaires et entreprise</p>
+        </div>
+        <div id="mail-folders" class="mail-nav"></div>
+        <button type="button" data-action="mail-read-all" class="mail-mark-read">Tout marquer comme lu</button>
+      </aside>
+
+      <section class="mail-list-pane">
+        <header class="px-4 py-3 border-b border-slate-200">
+          <div class="flex items-start justify-between gap-2">
+            <div class="min-w-0">
+              <h2 id="mail-category-title" class="text-[14px] font-semibold text-slate-900">Tous les messages</h2>
+              <p class="text-[10px] text-slate-500 mt-0.5">Livraisons, finances et flotte</p>
+            </div>
+            <span id="mail-list-count" class="text-[9px] font-semibold text-slate-500 shrink-0"></span>
+          </div>
+        </header>
+        <div id="mail-list" class="mail-list-scroll"></div>
+      </section>
+
+      <section id="mail-detail" class="mail-detail-pane" aria-live="polite"></section>
+    </div>
+  </section>
+
+  <!-- BANQUE -->
+  <section class="view hidden" data-view-name="banque">
     <div class="page-bar">
       <button type="button" data-view="plus" class="back-link">← Plus</button>
-      <span class="text-[10px] font-semibold text-slate-500">Packs vectoriels PMTiles</span>
+      <span class="text-[10px] font-semibold text-slate-500">Prêts et remboursements</span>
     </div>
-    <div class="panel overflow-hidden">
-      <div class="panel-head">
-        <p class="panel-title">Cartes hors ligne</p>
-        <p class="panel-sub">La carte Europe est incluse dans cette version.</p>
+    <div id="bank-current" class="mb-4"></div>
+    <div id="bank-list" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3"></div>
+    <div class="panel p-5 mt-4">
+      <h3 class="text-[13px] font-semibold text-slate-900">Simulateur</h3>
+      <p class="text-[11px] text-slate-500 mt-0.5">Crédit du Fret · 2,9 % par an</p>
+      <div class="flex items-center justify-between text-[10px] text-slate-600 mt-4">
+        <span>Montant</span>
+        <b id="bank-sim-amount-label" class="tabular-nums">—</b>
       </div>
-      <div id="maps-list"></div>
-      <div class="p-4 border-t border-slate-100">
-        <p class="text-[9px] text-slate-400 leading-relaxed">
-          Données © OpenStreetMap contributors (ODbL) · rendu Protomaps.
-          Les packs sont stockés dans l'application et ne nécessitent aucune connexion.
-          Un fond mondial basse résolution (2,4 Mo) couvre les zones hors continent.
-        </p>
+      <input id="bank-sim-amount" type="range" min="5000" max="200000" step="1000" value="50000" data-action="bank-sim" data-action-on="input" class="w-full mt-1.5 accent-slate-900">
+      <div class="flex items-center justify-between text-[10px] text-slate-600 mt-3">
+        <span>Durée</span>
+        <select id="bank-sim-term" data-action="bank-sim" data-action-on="change" class="w-[130px] bg-white border border-slate-200 rounded-lg px-2 py-1 text-[11px] font-semibold text-slate-700 outline-none">
+          <option value="30">30 jours</option>
+          <option value="90" selected>90 jours</option>
+          <option value="180">180 jours</option>
+          <option value="365">365 jours</option>
+        </select>
       </div>
+      <div id="bank-sim-out"></div>
     </div>
   </section>
 
-  <!-- ═══════════ FINANCES ═══════════ -->
-  <section class="view hidden" data-view-name="finance">
+  <!-- STATISTIQUES -->
+  <section class="view hidden" data-view-name="statistiques">
     <div class="page-bar">
       <button type="button" data-view="plus" class="back-link">← Plus</button>
       <span class="text-[10px] font-semibold text-slate-500">Depuis le début de la partie</span>
     </div>
-    <div class="panel overflow-hidden">
-      <div class="grid grid-cols-2 sm:grid-cols-4" id="finance-kpis"></div>
-      <div class="panel-head border-t border-slate-100">
-        <p class="panel-title">Dernières opérations</p>
-      </div>
-      <div id="transactions-list" class="max-h-[62vh] overflow-y-auto"></div>
+    <div class="panel overflow-hidden mb-4">
+      <div class="grid grid-cols-2 sm:grid-cols-4" id="stats-kpis"></div>
     </div>
-  </section>
-
-  <!-- ═══════════ ENTREPRISE ═══════════ -->
-  <section class="view hidden" data-view-name="entreprise">
-    <div class="page-bar">
-      <button type="button" data-view="plus" class="back-link">← Plus</button>
-    </div>
-    <div class="grid grid-cols-1 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] gap-3 items-start">
+    <div class="grid grid-cols-1 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] gap-4 items-start">
       <div class="panel">
         <div class="panel-head">
-          <p class="panel-title">Votre entreprise</p>
-          <p class="panel-sub">Identité et activité</p>
+          <p class="panel-title">7 derniers jours</p>
+          <p class="panel-sub">Revenus et coûts</p>
         </div>
-        <div class="p-5" id="company-info"></div>
-      </div>
-      <div class="panel p-5">
-        <p class="text-[9px] font-bold uppercase tracking-wider text-slate-500">Repères</p>
-        <dl class="mt-2">
-          <div class="kv"><dt>Date de jeu</dt><dd id="company-game-date">—</dd></div>
-          <div class="kv"><dt>Véhicule</dt><dd id="company-truck">—</dd></div>
-          <div class="kv"><dt>Position</dt><dd id="company-position">—</dd></div>
-          <div class="kv"><dt>Offres disponibles</dt><dd id="company-offers">—</dd></div>
-        </dl>
-        <p class="text-[9px] text-slate-400 mt-3 leading-relaxed">
-          Euro Truck Manager · prototype. Carte © OpenStreetMap contributors (ODbL).
-          Itinéraires : OSRM. Toutes les entreprises sont fictives.
-        </p>
-      </div>
-    </div>
-  </section>
-
-  <!-- ═══════════ RÉGLAGES ═══════════ -->
-  <section class="view hidden" data-view-name="reglages">
-    <div class="page-bar">
-      <button type="button" data-view="plus" class="back-link">← Plus</button>
-    </div>
-    <div class="panel">
-      <div class="panel-head">
-        <p class="panel-title">Réglages</p>
-        <p class="panel-sub">Temps, sauvegarde, partie</p>
-      </div>
-      <div class="p-5 space-y-1">
-        <div class="setting-row">
-          <div>
-            <p class="text-[12px] font-semibold text-slate-900">Vitesse du temps</p>
-            <p class="text-[10px] text-slate-500">Accélère l’horloge pour tester plus vite.</p>
-          </div>
-          <div class="seg" id="speed-seg">
-            <button type="button" data-speed="1" class="seg-btn is-on">×1</button>
-            <button type="button" data-speed="5" class="seg-btn">×5</button>
-            <button type="button" data-speed="20" class="seg-btn">×20</button>
-          </div>
-        </div>
-        <div class="setting-row">
-          <div>
-            <p class="text-[12px] font-semibold text-slate-900">Sauvegarde</p>
-            <p class="text-[10px] text-slate-500" id="save-state">Sauvegarde automatique toutes les 10 s.</p>
-          </div>
-          <button type="button" data-action="save-now" class="btn-dark">Enregistrer</button>
-        </div>
-        <div class="setting-row">
-          <div>
-            <p class="text-[12px] font-semibold text-slate-900">Recommencer</p>
-            <p class="text-[10px] text-slate-500">Efface la partie et repart de zéro.</p>
-          </div>
-          <button type="button" data-action="reset-game" class="btn-danger">Réinitialiser</button>
+        <div id="stats-days" class="day-chart"></div>
+        <div class="flex items-center gap-4 px-4 pb-4 text-[9px] font-semibold text-slate-500">
+          <span class="flex items-center gap-1.5"><span class="day-key day-key--in"></span> Revenus</span>
+          <span class="flex items-center gap-1.5"><span class="day-key day-key--out"></span> Coûts</span>
         </div>
       </div>
-    </div>
-  </section>
-
-  <!-- ═══════════ GUIDE ═══════════ -->
-  <section class="view hidden" data-view-name="guide">
-    <div class="page-bar">
-      <button type="button" data-view="plus" class="back-link">← Plus</button>
-    </div>
-    <div class="grid grid-cols-1 lg:grid-cols-2 gap-3 items-start">
-      <div class="panel">
-        <div class="panel-head">
-          <p class="panel-title">Une mission, étape par étape</p>
-        </div>
-        <div class="p-5 space-y-3">
-          <div class="guide-step">
-            <span class="guide-num">1</span>
-            <div>
-              <p class="guide-title">Choisir une offre</p>
-              <p class="guide-text">Onglet Missions : comparez la distance, le tonnage, le prix et l’heure limite de livraison.</p>
-            </div>
-          </div>
-          <div class="guide-step">
-            <span class="guide-num">2</span>
-            <div>
-              <p class="guide-title">Charger</p>
-              <p class="guide-text">Le chargement dure 30 minutes de jeu. Le véhicule reste à quai pendant ce temps.</p>
-            </div>
-          </div>
-          <div class="guide-step">
-            <span class="guide-num">3</span>
-            <div>
-              <p class="guide-title">Rouler</p>
-              <p class="guide-text">Le trajet suit le réseau routier réel. La position du véhicule se déduit de l’heure de jeu.</p>
-            </div>
-          </div>
-          <div class="guide-step">
-            <span class="guide-num">4</span>
-            <div>
-              <p class="guide-title">Livrer</p>
-              <p class="guide-text">Le fret est payé à l’arrivée. De nouvelles offres apparaissent dans la ville de livraison.</p>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div class="space-y-3">
+      <div class="space-y-4">
         <div class="panel">
-          <div class="panel-head">
-            <p class="panel-title">Coûts et pénalités</p>
+          <div class="panel-head"><p class="panel-title">Meilleurs produits</p></div>
+          <div id="stats-products"></div>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><p class="panel-title">Trajets fréquents</p></div>
+          <div id="stats-routes"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- OBJECTIFS -->
+  <section class="view hidden" data-view-name="objectifs">
+    <div class="page-bar">
+      <button type="button" data-view="plus" class="back-link">← Plus</button>
+      <span class="chip chip--green">Défis de carrière</span>
+    </div>
+    <div class="panel p-4 mb-4" id="objectives-summary"></div>
+    <div id="objectives-list"></div>
+  </section>
+
+  <!-- COMPTE -->
+  <section class="view hidden" data-view-name="compte">
+    <div class="page-bar">
+      <button type="button" data-view="plus" class="back-link">← Plus</button>
+      <span class="text-[10px] font-semibold text-slate-500">Profil et achats</span>
+    </div>
+    <div class="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] gap-4 items-start">
+      <div class="panel p-5" id="account-profile"></div>
+      <div class="panel overflow-hidden">
+        <div class="grid grid-cols-2" id="account-stats"></div>
+        <div class="panel-head border-t border-slate-100"><p class="panel-title">Derniers achats</p></div>
+        <div id="account-purchases"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- CLASSEMENT -->
+  <section class="view hidden" data-view-name="classement">
+    <div class="page-bar">
+      <button type="button" data-view="plus" class="back-link">← Plus</button>
+      <span class="chip chip--amber">Saison 1</span>
+    </div>
+    <div class="panel p-4 mb-4" id="ranking-summary"></div>
+    <div class="panel overflow-hidden" id="ranking-list"></div>
+  </section>
+
+  <!-- MARCHÉ -->
+  <section class="view hidden" data-view-name="marche">
+    <div class="page-bar">
+      <button type="button" data-view="plus" class="back-link">← Plus</button>
+      <span class="chip chip--date"><i data-lucide="calendar" class="w-3.5 h-3.5"></i> <span id="market-date">—</span></span>
+    </div>
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
+      <div class="panel overflow-hidden">
+        <div class="panel-head">
+          <p class="panel-title">Carburant</p>
+          <p class="panel-sub">Prix au litre · base <span id="market-base">—</span></p>
+        </div>
+        <div id="market-fuel"></div>
+      </div>
+      <div class="panel overflow-hidden">
+        <div class="panel-head">
+          <p class="panel-title">Bourse de fret</p>
+          <p class="panel-sub">Offres disponibles sur place</p>
+        </div>
+        <div id="market-products"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- PARAMÈTRES -->
+  <section class="view hidden" data-view-name="parametres">
+    <div class="max-w-[1180px]">
+      <div class="page-bar">
+        <button type="button" data-view="plus" class="back-link">← Plus</button>
+        <button type="button" data-action="save-now" class="rounded-lg bg-slate-900 hover:bg-slate-800 transition px-4 py-2 text-[11px] font-semibold text-white flex items-center gap-1.5">
+          <i data-lucide="save" class="w-3.5 h-3.5"></i> <span>Sauvegarder la partie</span>
+        </button>
+      </div>
+
+      <div class="panel mb-4 flex flex-wrap items-center justify-between gap-4 px-5 py-4">
+        <div class="flex items-center gap-3 min-w-0">
+          <div class="w-10 h-10 rounded-xl bg-slate-900 text-white grid place-items-center shrink-0">
+            <i data-lucide="building-2" class="w-5 h-5"></i>
           </div>
-          <div class="p-5">
-            <dl>
-              <div class="kv"><dt>Carburant</dt><dd>Selon le véhicule · 1,78 €/L</dd></div>
-              <div class="kv"><dt>Péages</dt><dd>0,075 €/km</dd></div>
-              <div class="kv"><dt>Chauffeur</dt><dd>0,16 €/km</dd></div>
-              <div class="kv"><dt>Retard</dt><dd class="neg">2,5 %/h · max 60 %</dd></div>
-              <div class="kv"><dt>Prix de base</dt><dd>1,05 €/km</dd></div>
-            </dl>
-            <p class="text-[9px] text-slate-400 mt-3">Valeurs de prototype, destinées à être équilibrées.</p>
+          <div class="min-w-0">
+            <p class="text-[9px] font-semibold uppercase tracking-wider text-slate-500">Nom de la compagnie</p>
+            <p id="settings-company" class="text-[16px] font-semibold text-slate-900 mt-0.5 truncate">—</p>
           </div>
         </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
         <div class="panel p-5">
-          <p class="text-[9px] font-bold uppercase tracking-wider text-slate-500">Vitesse du temps</p>
-          <p class="text-[11px] text-slate-600 mt-1 leading-relaxed">
-            <b>Rapide</b> : 1 heure réelle = 7 heures de jeu. <b>Réaliste</b> : 1 heure = 1 heure.
-            <b>Express</b> : mode de test. Le multiplicateur ×1/×5/×20 s’ajoute dans Réglages.
-          </p>
+          <div class="flex items-start justify-between gap-3">
+            <div>
+              <h3 class="text-[13px] font-semibold text-slate-900">Sauvegarde</h3>
+              <p class="text-[11px] text-slate-500 mt-0.5">Sauvegardez et reprenez votre progression</p>
+            </div>
+            <span id="save-status" class="text-[9px] font-semibold px-2 py-1 rounded-full bg-slate-100 text-slate-600 shrink-0">Aucune sauvegarde</span>
+          </div>
+
+          <div class="setting-row">
+            <div>
+              <p class="text-[12px] font-medium text-slate-900">Sauvegarde automatique</p>
+              <p class="text-[11px] text-slate-600">Toutes les 10 secondes en cours de partie</p>
+            </div>
+            <div id="autosave-switch" class="switch on" role="switch" aria-checked="true" aria-label="Sauvegarde automatique" data-action="autosave-toggle"></div>
+          </div>
+
+          <div class="flex flex-wrap gap-2 pt-3">
+            <button type="button" data-action="save-now" class="rounded-lg bg-slate-900 hover:bg-slate-800 transition px-4 py-2 text-[11px] font-semibold text-white flex items-center gap-1.5">
+              <i data-lucide="save" class="w-3.5 h-3.5"></i> <span>Sauvegarder maintenant</span>
+            </button>
+            <button type="button" data-action="game-load" class="rounded-lg border border-slate-200 hover:bg-slate-50 transition px-4 py-2 text-[11px] font-semibold text-slate-700 flex items-center gap-1.5">
+              <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i> <span>Charger la sauvegarde</span>
+            </button>
+          </div>
+
+          <div class="mt-3 pt-3 border-t border-slate-100">
+            <p id="save-last" class="text-[10px] text-slate-500">Aucune sauvegarde pour le moment</p>
+            <p id="save-slot" class="text-[10px] text-slate-500 mt-0.5"></p>
+          </div>
         </div>
+
+        <div class="panel p-5">
+          <h3 class="text-[13px] font-semibold text-slate-900">Général</h3>
+          <p class="text-[11px] text-slate-500 mt-0.5">Personnalisez votre expérience de jeu</p>
+
+          <div class="setting-row">
+            <div>
+              <p class="text-[12px] font-medium text-slate-900">Qualité graphique</p>
+              <p class="text-[11px] text-slate-600">Fluidité ou finesse d’affichage</p>
+            </div>
+            <select id="settings-quality" data-action="settings-quality" data-action-on="change" class="w-[150px] bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 outline-none focus:border-slate-400">
+              <option value="auto">Automatique</option>
+              <option value="high">Élevée</option>
+              <option value="low">Fluide</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="panel p-5">
+          <h3 class="text-[13px] font-semibold text-slate-900">Notifications</h3>
+          <p class="text-[11px] text-slate-500 mt-0.5">Choisissez ce que vous voulez recevoir</p>
+
+          <div class="setting-row">
+            <div>
+              <p class="text-[12px] font-medium text-slate-900">Nouveaux mails</p>
+              <p class="text-[11px] text-slate-600">Notification à chaque nouveau message</p>
+            </div>
+            <div id="notif-mail" class="switch on" role="switch" aria-checked="true" data-action="notif-toggle" data-key="mailNotif"></div>
+          </div>
+
+          <p class="text-[10px] font-semibold uppercase tracking-wider text-slate-500 mt-4">Catégories</p>
+          <div class="setting-row">
+            <div>
+              <p class="text-[12px] font-medium text-slate-900">Finance</p>
+              <p class="text-[11px] text-slate-600">Recevoir les notifications de cette catégorie</p>
+            </div>
+            <div id="notif-finance" class="switch on" role="switch" aria-checked="true" data-action="notif-toggle" data-key="notifFinance"></div>
+          </div>
+          <div class="setting-row">
+            <div>
+              <p class="text-[12px] font-medium text-slate-900">Flotte</p>
+              <p class="text-[11px] text-slate-600">Recevoir les notifications de cette catégorie</p>
+            </div>
+            <div id="notif-fleet" class="switch on" role="switch" aria-checked="true" data-action="notif-toggle" data-key="notifFleet"></div>
+          </div>
+          <div class="setting-row">
+            <div>
+              <p class="text-[12px] font-medium text-slate-900">Transport</p>
+              <p class="text-[11px] text-slate-600">Recevoir les notifications de cette catégorie</p>
+            </div>
+            <div id="notif-transport" class="switch on" role="switch" aria-checked="true" data-action="notif-toggle" data-key="notifTransport"></div>
+          </div>
+          <div class="setting-row">
+            <div>
+              <p class="text-[12px] font-medium text-slate-900">Alertes</p>
+              <p class="text-[11px] text-slate-600">Recevoir les notifications de cette catégorie</p>
+            </div>
+            <div id="notif-alerts" class="switch on" role="switch" aria-checked="true" data-action="notif-toggle" data-key="notifAlerts"></div>
+          </div>
+        </div>
+
+        <div class="panel p-5">
+          <h3 class="text-[13px] font-semibold text-slate-900">Aide et guide</h3>
+          <p class="text-[11px] text-slate-500 mt-0.5">Une mission, étape par étape</p>
+          <div id="game-guide" class="mt-3 space-y-2.5"></div>
+          <dl class="mt-4 border-t border-slate-100 pt-2">
+            <div class="kv"><dt>Carburant</dt><dd>Selon le véhicule · 1,78 €/L</dd></div>
+            <div class="kv"><dt>Péages</dt><dd>0,075 €/km</dd></div>
+            <div class="kv"><dt>Chauffeur</dt><dd>0,16 €/km</dd></div>
+            <div class="kv"><dt>Retard</dt><dd class="neg">2,5 %/h · max 60 %</dd></div>
+          </dl>
+        </div>
+      </div>
+
+      <div class="panel panel-danger mt-4 p-5">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h3 class="text-[13px] font-semibold text-rose-900">Recommencer</h3>
+            <p class="text-[11px] text-rose-700/80 mt-1 max-w-xl">Efface définitivement cette partie : flotte, missions, finances et historique. Les réglages généraux sont conservés.</p>
+          </div>
+          <button type="button" data-action="reset-game" class="rounded-lg bg-rose-600 hover:bg-rose-700 transition px-4 py-2 text-[11px] font-semibold text-white shadow-sm">Réinitialiser la partie</button>
+        </div>
+      </div>
+
+      <div class="mt-4">
+        <button type="button" data-action="settings-reset" class="rounded-lg border border-slate-200 bg-white/80 hover:bg-white transition px-4 py-2 text-[11px] font-medium text-slate-600">Réinitialiser les réglages</button>
       </div>
     </div>
   </section>
@@ -615,11 +747,15 @@
   <button data-view="carte" class="nav-item active flex flex-col items-center px-3 py-1 rounded-lg text-[9px] font-semibold">
     <i data-lucide="map" class="nav-icon w-4 h-4"></i> Carte
   </button>
-  <button data-view="missions" class="nav-item flex flex-col items-center px-3 py-1 rounded-lg text-[9px] font-semibold text-slate-500">
+  <button data-view="missions" class="nav-item relative flex flex-col items-center px-3 py-1 rounded-lg text-[9px] font-semibold text-slate-500">
     <i data-lucide="package" class="nav-icon w-4 h-4"></i> Missions
   </button>
   <button data-view="flotte" class="nav-item flex flex-col items-center px-3 py-1 rounded-lg text-[9px] font-semibold text-slate-500">
     <i data-lucide="truck" class="nav-icon w-4 h-4"></i> Flotte
+  </button>
+  <button data-view="mail" class="nav-item relative flex flex-col items-center px-3 py-1 rounded-lg text-[9px] font-semibold text-slate-500">
+    <i data-lucide="mail" class="nav-icon w-4 h-4"></i> Mail
+    <span class="mail-badge count-badge hidden">0</span>
   </button>
   <button data-view="plus" class="nav-item flex flex-col items-center px-3 py-1 rounded-lg text-[9px] font-semibold text-slate-500">
     <i data-lucide="layout-grid" class="nav-icon w-4 h-4"></i> Plus

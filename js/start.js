@@ -472,6 +472,9 @@ function createCompany() {
   S.activeSaveSlot = target;
   S.selectedOfferId = null;
   S.missionTab = 'available';
+  S.loan = null;
+  S.mailFolder = 'all';
+  S.mailSelectedId = null;
 
   generateOffers(form.homeCity);
   saveGame(target);

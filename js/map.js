@@ -199,28 +199,12 @@ export function initMap() {
   setTimeout(hideLoading, 3500);
 
   /* Chaque continent utilise son pack vectoriel PMTiles local (hors ligne).
-     Les tuiles OSM restent le secours si un pack ou le moteur manque. */
+     Si le moteur vectoriel manque ou si le pack ne se charge pas,
+     la carte bascule automatiquement sur les tuiles OSM en cache. */
   const vectorUrl = VECTOR_MAPS[continent.id];
-  let useVector = false;
+  let vectorReady = false;
 
-  if (useVector) {
-    const background = createVectorBackgroundLayer(WORLD_VECTOR_URL);
-    if (background) {
-      S.vectorBackgroundLayer = background;
-      background.addTo(S.map);
-    }
-
-    const layer = createVectorMapLayer(vectorUrl, continent.bounds);
-    if (layer) {
-      S.vectorLayer = layer;
-      layer.addTo(S.map);
-      layer.once('load', hideLoading);
-    } else {
-      useVector = false;
-    }
-  }
-
-  if (!useVector) {
+  const addRasterLayers = () => {
     /* Fond grossier : évite les carrés blancs pendant les déplacements. */
     createCachedTileLayer(TILE_URL, {
       minZoom: 4, maxZoom: MAX_ZOOM, maxNativeZoom: 4,
@@ -245,6 +229,45 @@ export function initMap() {
       clearTimeout(prefetchTimer);
       prefetchTimer = setTimeout(() => prefetchTilesAround(S.map, TILE_URL, { pad: 0.4, limit: 60 }), 700);
     });
+  };
+
+  if (window.protomapsL && vectorUrl) {
+    try {
+      const background = createVectorBackgroundLayer(WORLD_VECTOR_URL);
+      if (background) {
+        S.vectorBackgroundLayer = background;
+        background.addTo(S.map);
+      }
+
+      const layer = createVectorMapLayer(vectorUrl, continent.bounds);
+      if (layer) {
+        S.vectorLayer = layer;
+        layer.addTo(S.map);
+        layer.once('load', () => {
+          vectorReady = true;
+          hideLoading();
+        });
+        /* Filet de sécurité : pack illisible (fichier absent, Range refusé) → tuiles. */
+        setTimeout(() => {
+          if (vectorReady) return;
+          try {
+            if (S.vectorLayer) S.map.removeLayer(S.vectorLayer);
+            if (S.vectorBackgroundLayer) S.map.removeLayer(S.vectorBackgroundLayer);
+          } catch (error) { /* déjà retiré */ }
+          S.vectorLayer = null;
+          S.vectorBackgroundLayer = null;
+          addRasterLayers();
+        }, 6000);
+      } else {
+        addRasterLayers();
+      }
+    } catch (error) {
+      S.vectorLayer = null;
+      S.vectorBackgroundLayer = null;
+      addRasterLayers();
+    }
+  } else {
+    addRasterLayers();
   }
 
   S.layers.citiesMajor = L.layerGroup().addTo(S.map);
@@ -309,7 +332,7 @@ export function initMap() {
     } else {
       S.map.setView(startCity.coords, 5.5, { animate: false });
     }
-    if (!useVector) {
+    if (!S.vectorLayer) {
       prefetchTilesAround(S.map, TILE_URL, { pad: 0.4, limit: 50 });
       preloadRegionTiles(S.map, TILE_URL, { bounds, minZoom: 3, maxZoom: 4, limit: 120 });
     }

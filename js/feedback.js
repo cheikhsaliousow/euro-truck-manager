@@ -4,6 +4,7 @@
    ============================================================ */
 
 import { S } from './store.js';
+import { notificationsAllowed } from './settings.js';
 
 let toastTimer = 0;
 
@@ -27,6 +28,7 @@ export function toast(text, options = {}) {
 }
 
 export function notify(title, body, type = 'info') {
+  if (!notificationsAllowed(type)) return null;
   const item = {
     id: `n_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
     title,

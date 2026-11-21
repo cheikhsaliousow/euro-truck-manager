@@ -25,22 +25,24 @@ python -m http.server 8080
 
 ## Ce qui est jouable
 
-- **V1 Europe uniquement** : 422 villes, dont 12 en France, 35 en Russie
-  d'Europe et 22 en Turquie. Le choix du continent a été retiré : la partie
-  démarre directement en Europe. Les autres continents restent dans le code,
-  en réserve pour une extension future. Les îles sans liaison routière
-  (Corse, Malte, Chypre, Crète, Baléares, Canaries, Madère) sont exclues du
-  réseau. Les 12 villes françaises jouables sont Paris, Lyon, Marseille,
-  Toulouse, Bordeaux, Lille, Nantes, Nice, Strasbourg, Montpellier, Rennes et
-  Grenoble.
-- **Fonds photographiques** : bureau pour la création d'entreprise et le menu
-  Missions, dépôt pour la Flotte, camion pour le hub Plus.
-- **Carte OpenStreetMap** classique : tuiles OSM, routes et libellés réels,
-  pastilles de villes, itinéraire bleu et camion bleu. Zoom limité (5–7) et
-  déplacement borné à l'Europe avec 2° de marge pour éviter les bords vides.
-  Le pack PMTiles Europe (59 Mo, zoom 0–7) reste dans le projet pour
-  l'auto-hébergement hors ligne et la version publiable. Attribution obligatoire :
+- **Cinq continents** : Europe (422 villes, dont 12 en France, 35 en Russie
+  d'Europe et 22 en Turquie), Amérique, Asie, Afrique, Océanie. Le continent se
+  choisit à l'étape 1 de la création ; la carte, les villes et les missions
+  restent limitées à celui-ci. Les îles sans liaison routière (Corse, Malte,
+  Chypre, Crète, Baléares, Canaries, Madère) sont exclues du réseau.
+- **Fonds photographiques** : entrepôt pour la création d'entreprise et le
+  menu Mail, dépôt pour la Flotte, camion pour le hub Plus.
+- **Carte vectorielle hors ligne** : packs PMTiles locaux (Europe 59 Mo,
+  Amérique, Asie, Afrique, Océanie + fond mondial). Rendu Protomaps au style
+  OSM classique, sans serveur de tuiles ni connexion. Si un pack manque, la
+  carte bascule automatiquement sur les tuiles OSM en cache. Zoom limité
+  (5–7) et déplacement borné au continent avec 2° de marge. Attribution :
   © OpenStreetMap contributors (ODbL).
+- **Itinéraires hors ligne** : graphe routier OSM embarqué
+  (`assets/routes`, 137 villes et 713 tronçons). Les tracés suivent les
+  routes réelles ; un détour anormal est remplacé par une courbe de secours.
+  OSRM n'est utilisé que pour les continents sans graphe, jamais si l'appareil
+  est hors ligne.
 - **Soixante-six véhicules** répartis en huit gammes et vingt marques fictives :
   - **10 camionnettes** — Auvray (France), Asahi (Japon), Baxter (USA) —
     700 à 1 800 kg, 22 000 à 55 000 €.
@@ -89,8 +91,8 @@ python -m http.server 8080
 - **Mission** : chargement → route → livraison. Le véhicule avance sur la carte
   en fonction de l'heure de jeu, pas image par image.
 - **Économie** : prix du fret, carburant, péages, chauffeur, pénalité de retard.
-- **Deux modes de temps** au départ (Rapide, Réaliste) + **Express** pour tester.
-  Le multiplicateur se change dans **Plus** (×1, ×5, ×20).
+- **Mode réaliste** : 1 heure réelle = 1 heure de jeu, comme Euro Coach
+  Manager. Le réglage n'est plus exposé dans les menus.
 - **Expéditeurs cohérents** : chaque entreprise ne propose que les familles
   de produits de son secteur (électronique, agroalimentaire, bâtiment, textile,
   luxe, animaux, chimie…). Une société d’électronique ne propose jamais de
@@ -121,12 +123,17 @@ js/
   data-cities.js      villes de France + cities-europe.js
   data-world.js       villes d'Amérique, d'Asie, d'Afrique, d'Océanie et de Russie
   continents.js       continents, limites de carte et listes de villes
-  routing.js          OSRM, cache, position sur itinéraire
+  routing.js          graphe routier local, cache, position sur itinéraire
   map.js              carte Leaflet, marqueurs, camion, trajet
-  map-vector.js       style et couche vectorielle PMTiles (Europe)
-  map-tiles.js        cache IndexedDB des tuiles OSM
+  map-vector.js       style et couche vectorielle PMTiles (5 continents)
+  map-tiles.js        cache IndexedDB des tuiles OSM (secours)
   missions.js         offres, acceptation, trajet, livraison
   finance.js          trésorerie et coûts
+  bank.js             banques, prêts et échéances quotidiennes
+  objectives.js       objectifs calculés depuis la progression
+  settings.js         réglages généraux (sauvegarde auto, qualité, mails)
+  pages.js            Mail, Banque, Statistiques, Objectifs, Compte,
+                      Classement, Marché, Paramètres
   persistence.js      sauvegarde / chargement / rattrapage
   start.js            création de l'entreprise (4 étapes)
   ui.js               rendu des écrans et navigation
@@ -150,7 +157,7 @@ serve.js              serveur statique sans dépendance
 - Fond de carte : © OpenStreetMap contributors (ODbL).
 - Pack vectoriel : Protomaps (données OpenStreetMap, ODbL).
 - Coordonnées des villes hors Europe : GeoNames (cities15000, CC BY 4.0).
-- Itinéraires : OSRM (serveurs publics).
+- Itinéraires : graphe routier OSM embarqué (aucun serveur) ; OSRM public en secours pour les continents sans graphe.
 - Leaflet, Lucide, Tailwind CSS, police Inter.
 - Image de chargement : fournie par le propriétaire du projet.
 - Icônes des produits : fournies par le propriétaire du projet.
