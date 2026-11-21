@@ -5,13 +5,19 @@
 
 import { S } from './store.js';
 import { ALL_WORLD_CITIES, CONTINENTS, continentById } from './continents.js';
-import { countryFlag, countryName } from './data.js';
+import { countryName } from './data.js';
+import { countryFlagSVG } from './country-flags.js';
 import { formatGameDateTime } from './clock.js';
 import { pointOnRoute } from './routing.js';
 import { createCachedTileLayer, prefetchTilesAround, preloadRegionTiles } from './map-tiles.js';
 import { createVectorMapLayer, createVectorBackgroundLayer } from './map-vector.js';
 
 const TILE_URL = 'https://tile.openstreetmap.de/{z}/{x}/{y}.png';
+
+/* Carte OSM classique (tuiles raster), comme Euro Coach Manager.
+   Les packs PMTiles restent dans le projet : passer à true pour
+   basculer sur le rendu vectoriel hors ligne. */
+const USE_VECTOR_MAP = false;
 const MAX_ZOOM = 7;
 const VECTOR_MAPS = {
   europe: 'assets/maps/europe.pmtiles',
@@ -43,7 +49,7 @@ function cityPopup(city) {
       <div class="city-popup">
         <div class="city-popup__name">${city.name}</div>
         ${region ? `<div class="city-popup__region">${region}</div>` : ''}
-        <div class="city-popup__country">${countryFlag(city)} ${country}</div>
+        <div class="city-popup__country">${countryFlagSVG(city.country, 11)} ${country}</div>
         <div class="city-popup__row"><span>Zone d’opération</span><b>Hors continent</b></div>
         <p style="margin:6px 0 0;font-size:9px;color:#94a3b8;line-height:1.4;">
           Ce continent n’est pas celui de votre partie.
@@ -57,7 +63,7 @@ function cityPopup(city) {
     <div class="city-popup">
       <div class="city-popup__name">${city.name}</div>
       ${region ? `<div class="city-popup__region">${region}</div>` : ''}
-      <div class="city-popup__country">${countryFlag(city)} ${country}</div>
+      <div class="city-popup__country">${countryFlagSVG(city.country, 11)} ${country}</div>
       ${fromHere ? `<div class="city-popup__row"><span>Votre camion</span><b>sur place</b></div>` : ''}
       ${offersHere ? `<div class="city-popup__row"><span>Offres de fret</span><b>${offersHere}</b></div>` : ''}
       <div class="city-popup__row"><span>Distance depuis le camion</span><b>${distanceLabel(city)}</b></div>
@@ -176,7 +182,8 @@ export function initMap() {
     [southWest.lat - 2, southWest.lng - 2],
     [northEast.lat + 2, northEast.lng + 2]
   );
-  const startCity = continent.cities.find(city => city.name === (S.truck && S.truck.city))
+  const homeName = (S.truck && S.truck.city) || (S.company && S.company.homeCity);
+  const startCity = continent.cities.find(city => city.name === homeName)
     || { coords: [49.5, 8] };
 
   S.map = L.map(element, {
@@ -231,7 +238,7 @@ export function initMap() {
     });
   };
 
-  if (window.protomapsL && vectorUrl) {
+  if (USE_VECTOR_MAP && window.protomapsL && vectorUrl) {
     try {
       const background = createVectorBackgroundLayer(WORLD_VECTOR_URL);
       if (background) {
@@ -483,3 +490,4 @@ export function focusCity(name, zoom = 6) {
 export function invalidateMap() {
   if (S.map) setTimeout(() => S.map.invalidateSize(), 80);
 }
+

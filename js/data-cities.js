@@ -117,6 +117,9 @@ const FRENCH_CITIES = [
   { name: 'Gap', coords: [44.5596, 6.0794], region: 'Provence-Alpes-Côte d’Azur', color: '#6366f1' }
 ];
 
-export const ALL_CITIES = [...FRENCH_CITIES, ...EUROPE_CITIES].map(city => ({ ...city, continent: 'europe' }));
+export const ALL_CITIES = [
+  ...FRENCH_CITIES.map(city => ({ country: 'FR', ...city })),
+  ...EUROPE_CITIES
+].map(city => ({ ...city, continent: 'europe' }));
 export const CITIES = ALL_CITIES;
 export const FRANCE_CITIES = FRENCH_CITIES;

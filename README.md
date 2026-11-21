@@ -30,19 +30,19 @@ python -m http.server 8080
   choisit à l'étape 1 de la création ; la carte, les villes et les missions
   restent limitées à celui-ci. Les îles sans liaison routière (Corse, Malte,
   Chypre, Crète, Baléares, Canaries, Madère) sont exclues du réseau.
-- **Fonds photographiques** : entrepôt pour la création d'entreprise et le
-  menu Mail, dépôt pour la Flotte, camion pour le hub Plus.
-- **Carte vectorielle hors ligne** : packs PMTiles locaux (Europe 59 Mo,
-  Amérique, Asie, Afrique, Océanie + fond mondial). Rendu Protomaps au style
-  OSM classique, sans serveur de tuiles ni connexion. Si un pack manque, la
-  carte bascule automatiquement sur les tuiles OSM en cache. Zoom limité
-  (5–7) et déplacement borné au continent avec 2° de marge. Attribution :
+- **Fonds photographiques** : bureau pour la création d'entreprise et les
+  menus, entrepôt pour la Flotte et le Mail, camion pour le hub Plus.
+  Les panneaux restent translucides sur ces photos, comme dans Euro Coach.
+- **Carte OpenStreetMap classique** : tuiles raster OSM, routes et libellés
+  réels, pastilles de villes, itinéraire bleu et camion. Zoom limité (5–7) et
+  déplacement borné au continent avec 2° de marge. Les packs PMTiles locaux
+  restent dans le projet : la constante `USE_VECTOR_MAP` de `map.js` permet de
+  rebasculer sur le rendu vectoriel hors ligne. Attribution :
   © OpenStreetMap contributors (ODbL).
-- **Itinéraires hors ligne** : graphe routier OSM embarqué
-  (`assets/routes`, 137 villes et 713 tronçons). Les tracés suivent les
-  routes réelles ; un détour anormal est remplacé par une courbe de secours.
-  OSRM n'est utilisé que pour les continents sans graphe, jamais si l'appareil
-  est hors ligne.
+- **Itinéraires qui suivent les routes** : OSRM en ligne donne le tracé exact ;
+  hors ligne, un graphe routier OSM embarqué (`assets/routes`, 137 villes et
+  713 tronçons) prend le relais. Un détour anormal est remplacé par une courbe
+  de secours.
 - **Soixante-six véhicules** répartis en huit gammes et vingt marques fictives :
   - **10 camionnettes** — Auvray (France), Asahi (Japon), Baxter (USA) —
     700 à 1 800 kg, 22 000 à 55 000 €.
@@ -63,10 +63,11 @@ python -m http.server 8080
   - **3 citernes** — Meseta (Espagne), Pampa (Argentine) — 15 000 à
     40 000 litres, 120 000 à 170 000 €.
   Trois classes (A à D) et trois énergies : diesel, essence, électrique.
-  La partie commence avec une camionnette ; les autres gammes s'achètent
-  ensuite. Chaque véhicule possède une **photo réelle** dans
+  La partie commence sans véhicule : le premier camion s'achète dans Flotte,
+  avec les 35 000 € de capital de départ.
+  Chaque véhicule possède une **photo réelle** dans
   `assets/vehicles/`, optimisée en WebP 1280×853 (66 photos, ~6 Mo au total)
-  et préchargée pour un défilement fluide de la flotte.
+  et préchargée à la demande (véhicule affiché et voisins).
 - **Bourse de fret** : **8 offres** générées depuis la ville du véhicule,
   adaptées à sa charge, son volume et ses marchandises autorisées, avec un
   repli vers les villes inutilisées les plus proches dans les zones peu
@@ -100,6 +101,12 @@ python -m http.server 8080
 - **Sauvegarde locale** automatique toutes les 10 s, avec rattrapage du temps
   écoulé hors ligne (plafonné à 7 jours).
 - **Historique** des livraisons et **journal des notifications**.
+- **Pièces (B)** : une pièce par livraison, échangeable dans la Boutique
+  contre de la trésorerie ou un plein de carburant.
+- **Drapeaux** des pays : images PNG locales (149 pays, 55 Ko au total),
+  affichées dans la création, la Flotte, le Marché, le Classement et la carte.
+- **Flotte fluide** : seules les photos du véhicule affiché et de ses voisins
+  sont préchargées ; la nouvelle photo arrive en fondu sans écran vide.
 
 ## Structure
 
@@ -112,6 +119,8 @@ assets/vendor/protomaps/  rendu vectoriel protomaps-leaflet
 assets/maps/*.pmtiles  packs vectoriels hors ligne des 5 continents + fond mondial
 assets/products/      icônes des produits (fournies par le propriétaire)
 assets/vehicles/      photos réelles des 66 véhicules
+assets/flags/         drapeaux PNG des 149 pays jouables
+assets/routes/        graphe routier OSM embarqué (hors ligne)
 js/
   app.js              point d'entrée
   store.js            état unique S
@@ -135,7 +144,7 @@ js/
   pages.js            Mail, Banque, Statistiques, Objectifs, Compte,
                       Classement, Marché, Paramètres
   persistence.js      sauvegarde / chargement / rattrapage
-  start.js            création de l'entreprise (4 étapes)
+  start.js            création de l'entreprise (3 étapes, sans véhicule offert)
   ui.js               rendu des écrans et navigation
   feedback.js         toast, notifications, modales
 serve.js              serveur statique sans dépendance

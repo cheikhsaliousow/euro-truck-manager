@@ -2,22 +2,23 @@
    Accueil et création de l'entreprise.
    Même fonctionnement qu'Euro Coach Manager :
    - trois emplacements de sauvegarde ;
-   - assistant en 4 étapes : continent, entreprise + ville,
-     camionnette, récapitulatif.
+   - assistant en 3 étapes : continent, entreprise + ville,
+     récapitulatif. Aucun véhicule offert : le premier camion
+     s'achète dans Flotte.
    ============================================================ */
 
 import { S } from './store.js';
 import { CONTINENTS, citiesOf, continentById } from './continents.js';
-import { BASE_MONEY, START_MODES, VEHICLES, DEFAULT_VEHICLE_ID } from './data.js';
-import { generateOffers } from './missions.js';
+import { BASE_MONEY, START_MODES } from './data.js';
 import { initMap, drawMissionRoute } from './map.js';
 import { renderAll, showView } from './ui.js';
 import {
   saveGame, listSaveSlots, loadGame, deleteSavedGame, normalizeSaveSlot
 } from './persistence.js';
 import { notify, toast, openModal, closeModal } from './feedback.js';
-import { formatMoney, uid } from './utils.js';
+import { formatMoney } from './utils.js';
 import { formatGameDate } from './clock.js';
+import { countryFlagSVG, countryCodeFromName } from './country-flags.js';
 
 const form = {
   firstName: '',
@@ -25,7 +26,6 @@ const form = {
   companyName: '',
   continent: 'europe',
   homeCity: '',
-  vehicleId: DEFAULT_VEHICLE_ID,
   modeId: 'realiste',
   saveSlot: 1
 };
@@ -53,13 +53,10 @@ function selectedContinent() {
   return form.continent ? continentById(form.continent) : null;
 }
 
-/* Le joueur commence avec une camionnette ; les fourgons s'achètent ensuite. */
-function startVehicles() {
-  return VEHICLES.filter(vehicle => (vehicle.family || 'camionnette') === 'camionnette');
-}
-
-function selectedVehicle() {
-  return startVehicles().find(vehicle => vehicle.id === form.vehicleId) || startVehicles()[0];
+/* Drapeau du pays d'une ville (SVG, identique sur tous les systèmes). */
+function cityFlag(city) {
+  const code = countryCodeFromName(city.country || '');
+  return code ? countryFlagSVG(code, 12) : '';
 }
 
 function companyTitle() {
@@ -147,7 +144,6 @@ export function startNewGameInSlot(slot) {
   form.companyName = '';
   form.continent = 'europe';
   form.homeCity = '';
-  form.vehicleId = DEFAULT_VEHICLE_ID;
   form.saveSlot = target;
   step = 1;
   citySearch = '';
@@ -200,33 +196,32 @@ function deleteSlot(slot) {
 /* ─────────────── Assistant de création ─────────────── */
 
 function renderStart() {
-  [1, 2, 3, 4].forEach(index => {
+  [1, 2, 3].forEach(index => {
     document.getElementById(`start-step-${index}`)?.classList.toggle('hidden', step !== index);
   });
 
   const label = document.getElementById('start-step-label');
-  if (label) label.textContent = `Étape ${step} sur 4`;
+  if (label) label.textContent = `Étape ${step} sur 3`;
 
   const progress = document.getElementById('start-progress');
   if (progress) {
-    progress.innerHTML = [1, 2, 3, 4].map(index =>
+    progress.innerHTML = [1, 2, 3].map(index =>
       `<span class="w-7 h-1.5 rounded-full ${index <= step ? 'start-progress-on' : 'start-progress-off'}"></span>`
     ).join('');
   }
 
   const mobileStep = document.getElementById('start-mobile-step');
-  if (mobileStep) mobileStep.textContent = `${step} / 4`;
+  if (mobileStep) mobileStep.textContent = `${step} / 3`;
 
   const back = document.getElementById('start-back');
   if (back) back.disabled = step === 1;
 
   const next = document.getElementById('start-next');
-  if (next) next.textContent = step === 4 ? 'Créer mon entreprise' : 'Continuer';
+  if (next) next.textContent = step === 3 ? 'Créer mon entreprise' : 'Continuer';
 
   if (step === 1) renderContinents();
   if (step === 2) renderCities();
-  if (step === 3) renderVehicles();
-  if (step === 4) renderSummary();
+  if (step === 3) renderSummary();
 
   renderIcons();
 }
@@ -275,7 +270,7 @@ function renderCities() {
         <span class="city-dot" style="background:${city.color || '#6366f1'}"></span>
         <span class="min-w-0">
           <span class="city-name block truncate">${city.name}</span>
-          <span class="city-region block truncate">${city.region || ''}</span>
+          <span class="city-region flex items-center gap-1 truncate">${cityFlag(city)}<span class="truncate">${city.region || ''}</span></span>
         </span>
       </button>`;
   }).join('') || `<p class="text-[10px] text-slate-500 col-span-3 py-3">Aucune ville ne correspond.</p>`;
@@ -287,55 +282,12 @@ function renderCities() {
   renderIcons();
 }
 
-function renderVehicles() {
-  const list = document.getElementById('start-vehicle-list');
-  if (!list) return;
-  list.innerHTML = startVehicles().map(vehicle => {
-    const on = form.vehicleId === vehicle.id;
-    const payload = (vehicle.payloadKg / 1000).toLocaleString('fr-FR', { maximumFractionDigits: 1 });
-    const stat = (label, value, small) => `
-      <div class="rounded-lg px-2 py-1.5 ${on ? 'bg-white/10' : 'bg-slate-50'}">
-        <p class="text-[8px] font-semibold uppercase tracking-wider ${on ? 'text-slate-300' : 'text-slate-500'}">${label}</p>
-        <p class="text-[11px] font-bold ${on ? 'text-white' : 'text-slate-900'}">${value} <span class="text-[8px] font-semibold ${on ? 'text-slate-300' : 'text-slate-500'}">${small}</span></p>
-      </div>`;
-    return `
-      <button type="button" data-action="start-vehicle" data-id="${vehicle.id}"
-        class="start-choice text-left rounded-xl p-4 ${on ? 'start-choice--active' : ''}">
-        <div class="flex items-start gap-2.5">
-          <span class="w-9 h-9 rounded-lg grid place-items-center shrink-0"
-            style="background:${on ? 'rgba(255,255,255,.16)' : '#f1f5f9'};color:${on ? '#ffffff' : '#334155'}">
-            ${icon(vehicle.energy === 'electric' ? 'battery-charging' : 'truck', 'w-4 h-4')}
-          </span>
-          <div class="min-w-0 flex-1">
-            <p class="text-[8px] font-bold uppercase tracking-[.14em] ${on ? 'text-slate-300' : 'text-slate-500'}">${vehicle.brand} · Classe ${vehicle.class}</p>
-            <p class="text-[13px] font-bold leading-tight">${vehicle.model}</p>
-            <p class="text-[9px] ${on ? 'text-slate-300' : 'text-slate-500'}">${vehicle.years} · ${vehicle.lengthM.toLocaleString('fr-FR')} m</p>
-          </div>
-          <span class="w-4 h-4 rounded-full border-2 grid place-items-center shrink-0 ${on ? 'start-choice-check--on' : 'start-choice-check'}">
-            ${on ? icon('check', 'w-2.5 h-2.5') : ''}
-          </span>
-        </div>
-        <div class="grid grid-cols-3 gap-1.5 mt-3">
-          ${stat('Charge', payload, 't')}
-          ${stat('Volume', vehicle.volumeM3, 'm³')}
-          ${stat('Autonomie', vehicle.rangeKm, 'km')}
-        </div>
-        <p class="text-[9px] leading-relaxed mt-2.5 ${on ? 'text-slate-200' : 'text-slate-600'}">
-          ${vehicle.energy === 'electric' ? 'Électrique' : vehicle.energy === 'essence' ? 'Essence' : 'Diesel'}
-          · ${vehicle.lPer100} ${vehicle.energyUnit === 'kWh' ? 'kWh' : 'L'}/100 km
-          · ${vehicle.powerCh} ch
-        </p>
-      </button>`;
-  }).join('');
-  renderIcons();
-}
-
 function renderSummary() {
   const summary = document.getElementById('start-summary');
   if (!summary) return;
   const mode = realMode();
   const continent = selectedContinent();
-  const vehicle = selectedVehicle();
+  const city = continent ? continent.cities.find(item => item.name === form.homeCity) : null;
   summary.innerHTML = `
     <div class="flex items-center justify-between gap-2">
       <span class="text-[9px] font-semibold uppercase tracking-wider text-slate-500">Partie</span>
@@ -355,23 +307,19 @@ function renderSummary() {
     </div>
     <div class="flex items-center justify-between gap-2">
       <span class="text-[9px] font-semibold uppercase tracking-wider text-slate-500">Dépôt</span>
-      <span class="text-[11px] font-semibold text-slate-700">${escapeHtml(form.homeCity || '—')}</span>
+      <span class="text-[11px] font-semibold text-slate-700 inline-flex items-center gap-1.5">${city ? cityFlag(city) : ''}${escapeHtml(form.homeCity || '—')}</span>
     </div>
     <div class="flex items-center justify-between gap-2">
       <span class="text-[9px] font-semibold uppercase tracking-wider text-slate-500">Véhicule</span>
-      <span class="text-[11px] font-semibold text-slate-700">${vehicle.brand} ${vehicle.model}</span>
-    </div>
-    <div class="flex items-center justify-between gap-2">
-      <span class="text-[9px] font-semibold uppercase tracking-wider text-slate-500">Capacité</span>
-      <span class="text-[11px] font-semibold text-slate-700">${(vehicle.payloadKg / 1000).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} t · ${vehicle.volumeM3} m³</span>
-    </div>
-    <div class="flex items-center justify-between gap-2">
-      <span class="text-[9px] font-semibold uppercase tracking-wider text-slate-500">Énergie</span>
-      <span class="text-[11px] font-semibold text-slate-700">${vehicle.energy === 'electric' ? 'Électrique' : vehicle.energy === 'essence' ? 'Essence' : 'Diesel'} · ${vehicle.lPer100} ${vehicle.energyUnit === 'kWh' ? 'kWh' : 'L'}/100</span>
+      <span class="text-[11px] font-semibold text-slate-500">Aucun — à acheter dans Flotte</span>
     </div>
     <div class="flex items-center justify-between gap-2">
       <span class="text-[9px] font-semibold uppercase tracking-wider text-slate-500">Trésorerie</span>
       <span class="text-[11px] font-bold text-emerald-700">${formatMoney(BASE_MONEY)}</span>
+    </div>
+    <div class="flex items-center justify-between gap-2">
+      <span class="text-[9px] font-semibold uppercase tracking-wider text-slate-500">Pièces</span>
+      <span class="text-[11px] font-semibold text-slate-700">10</span>
     </div>
     <div class="flex items-center justify-between gap-2">
       <span class="text-[9px] font-semibold uppercase tracking-wider text-slate-500">Temps</span>
@@ -403,12 +351,6 @@ function goNext() {
     if (!form.companyName.trim()) { showError('Donnez un nom à votre compagnie.'); return; }
     if (!form.homeCity) { showError('Choisissez la ville de votre dépôt.'); return; }
     step = 3;
-    renderStart();
-    return;
-  }
-  if (step === 3) {
-    if (!selectedVehicle()) { showError('Choisissez votre première camionnette.'); return; }
-    step = 4;
     renderStart();
     return;
   }
@@ -449,22 +391,9 @@ function createCompany() {
   S.notifications = [];
   S.unread = 0;
   S.mission = null;
-  const vehicle = selectedVehicle();
-  const truck = {
-    ...vehicle,
-    id: uid('veh'),
-    modelId: vehicle.id,
-    plate: 'ETM 001',
-    city: form.homeCity,
-    status: 'idle',
-    fuelL: vehicle.tankL,
-    odoKm: 0,
-    wear: 0,
-    boughtAt: 0
-  };
-  S.truck = truck;
-  S.fleet = [truck];
-  S.activeVehicleId = truck.id;
+  S.truck = null;
+  S.fleet = [];
+  S.activeVehicleId = null;
   S.trailers = [];
   S.activeTrailerId = null;
   S.trailerIndex = 0;
@@ -473,17 +402,18 @@ function createCompany() {
   S.selectedOfferId = null;
   S.missionTab = 'available';
   S.loan = null;
+  S.coins = 10;
+  S.coinsEarned = 0;
   S.mailFolder = 'all';
   S.mailSelectedId = null;
 
-  generateOffers(form.homeCity);
   saveGame(target);
   enterGame();
 
-  toast(`${S.company.name} est créée. Bonne route !`, { icon: 'truck', tone: 'green' });
+  toast(`${S.company.name} est créée.`, { icon: 'building-2', tone: 'green' });
   notify(
     'Bienvenue',
-    `Votre dépôt est à ${form.homeCity} (${selectedContinent().name}). ${S.offers.length} offres de fret attendent votre camionnette.`,
+    `Votre dépôt est à ${form.homeCity} (${selectedContinent().name}). Achetez votre premier véhicule dans Flotte pour commencer les livraisons.`,
     'mission'
   );
 }
@@ -493,7 +423,12 @@ export function enterGame() {
   initMap();
   if (S.mission) drawMissionRoute();
   renderAll();
-  showView('carte');
+  if (!S.truck) {
+    S.fleetTab = 'shop';
+    showView('flotte');
+  } else {
+    showView('carte');
+  }
 }
 
 export function initStart() {
@@ -539,10 +474,6 @@ export function initStart() {
     if (action === 'start-city') {
       form.homeCity = button.dataset.name;
       renderCities();
-    }
-    if (action === 'start-vehicle') {
-      form.vehicleId = button.dataset.id;
-      renderVehicles();
     }
   });
 

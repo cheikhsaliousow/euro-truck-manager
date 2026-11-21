@@ -17,8 +17,14 @@ import {
 import { BANKS, currentLoan, loanProgress, quote } from './bank.js';
 import { objectives, objectivesSummary } from './objectives.js';
 import { settings } from './settings.js';
+import { countryFlagSVG, countryCodeFromName } from './country-flags.js';
 
 const icon = (name, cls = 'w-4 h-4') => `<i data-lucide="${name}" class="${cls}"></i>`;
+
+function flagOf(country, height = 12) {
+  const code = countryCodeFromName(country || '');
+  return code ? countryFlagSVG(code, height) : '';
+}
 
 function emptyState(iconName, text) {
   return `<div class="empty-state">${icon(iconName, 'w-5 h-5 mx-auto mb-2')}<p>${text}</p></div>`;
@@ -420,6 +426,9 @@ export function renderObjectivesPage() {
 export function renderAccount() {
   const profile = document.getElementById('account-profile');
   const info = company();
+  const homeCity = info.continent && info.homeCity
+    ? citiesOf(info.continent).find(city => city.name === info.homeCity)
+    : null;
   const mode = START_MODES.find(item => item.id === info.modeId) || START_MODES[0];
   const initials = String(info.owner || 'Vous').split(' ').map(part => part[0]).join('').slice(0, 2).toUpperCase();
   if (profile) {
@@ -433,7 +442,7 @@ export function renderAccount() {
         <span class="chip chip--blue">Invité</span>
       </div>
       <dl class="mt-4">
-        <div class="kv"><dt>Dépôt</dt><dd>${esc(info.homeCity || '—')}</dd></div>
+        <div class="kv"><dt>Dépôt</dt><dd class="inline-flex items-center gap-1.5">${homeCity ? flagOf(homeCity.country) : ''}${esc(info.homeCity || '—')}</dd></div>
         <div class="kv"><dt>Emplacement</dt><dd>Partie ${S.activeSaveSlot || 1}</dd></div>
         <div class="kv"><dt>Mode</dt><dd>${mode.name}</dd></div>
         <div class="kv"><dt>Entreprise fondée le</dt><dd>${formatGameDate(info.foundedAt || 0)}</dd></div>
@@ -511,7 +520,7 @@ export function renderRanking() {
       <span class="rank-pos ${index < 3 ? 'is-podium' : ''}">${index + 1}</span>
       <div class="min-w-0 flex-1">
         <p class="text-[11.5px] font-semibold text-slate-900 truncate">${esc(row.name)}</p>
-        <p class="text-[9.5px] text-slate-500">${esc(row.country)}</p>
+        <p class="text-[9.5px] text-slate-500 inline-flex items-center gap-1.5">${flagOf(row.country, 10)}<span>${esc(row.country)}</span></p>
       </div>
       <span class="text-[11px] font-semibold text-slate-700 tabular-nums">${formatMoney(row.score)}</span>
     </div>`).join('');
@@ -550,7 +559,7 @@ export function renderMarket() {
         <span class="market-dot" style="background:${row.color || '#6366f1'}"></span>
         <div class="min-w-0 flex-1">
           <p class="text-[11px] font-semibold text-slate-900 truncate">${esc(row.name)}${row.name === current ? ' · votre position' : ''}</p>
-          <p class="text-[9.5px] text-slate-500 truncate">${esc(row.region || '')}</p>
+          <p class="text-[9.5px] text-slate-500 truncate inline-flex items-center gap-1.5">${flagOf(row.country)}<span class="truncate">${esc(row.region || '')}</span></p>
         </div>
         <span class="text-[11px] font-semibold text-slate-700 tabular-nums">${row.price.toFixed(3).replace('.', ',')} €/L</span>
       </div>`).join('') || emptyState('fuel', 'Aucune ville disponible.');
@@ -585,7 +594,55 @@ export function renderMarket() {
   if (base) base.textContent = `${(Number(ECONOMY.fuelPrice) || 1.78).toFixed(2).replace('.', ',')} €/L`;
 }
 
-/* ────────────────────────── Paramètres ────────────────────────── */
+/* ────────────────────────── Boutique ────────────────────────── */
+
+export const COIN_PACKS = [
+  {
+    id: 'cash5', coins: 2, money: 5000, icon: 'wallet', tone: 'emerald',
+    label: 'Caisse de trésorerie', desc: '5 000 € crédités sur votre compte.'
+  },
+  {
+    id: 'cash15', coins: 5, money: 15000, icon: 'banknote', tone: 'blue',
+    label: 'Contrat publicitaire', desc: '15 000 € crédités sur votre compte.'
+  },
+  {
+    id: 'cash40', coins: 12, money: 40000, icon: 'landmark', tone: 'indigo',
+    label: 'Subvention régionale', desc: '40 000 € crédités sur votre compte.'
+  },
+  {
+    id: 'fuel', coins: 1, icon: 'fuel', tone: 'amber',
+    label: 'Plein offert', desc: 'Remplit le réservoir du véhicule actif.'
+  }
+];
+
+export function renderShop() {
+  const coins = Number(S.coins) || 0;
+  const badge = document.getElementById('shop-coins');
+  if (badge) badge.textContent = String(coins);
+  const large = document.getElementById('shop-coins-large');
+  if (large) large.textContent = String(coins);
+
+  const list = document.getElementById('shop-list');
+  if (!list) return;
+  list.innerHTML = COIN_PACKS.map(pack => {
+    const affordable = coins >= pack.coins;
+    const blocked = pack.id === 'fuel' && !S.truck;
+    const disabled = !affordable || blocked;
+    return `
+      <div class="bank-card flex flex-col">
+        <div class="flex items-start justify-between gap-3">
+          <div class="w-10 h-10 rounded-xl bg-${pack.tone}-50 text-${pack.tone}-700 grid place-items-center">${icon(pack.icon, 'w-5 h-5')}</div>
+          <span class="chip chip--amber"><svg class="b-coin-icon" width="11" height="11" viewBox="0 0 32 32" aria-hidden="true"><use href="#b-coin-symbol"></use></svg> ${pack.coins}</span>
+        </div>
+        <p class="text-[13px] font-semibold text-slate-900 mt-3">${pack.label}</p>
+        <p class="text-[10px] text-slate-600 mt-1 leading-relaxed flex-1">${blocked ? 'Achetez d’abord un véhicule.' : pack.desc}</p>
+        <button type="button" data-action="shop-buy" data-id="${pack.id}" ${disabled ? 'disabled' : ''}
+          class="mt-3 w-full rounded-lg py-2 text-[11px] font-semibold transition ${disabled ? 'cursor-not-allowed bg-slate-100 text-slate-400' : 'bg-slate-900 text-white hover:bg-slate-800'}">
+          ${blocked ? 'Aucun véhicule' : affordable ? 'Échanger' : 'Pièces insuffisantes'}
+        </button>
+      </div>`;
+  }).join('');
+}
 
 const GUIDE_STEPS = [
   ['Choisir une offre', 'Onglet Missions : comparez la distance, le tonnage, le prix et l’heure limite.'],

@@ -258,28 +258,14 @@ async function fetchOsrm(endpoint, from, to) {
   }
 }
 
-/* Renvoie toujours un itinéraire : graphe local, OSRM, puis secours. */
+/* Renvoie toujours un itinéraire : OSRM en ligne, graphe local hors ligne, puis secours. */
 export async function loadRoute(from, to, speedKmh = 80) {
   loadCache();
   const key = cacheKey(from, to);
   const cached = memoryCache.get(key);
   if (cached) return cached;
 
-  const local = await localRoute(from, to, speedKmh);
-  /* Un détour de plus de 50 % trahit un maillon manquant dans le graphe
-     (ex. Paris–Lille via Bruxelles) : on préfère alors l'itinéraire
-     direct, plus proche de la réalité et de l'économie du jeu. */
-  const straightKm = Math.max(1, haversine(from.coords, to.coords));
-  if (local && local.distanceKm <= straightKm * 1.5) {
-    memoryCache.set(key, local);
-    return local;
-  }
-  if (local) {
-    /* Graphe incomplet : secours immédiat, sans attendre le réseau. */
-    const fallback = directRoute(from, to, speedKmh);
-    memoryCache.set(key, fallback);
-    return fallback;
-  }
+  /* En ligne : OSRM donne le tracé routier le plus fidèle. */
   for (const endpoint of (navigator.onLine === false ? [] : OSRM_ENDPOINTS)) {
     const route = await fetchOsrm(endpoint, from, to);
     if (route) {
@@ -288,6 +274,17 @@ export async function loadRoute(from, to, speedKmh = 80) {
       if (route.coords.length <= 1200) persistCache();
       return route;
     }
+  }
+
+  /* Hors ligne : graphe routier embarqué. */
+  const local = await localRoute(from, to, speedKmh);
+  /* Un détour de plus de 50 % trahit un maillon manquant dans le graphe
+     (ex. Paris–Lille via Bruxelles) : on préfère alors l'itinéraire
+     direct, plus proche de la réalité et de l'économie du jeu. */
+  const straightKm = Math.max(1, haversine(from.coords, to.coords));
+  if (local && local.distanceKm <= straightKm * 1.5) {
+    memoryCache.set(key, local);
+    return local;
   }
 
   const fallback = directRoute(from, to, speedKmh);

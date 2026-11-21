@@ -251,6 +251,10 @@ export function tickMarket() {
 }
 
 export async function acceptOffer(offerId) {
+  if (!S.truck) {
+    toast('Achetez d’abord un véhicule dans Flotte.', { icon: 'truck', tone: 'amber' });
+    return;
+  }
   if (S.mission) {
     toast('Une mission est déjà en cours.', { icon: 'alert-triangle', tone: 'red' });
     return;
@@ -353,6 +357,9 @@ export function completeMission() {
 
   S.totals.missions += 1;
   S.totals.km += offer.distanceKm;
+  /* Une pièce par livraison, à dépenser dans la Boutique. */
+  S.coins = (Number(S.coins) || 0) + 1;
+  S.coinsEarned = (Number(S.coinsEarned) || 0) + 1;
 
   S.truck.city = offer.toName;
   S.truck.odoKm += offer.distanceKm;

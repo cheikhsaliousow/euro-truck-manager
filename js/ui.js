@@ -5,7 +5,7 @@
 
 import { S } from './store.js';
 import { CONTINENTS, citiesOf } from './continents.js';
-import { START_MODES, BRANDS, VEHICLES, VEHICLE_FAMILIES, familyOf, photoOf, countryFlag, countryName } from './data.js';
+import { START_MODES, BRANDS, VEHICLES, VEHICLE_FAMILIES, familyOf, photoOf, countryName } from './data.js';
 import {
   formatGameDate, formatGameDateCompact, formatGameDateTime, formatGameTime,
   speedLabel, updateClockUI
@@ -27,15 +27,23 @@ import { BANKS, takeLoan, repayLoan, quote } from './bank.js';
 import { objectivesSummary } from './objectives.js';
 import {
   renderMail, renderBank, renderBankSimulator, renderStats, renderObjectivesPage,
-  renderAccount, renderRanking, renderMarket, renderSettingsPage
+  renderAccount, renderRanking, renderMarket, renderSettingsPage, renderShop, COIN_PACKS
 } from './pages.js';
+import { addTransaction } from './finance.js';
 
 import { productImage } from './product-images.js';
+import { countryFlagSVG, countryCodeFromName } from './country-flags.js';
 
-/* Préchargement des photos de la flotte : évite tout temps d'attente
-   quand on fait défiler les véhicules. */
+/* Drapeau pays en SVG (rendu identique partout, y compris Windows). */
+function flagOf(country, height = 12) {
+  const code = countryCodeFromName(country || '');
+  return code ? countryFlagSVG(code, height) : '';
+}
+
+/* Préchargement raisonné : uniquement les photos voisines du véhicule
+   affiché. Charger les 66 photos d'un coup saturait le décodeur d'images
+   et rendait le menu Flotte saccadé. */
 const preloadedPhotos = new Set();
-let allPhotosScheduled = false;
 
 function preloadPhoto(src) {
   if (!src || preloadedPhotos.has(src)) return;
@@ -43,7 +51,61 @@ function preloadPhoto(src) {
   const image = new Image();
   image.decoding = 'async';
   image.src = src;
-  if (typeof image.decode === 'function') image.decode().catch(() => {});
+}
+
+/* Vitrine : la nouvelle photo arrive en fondu, l'ancienne reste visible
+   jusqu'à la fin du décodage (plus d'écran vide entre deux véhicules). */
+function setFleetPhoto(visual, photo, alt, fallbackHtml) {
+  if (!visual) return;
+  if (!photo) {
+    visual.dataset.photo = '';
+    visual.innerHTML = `<div class="truck-fallback is-visible">${fallbackHtml}</div>`;
+    return;
+  }
+  if (visual.dataset.photo === photo) return;
+  visual.dataset.photo = photo;
+
+  if (!visual.querySelector('.truck-fallback')) {
+    const layer = document.createElement('div');
+    layer.className = 'truck-fallback';
+    layer.innerHTML = fallbackHtml;
+    visual.appendChild(layer);
+  }
+
+  const image = new Image();
+  image.className = 'truck-photo';
+  image.alt = alt;
+  image.width = 1280;
+  image.height = 853;
+  image.decoding = 'async';
+  image.loading = 'eager';
+  image.style.opacity = '0';
+  image.onload = () => {
+    /* Une image précédente peut se terminer après celle-ci : on ignore
+       tout chargement qui ne correspond plus au véhicule affiché. */
+    if (visual.dataset.photo !== photo) {
+      image.remove();
+      return;
+    }
+    visual.querySelectorAll('img.truck-photo').forEach(node => {
+      if (node !== image) node.remove();
+    });
+    const layer = visual.querySelector('.truck-fallback');
+    if (layer) layer.classList.remove('is-visible');
+    image.style.opacity = '1';
+  };
+  image.onerror = () => {
+    if (visual.dataset.photo !== photo) {
+      image.remove();
+      return;
+    }
+    image.remove();
+    const layer = visual.querySelector('.truck-fallback');
+    if (layer) layer.classList.add('is-visible');
+    visual.dataset.photo = '';
+  };
+  image.src = photo;
+  visual.appendChild(image);
 }
 
 /* Boutique : tous les véhicules (hors remorques) mélangés, du moins cher au plus cher. */
@@ -63,16 +125,6 @@ function currentTrailerList() {
   return (S.trailerShop || !park.length) ? trailerShopList() : park;
 }
 
-function preloadAllPhotos() {
-  if (allPhotosScheduled) return;
-  allPhotosScheduled = true;
-  const run = () => {
-    for (const vehicle of VEHICLES) preloadPhoto(photoOf(vehicle));
-  };
-  if ('requestIdleCallback' in window) requestIdleCallback(run, { timeout: 1200 });
-  else setTimeout(run, 250);
-}
-
 const VIEW_META = {
   carte: ['Carte du réseau', 'Votre véhicule et les routes de votre continent'],
   missions: ['Missions de fret', 'Offres, mission en cours et historique'],
@@ -84,12 +136,13 @@ const VIEW_META = {
   objectifs: ['Objectifs', 'Vos défis de carrière'],
   compte: ['Compte', 'Profil, entreprise et achats'],
   classement: ['Classement', 'Saison 1 des transporteurs'],
+  boutique: ['Boutique', 'Échangez vos pièces'],
   marche: ['Marché', 'Carburant et cours du fret'],
   parametres: ['Paramètres', 'Sauvegarde, affichage et préférences']
 };
 
 /* Les écrans accessibles depuis le hub « Plus » gardent son onglet actif. */
-const PLUS_SPACE = ['plus', 'banque', 'statistiques', 'objectifs', 'compte', 'classement', 'marche', 'parametres'];
+const PLUS_SPACE = ['plus', 'banque', 'statistiques', 'objectifs', 'compte', 'classement', 'boutique', 'marche', 'parametres'];
 
 const icon = (name, cls = 'w-4 h-4') => `<i data-lucide="${name}" class="${cls}"></i>`;
 
@@ -119,8 +172,9 @@ function cargoChipClass(id) {
 }
 
 export function currentCity() {
-  if (!S.truck || !S.company) return null;
-  return citiesOf(S.company.continent).find(city => city.name === S.truck.city) || null;
+  if (!S.company) return null;
+  const name = (S.truck && S.truck.city) || S.company.homeCity;
+  return citiesOf(S.company.continent).find(city => city.name === name) || null;
 }
 
 /* ────────────────────────── Navigation ────────────────────────── */
@@ -133,9 +187,11 @@ export function showView(name) {
   if (previousView !== name) window.scrollTo(0, 0);
   document.body.classList.toggle('map-view', name === 'carte');
 
-  /* Photo de fond des menus, comme dans Euro Coach Manager. */
+  /* Photo de fond des menus, comme dans Euro Coach Manager.
+     Les panneaux des menus Plus restent translucides sur cette photo. */
   const backdrops = { plus: 'plus', flotte: 'flotte', missions: 'missions', mail: 'mail' };
-  if (backdrops[name]) document.body.dataset.background = backdrops[name];
+  const background = PLUS_SPACE.includes(name) ? 'plus' : backdrops[name];
+  if (background) document.body.dataset.background = background;
   else document.body.removeAttribute('data-background');
 
   document.querySelectorAll('.view').forEach(view => {
@@ -153,6 +209,14 @@ export function showView(name) {
   if (title) title.textContent = meta[0];
   if (subtitle) subtitle.textContent = meta[1];
   if (mobileTitle) mobileTitle.textContent = meta[0];
+
+  /* Comme Euro Coach : le bloc de titre disparaît sur la Flotte et la date
+     n'encombre pas les menus de gestion. */
+  const heading = document.getElementById('pageHeading');
+  if (heading) heading.classList.toggle('hidden', name === 'flotte');
+  const pageDate = document.getElementById('pageDate');
+  const noDate = ['mail', 'plus', 'banque', 'statistiques', 'objectifs', 'compte', 'classement', 'boutique', 'marche', 'parametres'];
+  if (pageDate) pageDate.classList.toggle('hidden', noDate.includes(name));
 
   if (name === 'carte') {
     setTimeout(() => {
@@ -222,6 +286,19 @@ export function renderMissions() {
   const list = document.getElementById('missions-list');
   const detail = document.getElementById('mission-detail');
   if (!list || !detail) return;
+
+  /* Sans véhicule, la bourse de fret reste fermée. */
+  if (!S.truck && S.missionTab === 'available') {
+    list.innerHTML = emptyState('truck', 'Aucun véhicule. Achetez un camion dans Flotte pour accéder aux offres.');
+    detail.innerHTML = `
+      <div class="p-5 text-center">
+        <p class="text-[12px] font-semibold text-slate-900">Commencez par un véhicule</p>
+        <p class="text-[10px] text-slate-500 mt-1">La bourse de fret s’ouvrira dès votre premier achat.</p>
+        <button type="button" data-view="flotte" class="btn-dark mt-4">Ouvrir la flotte</button>
+      </div>`;
+    renderIcons();
+    return;
+  }
 
   if (S.missionTab === 'available') {
     if (!S.offers.length) {
@@ -777,7 +854,7 @@ function specSheet(vehicle, mode) {
   const rows = [
     ['Catégorie', (VEHICLE_FAMILIES[family] || VEHICLE_FAMILIES.camionnette).singular],
     ['Marque', vehicle.brand],
-    ['Pays', vehicle.country],
+    ['Pays', `${flagOf(vehicle.country, 11)} ${vehicle.country}`],
     ['Modèle', vehicle.model],
     ['Classe', vehicle.class],
     ['Années', vehicle.years],
@@ -878,8 +955,8 @@ export function fitFleetToViewport() {
 }
 
 export function renderFleet() {
-  if (!S.truck || !S.fleet.length) return;
-  preloadAllPhotos();
+  if (!S.truck && S.fleetTab !== 'shop') S.fleetTab = 'shop';
+  if (!S.fleet.length && S.fleetTab === 'mine') S.fleetTab = 'shop';
   requestAnimationFrame(fitFleetToViewport);
   const tab = ['shop', 'trailers'].includes(S.fleetTab) ? S.fleetTab : 'mine';
   const trailerPark = S.trailers || [];
@@ -964,14 +1041,14 @@ export function renderFleet() {
   const isTrailerTab = tab === 'trailers';
   const isTrailerShop = isTrailerTab && trailerShopMode;
   const isBuying = isShop || isTrailerShop;
-  const isActive = !isShop && !isTrailerTab && S.truck.id === vehicle.id;
-  const isAttached = isTrailerTab && !isTrailerShop && S.activeTrailerId === vehicle.id && S.truck.family === 'tracteur';
+  const isActive = !isShop && !isTrailerTab && !!S.truck && S.truck.id === vehicle.id;
+  const isAttached = isTrailerTab && !isTrailerShop && !!S.truck && S.activeTrailerId === vehicle.id && S.truck.family === 'tracteur';
 
   if (name) name.textContent = `${vehicle.brand} ${vehicle.model}`;
   if (plate) {
-    plate.textContent = isBuying
-      ? `${vehicle.type} · ${vehicle.energy === 'electric' ? 'électrique' : vehicle.energy === 'diesel-frigo' ? 'diesel frigo' : vehicle.energy}`
-      : `${vehicle.plate} · ${vehicle.type}`;
+    plate.innerHTML = isBuying
+      ? `${flagOf(vehicle.country, 11)} <span>${vehicle.type} · ${vehicle.energy === 'electric' ? 'électrique' : vehicle.energy === 'diesel-frigo' ? 'diesel frigo' : vehicle.energy}</span>`
+      : `${flagOf(vehicle.country, 11)} <span>${vehicle.plate} · ${vehicle.type}</span>`;
   }
   if (classBadge) classBadge.textContent = `Classe ${vehicle.class}`;
   if (counter) counter.textContent = `${index + 1} / ${list.length}`;
@@ -1013,20 +1090,7 @@ export function renderFleet() {
         ? frigoArt(vehicle)
         : family === 'remorque' ? trailerArt(vehicle) : vanArt(vehicle);
 
-  visual.innerHTML = `
-    <div class="truck-fallback ${photo ? '' : 'is-visible'}">${fallback}</div>
-    ${photo ? `<img class="truck-photo" src="${photo}" alt="${brand.name} ${vehicle.model}" width="1280" height="853" loading="eager" fetchpriority="high" decoding="async">` : ''}`;
-
-  if (photo) {
-    const image = visual.querySelector('img.truck-photo');
-    const fallbackNode = visual.querySelector('.truck-fallback');
-    if (image) {
-      image.addEventListener('error', () => {
-        image.style.display = 'none';
-        if (fallbackNode) fallbackNode.classList.add('is-visible');
-      }, { once: true });
-    }
-  }
+  setFleetPhoto(visual, photo, `${brand.name} ${vehicle.model}`, fallback);
 
   /* Même transition que dans Euro Coach Manager : on relance l'animation
      fondu + zoom sur la vitrine à chaque changement de véhicule. */
@@ -1044,11 +1108,11 @@ export function renderFleet() {
   const attached = (S.trailers || []).find(trailer => trailer.id === S.activeTrailerId) || null;
 
   const conditionBlock = isBuying
-    ? `<p class="text-[11px] text-slate-600 leading-relaxed">${family === 'remorque' ? 'Remorque neuve' : 'Véhicule neuf'}, livré dans votre ville actuelle (${S.truck.city}).</p>`
+    ? `<p class="text-[11px] text-slate-600 leading-relaxed">${family === 'remorque' ? 'Remorque neuve' : 'Véhicule neuf'}, livré dans votre ville actuelle (${(S.truck && S.truck.city) || (S.company && S.company.homeCity) || '—'}).</p>`
     : `<div class="space-y-2.5 pb-4 border-b border-slate-100">
         <div class="flex justify-between text-[12px]">
           <span class="text-slate-600">Position</span>
-          <span class="font-medium text-slate-900">${city ? city.name : vehicle.city}${city ? ` · ${countryFlag(city)} ${countryName(city)}` : ''}</span>
+          <span class="font-medium text-slate-900 inline-flex items-center gap-1.5">${city ? `${flagOf(city.country)} ${city.name}${city.country ? ` · ${countryName(city)}` : ''}` : `${vehicle.city}`}</span>
         </div>
         ${isActive && S.mission ? `
           <div class="rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-2">
@@ -1056,7 +1120,7 @@ export function renderFleet() {
             <p class="text-[11px] font-semibold text-slate-900 mt-0.5">${S.mission.offer.fromName} → ${S.mission.offer.toName}</p>
             <p class="text-[9px] text-slate-600">${formatMoney(S.mission.offer.price)} · arrive ${formatGameDateTime(S.mission.arriveAt)}</p>
           </div>` : ''}
-        ${isActive && S.truck.family === 'tracteur' ? `
+        ${isActive && S.truck && S.truck.family === 'tracteur' ? `
           <div class="rounded-lg border ${attached ? 'border-sky-200 bg-sky-50' : 'border-slate-200 bg-slate-50'} px-2.5 py-2">
             <p class="text-[8px] font-bold uppercase tracking-wider ${attached ? 'text-sky-800' : 'text-slate-500'}">Remorque attelée</p>
             <p class="text-[11px] font-semibold text-slate-900 mt-0.5">${attached ? `${attached.brand} ${attached.model} · ${formatTonnes(attached.payloadKg)}` : 'Aucune'}</p>
@@ -1089,7 +1153,7 @@ export function renderFleet() {
         ${isTrailerShop && trailerPark.length ? `<button type="button" data-action="fleet-trailer-park" class="btn-light w-full mt-2">${icon('chevron-left', 'w-4 h-4')} Retour à mes remorques</button>` : ''}
       </div>`;
   } else if (isTrailerTab) {
-    const canTow = S.truck.family === 'tracteur';
+    const canTow = !!S.truck && S.truck.family === 'tracteur';
     actions = `
       <div class="mt-4 flex flex-col gap-2">
         ${isAttached
@@ -1111,7 +1175,7 @@ export function renderFleet() {
         ${isActive
           ? `<button type="button" class="btn-dark w-full" data-action="focus-truck">${icon('map', 'w-4 h-4')} Voir sur la carte</button>`
           : `<button type="button" class="btn-dark w-full" data-action="fleet-select" data-id="${vehicle.id}">${icon('check', 'w-4 h-4')} Utiliser ce véhicule</button>`}
-        ${isActive && S.truck.family === 'tracteur' ? `<button type="button" class="btn-light w-full" data-action="fleet-open-trailers">${icon('container', 'w-4 h-4')} Gérer les remorques</button>` : ''}
+        ${isActive && S.truck && S.truck.family === 'tracteur' ? `<button type="button" class="btn-light w-full" data-action="fleet-open-trailers">${icon('container', 'w-4 h-4')} Gérer les remorques</button>` : ''}
         <div class="flex items-center justify-between gap-2 rounded-lg border border-slate-200 px-3 py-2">
           <div>
             <p class="text-[8px] font-semibold uppercase tracking-wider text-slate-500">Valeur de revente</p>
@@ -1146,6 +1210,7 @@ export function renderPlus() {
   if (S.view === 'compte') renderAccount();
   if (S.view === 'classement') renderRanking();
   if (S.view === 'marche') renderMarket();
+  if (S.view === 'boutique') renderShop();
   if (S.view === 'parametres') renderSettingsPage();
   renderIcons();
 }
@@ -1158,6 +1223,8 @@ export function updateLiveUI() {
   if (wallet) wallet.textContent = formatMoney(S.money);
 
   const unread = S.unread || 0;
+  const coinsEl = document.getElementById('coinAmount');
+  if (coinsEl) coinsEl.textContent = String(S.coins || 0);
   document.querySelectorAll('.mail-badge').forEach(badge => {
     badge.textContent = String(unread);
     badge.classList.toggle('hidden', unread === 0);
@@ -1422,6 +1489,28 @@ const ACTIONS = {
   },
   'loan-preview': () => previewLoan(),
   'bank-sim': () => renderBankSimulator(),
+  'shop-buy': (el) => {
+    const pack = COIN_PACKS.find(item => item.id === el.dataset.id);
+    if (!pack) return;
+    if ((S.coins || 0) < pack.coins) {
+      toast('Pas assez de pièces.', { icon: 'alert-triangle', tone: 'red' });
+      return;
+    }
+    if (pack.id === 'fuel' && !S.truck) {
+      toast('Achetez d’abord un véhicule.', { icon: 'truck', tone: 'amber' });
+      return;
+    }
+    S.coins -= pack.coins;
+    if (pack.money) {
+      addTransaction(pack.label, pack.money, { icon: 'gift' });
+    }
+    if (pack.id === 'fuel') {
+      S.truck.fuelL = S.truck.tankL;
+    }
+    renderShop();
+    renderHeader();
+    toast(`${pack.label} — merci !`, { icon: 'check', tone: 'green' });
+  },
   'bank-repay': () => confirmAction({
     title: 'Solder votre prêt ?',
     message: 'Le montant restant sera débité de votre trésorerie immédiatement.',

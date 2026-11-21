@@ -20,6 +20,16 @@
 
 <body class="text-slate-900 min-h-screen map-view">
 
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="b-coin-symbol" viewBox="0 0 32 32">
+    <circle cx="16" cy="16" r="14.2" fill="#f6c453" stroke="#b45309" stroke-width="1.4"/>
+    <circle cx="16" cy="16" r="11.2" fill="#fbbf24" stroke="#d97706" stroke-width=".8" opacity=".65"/>
+    <circle cx="16" cy="16" r="8.4" fill="#fde68a" opacity=".55"/>
+    <circle cx="12.6" cy="10.8" r="4.1" fill="#fff7d6" opacity=".55"/>
+    <text x="16" y="21.2" text-anchor="middle" font-size="14.5" font-weight="800" fill="#78350f" font-family="Inter, Segoe UI, Arial, sans-serif">B</text>
+  </symbol>
+</svg>
+
 <div id="appBackground" aria-hidden="true"></div>
 
 <!-- ══════════════ SPLASH STUDIO ══════════════ -->
@@ -146,7 +156,7 @@
           <div class="flex items-center justify-between gap-3 mb-5">
             <div>
               <p class="text-[9px] font-semibold uppercase tracking-[.2em] text-emerald-700">Création d'entreprise</p>
-              <p id="start-step-label" class="text-[10px] text-slate-500 mt-0.5">Étape 1 sur 4</p>
+              <p id="start-step-label" class="text-[10px] text-slate-500 mt-0.5">Étape 1 sur 3</p>
             </div>
             <div id="start-progress" class="flex items-center gap-1.5"></div>
           </div>
@@ -184,21 +194,13 @@
                   <input id="start-city-search" type="text" data-action="start-city-search" data-action-on="input" placeholder="Rechercher une ville…" class="w-full bg-white border border-slate-200 rounded-lg pl-8 pr-3 py-2 text-[11px] outline-none focus:border-slate-400">
                 </div>
                 <div id="start-city-list" class="grid grid-cols-2 sm:grid-cols-3 gap-1.5 max-h-72 overflow-y-auto pr-1"></div>
-                <p class="text-[9px] text-slate-500 mt-1.5">Votre camionnette et vos premières missions partiront de cette ville.</p>
+                <p class="text-[9px] text-slate-500 mt-1.5">Vos premières missions partiront de cette ville. Votre premier véhicule s'achètera dans Flotte.</p>
               </div>
             </div>
           </section>
 
-          <!-- Étape 3 : camionnette -->
+          <!-- Étape 3 : récapitulatif -->
           <section id="start-step-3" class="hidden">
-            <h2 class="text-[22px] font-semibold text-slate-900">Votre première camionnette</h2>
-            <p class="text-[11px] text-slate-600 mt-1">Elle est incluse dans votre capital de départ. Les autres gammes s'achètent ensuite dans l'onglet Flotte.</p>
-            <div class="mt-5 grid grid-cols-1 sm:grid-cols-2 gap-3 max-h-[48vh] overflow-y-auto pr-1" id="start-vehicle-list"></div>
-            <p class="text-[9px] text-slate-500 mt-2">Vous pourrez acheter d'autres modèles dans l'onglet Flotte une fois votre entreprise lancée.</p>
-          </section>
-
-          <!-- Étape 4 : récapitulatif -->
-          <section id="start-step-4" class="hidden">
             <h2 class="text-[22px] font-semibold text-slate-900">Prêt à démarrer ?</h2>
             <p class="text-[11px] text-slate-600 mt-1">Vérifiez la configuration de votre nouvelle entreprise.</p>
             <div id="start-summary" class="start-subpanel mt-5 rounded-xl p-4 space-y-2"></div>
@@ -261,6 +263,11 @@
       <button type="button" data-action="money-info" class="flex items-center gap-0.5 rounded-full border border-emerald-200 bg-emerald-50 px-1.5 py-1 sm:px-3 sm:py-1.5 hover:bg-emerald-100 transition cursor-pointer whitespace-nowrap shrink-0" title="Trésorerie">
         <i data-lucide="wallet" class="hidden sm:block w-4 h-4 text-emerald-600"></i>
         <span id="walletAmount" class="text-[9px] sm:text-[12px] font-semibold text-emerald-800 tabular-nums">35 000 €</span>
+      </button>
+
+      <button type="button" data-view="boutique" class="flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-1.5 py-1 sm:px-2.5 sm:py-1.5 hover:bg-amber-100 transition shrink-0" title="Pièces">
+        <svg class="b-coin-icon" width="15" height="15" viewBox="0 0 32 32" aria-hidden="true"><use href="#b-coin-symbol"></use></svg>
+        <span id="coinAmount" class="text-[9px] sm:text-[12px] font-semibold text-amber-900 tabular-nums">10</span>
       </button>
     </div>
   </div>
@@ -418,6 +425,14 @@
         <p class="text-[11px] text-slate-600 mt-1">Comparez votre entreprise aux autres transporteurs.</p>
         
       </button>
+      <button type="button" data-view="boutique" class="plus-card group">
+        <div class="flex items-start justify-between gap-3">
+          <div class="w-11 h-11 rounded-xl bg-amber-50 grid place-items-center"><svg class="b-coin-icon" width="22" height="22" viewBox="0 0 32 32" aria-hidden="true"><use href="#b-coin-symbol"></use></svg></div>
+          <i data-lucide="arrow-up-right" class="w-4 h-4 text-slate-300 group-hover:text-slate-600 transition"></i>
+        </div>
+        <h3 class="text-[14px] font-semibold text-slate-900 mt-4">Boutique</h3>
+        <p class="text-[11px] text-slate-600 mt-1">Échangez vos pièces contre de la trésorerie ou du carburant.</p>
+      </button>
       <button type="button" data-view="marche" class="plus-card group">
         <div class="flex items-start justify-between gap-3">
           <div class="w-11 h-11 rounded-xl bg-emerald-50 text-emerald-700 grid place-items-center"><i data-lucide="shopping-basket" class="w-5 h-5"></i></div>
@@ -571,6 +586,25 @@
     </div>
     <div class="panel p-4 mb-4" id="ranking-summary"></div>
     <div class="panel overflow-hidden" id="ranking-list"></div>
+  </section>
+
+  <!-- BOUTIQUE -->
+  <section class="view hidden" data-view-name="boutique">
+    <div class="page-bar">
+      <button type="button" data-view="plus" class="back-link">← Plus</button>
+      <span class="chip chip--amber"><svg class="b-coin-icon" width="12" height="12" viewBox="0 0 32 32" aria-hidden="true"><use href="#b-coin-symbol"></use></svg> <span id="shop-coins">0</span> pièces</span>
+    </div>
+    <div class="panel p-4 mb-4 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <svg class="b-coin-icon" width="34" height="34" viewBox="0 0 32 32" aria-hidden="true"><use href="#b-coin-symbol"></use></svg>
+        <div>
+          <p class="text-[9px] font-semibold uppercase tracking-wider text-slate-500">Vos pièces</p>
+          <p class="text-[20px] font-semibold text-amber-900 tabular-nums leading-tight" id="shop-coins-large">0</p>
+        </div>
+      </div>
+      <p class="text-[10px] text-slate-500 max-w-md">Chaque livraison rapporte une pièce. Échangez-les contre de la trésorerie ou un plein de carburant.</p>
+    </div>
+    <div id="shop-list" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3"></div>
   </section>
 
   <!-- MARCHÉ -->

@@ -50,7 +50,7 @@ export function listSaveSlots() {
   return Array.from({ length: SAVE_SLOTS }, (_, index) => {
     const slot = index + 1;
     const data = readSavedGame(slot);
-    const valid = !!(data && data.company && data.truck);
+    const valid = !!(data && data.company);
     return { slot, data: valid ? data : null, empty: !valid };
   });
 }
@@ -71,6 +71,8 @@ function snapshot() {
     gameMsPerMinute: S.gameMsPerMinute,
     speedFactor: S.speedFactor,
     money: S.money,
+    coins: S.coins,
+    coinsEarned: S.coinsEarned,
     transactions: S.transactions,
     totals: S.totals,
     fleet: S.fleet,
@@ -117,7 +119,7 @@ export function saveNow() {
 export function loadGame(slot = S.activeSaveSlot) {
   const target = normalizeSaveSlot(slot);
   const saved = readSavedGame(target);
-  if (!saved || saved.version !== SAVE_VERSION || !saved.company || !saved.truck) return false;
+  if (!saved || saved.version !== SAVE_VERSION || !saved.company) return false;
   S.activeSaveSlot = target;
 
   S.company = saved.company;
@@ -126,11 +128,15 @@ export function loadGame(slot = S.activeSaveSlot) {
   S.gameMsPerMinute = Number(saved.gameMsPerMinute) || 8571;
   S.speedFactor = Number(saved.speedFactor) || 1;
   S.money = Number(saved.money) || 0;
+  S.coins = Number(saved.coins) || 0;
+  S.coinsEarned = Number(saved.coinsEarned) || 0;
   S.transactions = Array.isArray(saved.transactions) ? saved.transactions : [];
   S.totals = saved.totals || { revenue: 0, cost: 0, missions: 0, km: 0 };
 
   /* Flotte : migration des sauvegardes à un seul véhicule. */
-  S.fleet = Array.isArray(saved.fleet) && saved.fleet.length ? saved.fleet : [saved.truck];
+  S.fleet = Array.isArray(saved.fleet)
+    ? saved.fleet.filter(Boolean)
+    : (saved.truck ? [saved.truck] : []);
   S.fleet.forEach((vehicle, index) => {
     if (!vehicle.id) vehicle.id = `legacy_${index}`;
     if (!vehicle.modelId) vehicle.modelId = vehicle.id;
@@ -152,9 +158,10 @@ export function loadGame(slot = S.activeSaveSlot) {
   });
   S.activeVehicleId = saved.activeVehicleId
     || (saved.truck && saved.truck.id)
-    || S.fleet[0].id;
-  S.truck = S.fleet.find(vehicle => vehicle.id === S.activeVehicleId) || S.fleet[0];
-  S.activeVehicleId = S.truck.id;
+    || (S.fleet[0] && S.fleet[0].id)
+    || null;
+  S.truck = S.fleet.find(vehicle => vehicle.id === S.activeVehicleId) || S.fleet[0] || null;
+  S.activeVehicleId = S.truck ? S.truck.id : null;
   S.fleetIndex = Math.max(0, S.fleet.findIndex(vehicle => vehicle.id === S.activeVehicleId));
 
   /* Remorques */
@@ -178,7 +185,7 @@ export function loadGame(slot = S.activeSaveSlot) {
   });
   S.activeTrailerId = saved.activeTrailerId || null;
   if (!S.trailers.some(trailer => trailer.id === S.activeTrailerId)) S.activeTrailerId = null;
-  if (S.truck.family !== 'tracteur') S.activeTrailerId = null;
+  if (!S.truck || S.truck.family !== 'tracteur') S.activeTrailerId = null;
   S.trailerIndex = Math.max(0, S.trailers.findIndex(trailer => trailer.id === S.activeTrailerId));
   S.mission = saved.mission || null;
   S.offers = Array.isArray(saved.offers) ? saved.offers : [];
@@ -234,7 +241,7 @@ export function loadGame(slot = S.activeSaveSlot) {
       tickMissions();
     }
   }
-  if (!S.mission && (!S.offers.length || S.offers.some(offer => !offer.productName))) {
+  if (S.truck && !S.mission && (!S.offers.length || S.offers.some(offer => !offer.productName))) {
     generateOffers(S.truck.city);
   }
 

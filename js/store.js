@@ -20,6 +20,8 @@ export const S = {
 
   /* Argent */
   money: 0,
+  coins: 0,
+  coinsEarned: 0,
   transactions: [],
   totals: { revenue: 0, cost: 0, missions: 0, km: 0 },
 

@@ -84,6 +84,14 @@ export function buyVehicle(modelId) {
   S.fleetTab = 'mine';
   S.fleetIndex = S.fleet.length - 1;
 
+  /* Premier achat : le véhicule devient actif et la bourse de fret s'ouvre. */
+  if (!S.truck) {
+    S.truck = vehicle;
+    S.activeVehicleId = vehicle.id;
+    generateOffers(vehicle.city);
+    refreshTruckMarker();
+  }
+
   notify(
     'Nouveau véhicule',
     `${spec.brand} ${spec.model} rejoint votre flotte à ${city}.`,
