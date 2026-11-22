@@ -90,17 +90,18 @@ python -m http.server 8080
 - **Chauffeurs et ensembles** comme dans Euro Coach : les candidatures
   arrivent dans le Mail (dossier **Candidatures**), avec expérience, note,
   compétence et salaire journalier. Le **permis** (A, B, C ou D) est déduit de
-  l'expérience. Un chauffeur ne conduit pas un camion seul : il lui faut un
-  **ensemble tracteur + remorque** compatible (permis ≥ classe de l'ensemble).
+  l'expérience. Un chauffeur peut conduire **seul** une camionnette, un fourgon,
+  une benne ou un frigorifique, ou un **tracteur avec sa remorque** ; dans les
+  deux cas son permis doit couvrir la classe du véhicule (et de la remorque).
   Le dossier **Chauffeurs** et la page **Exploitation** permettent de confier
-  ou retirer l'ensemble, de licencier et de suivre le salaire et la tournée.
-  L'affectation tient en une fenêtre : on choisit le **tracteur** puis la
-  **remorque** (fiches avec photo, plaque, classe, ville, seules les paires
-  compatibles sont proposées), on confirme, et le chauffeur a immédiatement
-  l'accès à l'ensemble.
-  Le salaire est prélevé chaque jour ; seul un ensemble complet effectue une
-  tournée et rapporte du fret (recette liée à la capacité de la remorque, usure
-  du tracteur et de la remorque).
+  ou retirer le véhicule, de licencier et de suivre le salaire et la tournée.
+  L'affectation tient en une fenêtre : on choisit un **véhicule** (tous types
+  libres et compatibles) puis, si c'est un tracteur, sa **remorque**. Seules
+  les combinaisons valides sont proposées ; on confirme et le chauffeur a
+  immédiatement l'accès.
+  Le salaire est prélevé chaque jour ; un véhicule confié effectue une tournée
+  et rapporte du fret (recette liée à la capacité de la remorque ou du véhicule,
+  usure prise en compte).
 - **Flotte** organisée comme Euro Coach Manager : onglets **Mes véhicules**,
   **Acheter un véhicule** et **Acheter remorque**, interrupteur
   **Camions / Remorques** dans le parc, carrousel avec compteur, grande

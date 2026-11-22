@@ -196,10 +196,12 @@ function candidateRow(candidate) {
 
 function driverRow(driver) {
   const active = S.mailDriverId === driver.id;
-  const { tractor, trailer, complete } = driverEnsemble(driver);
+  const { tractor, trailer, complete, solo } = driverEnsemble(driver);
   const label = complete
-    ? `${tractor.brand} ${tractor.model} + ${trailer.brand} ${trailer.model}`
-    : tractor ? 'Tracteur sans remorque' : 'Sans ensemble';
+    ? solo
+      ? `${tractor.brand} ${tractor.model} · véhicule seul`
+      : `${tractor.brand} ${tractor.model} + ${trailer.brand} ${trailer.model}`
+    : tractor ? 'Tracteur sans remorque' : 'Sans véhicule';
   const chip = complete ? 'chip--green' : 'chip--amber';
   return `
     <button type="button" class="mail-row ${active ? 'active' : ''}" data-action="driver-select" data-id="${driver.id}">
@@ -462,8 +464,8 @@ function renderDriverDetail() {
 
       <div class="mt-3 rounded-xl border border-slate-200 p-3">
         <div class="flex items-center justify-between gap-2">
-          <p class="text-[9px] font-bold uppercase tracking-wider text-slate-500">Ensemble tracteur + remorque</p>
-          <span class="chip ${current.complete ? 'chip--green' : 'chip--amber'} chip--date">${current.complete ? 'En service' : 'Aucun ensemble'}</span>
+          <p class="text-[9px] font-bold uppercase tracking-wider text-slate-500">Véhicule confié</p>
+          <span class="chip ${current.complete ? 'chip--green' : 'chip--amber'} chip--date">${current.complete ? (current.solo ? 'Véhicule seul' : 'Ensemble') : 'Aucun véhicule'}</span>
         </div>
 
         ${current.complete ? `
@@ -472,19 +474,21 @@ function renderDriverDetail() {
               ${photoOf(current.tractor) ? `<img src="${photoOf(current.tractor)}" alt="" loading="lazy" decoding="async">` : icon('truck', 'w-7 h-7 text-slate-300')}
             </span>
             <span class="min-w-0 flex-1">
-              <span class="block text-[8px] font-bold uppercase tracking-wider text-slate-500">${esc(current.tractor.plate || '')} + ${esc(current.trailer.plate || '')}</span>
-              <span class="block text-[12px] font-bold text-slate-900 truncate">${esc(current.tractor.brand)} ${esc(current.tractor.model)} + ${esc(current.trailer.brand)} ${esc(current.trailer.model)}</span>
-              <span class="block text-[9px] text-slate-600 truncate">${formatTonnes(current.trailer.payloadKg)} · ${esc(current.trailer.type)} · ${esc(current.tractor.city || '')}</span>
+              <span class="block text-[8px] font-bold uppercase tracking-wider text-slate-500">${esc(current.tractor.plate || '')}${current.solo ? '' : ` + ${esc(current.trailer.plate || '')}`}</span>
+              <span class="block text-[12px] font-bold text-slate-900 truncate">${esc(current.tractor.brand)} ${esc(current.tractor.model)}${current.solo ? ' · seul' : ` + ${esc(current.trailer.brand)} ${esc(current.trailer.model)}`}</span>
+              <span class="block text-[9px] text-slate-600 truncate">${current.solo
+                ? `${esc(current.tractor.type || '')} · ${formatTonnes(current.tractor.payloadKg)}`
+                : `${formatTonnes(current.trailer.payloadKg)} · ${esc(current.trailer.type)}`} · ${esc(current.tractor.city || '')}</span>
               <span class="block text-[9px] font-semibold text-emerald-700">Tournée estimée +${formatMoney(currentEstimate)} / jour</span>
             </span>
           </div>
         ` : `
-          <p class="text-[10px] text-slate-600 mt-1.5">Le chauffeur est disponible. Assignez-lui un tracteur et une remorque : il aura immédiatement l'accès à l'ensemble.</p>
+          <p class="text-[10px] text-slate-600 mt-1.5">Le chauffeur est disponible. Assignez-lui un véhicule : une camionnette, un fourgon… ou un tracteur avec sa remorque.</p>
         `}
 
         <div class="flex flex-wrap gap-2 mt-2.5">
           <button type="button" class="btn-dark flex-1" data-action="driver-assign-open" data-id="${driver.id}">
-            ${current.complete ? 'Changer d’ensemble' : 'Assigner un ensemble'}
+            ${current.complete ? 'Changer de véhicule' : 'Assigner un véhicule'}
           </button>
           ${current.complete ? `<button type="button" class="btn-light" data-action="driver-unassign" data-id="${driver.id}">Retirer</button>` : ''}
         </div>
@@ -1038,7 +1042,7 @@ export function renderOperations() {
   }
 
   host.innerHTML = drivers.map(driver => {
-    const { tractor, trailer, complete } = driverEnsemble(driver);
+    const { tractor, trailer, complete, solo } = driverEnsemble(driver);
     const permit = driverPermit(driver);
     const estimate = complete ? ensembleTourNet(tractor, trailer, 220) : 0;
     return `
@@ -1049,8 +1053,10 @@ export function renderOperations() {
             <span class="ml-1 text-[9px] font-semibold text-slate-500">permis ${permit}</span>
           </p>
           <p class="text-[10px] text-slate-600 truncate mt-0.5">${complete
-            ? `${esc(tractor.brand)} ${esc(tractor.model)} + ${esc(trailer.brand)} ${esc(trailer.model)}`
-            : tractor ? 'Tracteur sans remorque' : 'Sans ensemble'}</p>
+            ? solo
+              ? `${esc(tractor.brand)} ${esc(tractor.model)} · véhicule seul`
+              : `${esc(tractor.brand)} ${esc(tractor.model)} + ${esc(trailer.brand)} ${esc(trailer.model)}`
+            : tractor ? 'Tracteur sans remorque' : 'Sans véhicule'}</p>
           <span class="chip ${complete ? 'chip--green' : 'chip--amber'} chip--date mt-1">${complete ? 'En exploitation' : 'Incomplet'}</span>
         </div>
         <div class="text-right shrink-0">

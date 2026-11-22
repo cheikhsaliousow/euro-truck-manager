@@ -187,21 +187,30 @@ export function driverPermit(driver) {
   return 'D';
 }
 
-export function requiredPermit(tractor, trailer) {
-  if (!tractor || !trailer) return 'A';
-  return permitFromLevel(Math.max(classLevel(tractor.class), classLevel(trailer.class)));
+export function requiredPermit(vehicle, trailer) {
+  if (!vehicle) return 'A';
+  const level = Math.max(classLevel(vehicle.class), trailer ? classLevel(trailer.class) : 0);
+  return permitFromLevel(level);
 }
 
-export function ensembleCompatible(driver, tractor, trailer) {
-  if (!driver || !tractor || !trailer) return false;
-  return classLevel(driverPermit(driver)) >= classLevel(requiredPermit(tractor, trailer));
+export function ensembleCompatible(driver, vehicle, trailer) {
+  if (!driver || !vehicle) return false;
+  return classLevel(driverPermit(driver)) >= classLevel(requiredPermit(vehicle, trailer));
 }
 
+/* Retourne le véhicule confié (tracteur ou véhicule rigide) et sa remorque. */
 export function driverEnsemble(driver) {
-  if (!driver) return { tractor: null, trailer: null, complete: false };
-  const tractor = (S.fleet || []).find(vehicle => vehicle.id === driver.tractorId) || null;
+  if (!driver) return { tractor: null, vehicle: null, trailer: null, complete: false, solo: false };
+  const vehicle = (S.fleet || []).find(item => item.id === driver.tractorId) || null;
   const trailer = (S.trailers || []).find(item => item.id === driver.trailerId) || null;
-  return { tractor, trailer, complete: !!(tractor && trailer) };
+  const solo = !!(vehicle && vehicle.family !== 'tracteur');
+  return {
+    tractor: vehicle,
+    vehicle,
+    trailer,
+    solo,
+    complete: !!(vehicle && (solo || trailer))
+  };
 }
 
 export function tractorInUse(tractorId, exceptDriverId = null) {
@@ -216,12 +225,15 @@ export function trailerInUse(trailerId, exceptDriverId = null) {
   );
 }
 
-export function freeTractors(driverId = null) {
+/* Tous les véhicules libres : tracteurs et véhicules rigides. */
+export function freeVehicles(driverId = null) {
   return (S.fleet || []).filter(vehicle =>
-    vehicle.family === 'tracteur'
-    && vehicle.id !== S.activeVehicleId
-    && !tractorInUse(vehicle.id, driverId)
+    vehicle.id !== S.activeVehicleId && !tractorInUse(vehicle.id, driverId)
   );
+}
+
+export function freeTractors(driverId = null) {
+  return freeVehicles(driverId).filter(vehicle => vehicle.family === 'tracteur');
 }
 
 export function freeTrailers(driverId = null) {
@@ -230,58 +242,70 @@ export function freeTrailers(driverId = null) {
   );
 }
 
-/* Confie un ensemble complet (tracteur + remorque) à un chauffeur. */
-export function assignEnsemble(driverId, tractorId, trailerId) {
+/* Confie un véhicule (et sa remorque si c'est un tracteur) à un chauffeur. */
+export function assignEnsemble(driverId, vehicleId, trailerId) {
   const driver = (S.drivers || []).find(item => item.id === driverId);
   if (!driver) return false;
-  const tractor = (S.fleet || []).find(vehicle => vehicle.id === tractorId);
-  const trailer = (S.trailers || []).find(item => item.id === trailerId);
-  if (!tractor || tractor.family !== 'tracteur') {
-    toast('Choisissez un tracteur routier.', { icon: 'alert-triangle', tone: 'amber' });
+  const vehicle = (S.fleet || []).find(item => item.id === vehicleId);
+  if (!vehicle) {
+    toast('Choisissez un véhicule.', { icon: 'alert-triangle', tone: 'amber' });
     return false;
   }
-  if (!trailer) {
-    toast('Choisissez une remorque.', { icon: 'alert-triangle', tone: 'amber' });
+  const isTractor = vehicle.family === 'tracteur';
+  const trailer = isTractor
+    ? (S.trailers || []).find(item => item.id === trailerId) || null
+    : null;
+
+  if (vehicle.id === S.activeVehicleId) {
+    toast('Ce véhicule est conduit par vous.', { icon: 'alert-triangle', tone: 'amber' });
     return false;
   }
-  if (tractor.id === S.activeVehicleId) {
-    toast('Ce tracteur est conduit par vous.', { icon: 'alert-triangle', tone: 'amber' });
+  if (tractorInUse(vehicle.id, driverId)) {
+    toast('Ce véhicule est déjà confié à un chauffeur.', { icon: 'alert-triangle', tone: 'amber' });
     return false;
   }
-  if (trailer.id === S.activeTrailerId) {
-    toast('Cette remorque est attelée à votre véhicule.', { icon: 'alert-triangle', tone: 'amber' });
+  if (isTractor && !trailer) {
+    toast('Choisissez une remorque pour ce tracteur.', { icon: 'alert-triangle', tone: 'amber' });
     return false;
   }
-  if (tractorInUse(tractor.id, driverId) || trailerInUse(trailer.id, driverId)) {
-    toast('Ce tracteur ou cette remorque est déjà confié à un chauffeur.', {
-      icon: 'alert-triangle', tone: 'amber'
-    });
-    return false;
+  if (trailer) {
+    if (trailer.id === S.activeTrailerId) {
+      toast('Cette remorque est attelée à votre véhicule.', { icon: 'alert-triangle', tone: 'amber' });
+      return false;
+    }
+    if (trailerInUse(trailer.id, driverId)) {
+      toast('Cette remorque est déjà confiée à un chauffeur.', { icon: 'alert-triangle', tone: 'amber' });
+      return false;
+    }
+    if ((vehicle.city || '') !== (trailer.city || '')) {
+      toast('Le tracteur et la remorque doivent être dans la même ville.', {
+        icon: 'alert-triangle', tone: 'amber'
+      });
+      return false;
+    }
   }
-  if ((tractor.city || '') !== (trailer.city || '')) {
-    toast('Le tracteur et la remorque doivent être dans la même ville.', {
-      icon: 'alert-triangle', tone: 'amber'
-    });
-    return false;
-  }
-  if (!ensembleCompatible(driver, tractor, trailer)) {
-    toast(`Permis ${requiredPermit(tractor, trailer)} requis pour cet ensemble.`, {
+  if (!ensembleCompatible(driver, vehicle, trailer)) {
+    toast(`Permis ${requiredPermit(vehicle, trailer)} requis pour ce véhicule.`, {
       icon: 'alert-triangle', tone: 'red'
     });
     return false;
   }
 
-  driver.tractorId = tractor.id;
-  driver.trailerId = trailer.id;
+  driver.tractorId = vehicle.id;
+  driver.trailerId = trailer ? trailer.id : null;
   driver.status = 'assigned';
-  tractor.status = 'idle';
-  trailer.status = 'idle';
+  vehicle.status = 'idle';
+  if (trailer) trailer.status = 'idle';
+
+  const label = trailer
+    ? `${vehicle.brand} ${vehicle.model} + ${trailer.brand} ${trailer.model}`
+    : `${vehicle.brand} ${vehicle.model}`;
   notify(
-    'Ensemble confié',
-    `${driver.name} prend le ${tractor.brand} ${tractor.model} avec la remorque ${trailer.brand} ${trailer.model}.`,
+    'Véhicule confié',
+    `${driver.name} prend le ${label}.`,
     'fleet'
   );
-  toast(`${driver.name} conduit l'ensemble.`, { icon: 'check', tone: 'green' });
+  toast(`${driver.name} conduit ${trailer ? "l'ensemble" : 'le véhicule'}.`, { icon: 'check', tone: 'green' });
   if (typeof S.onChange === 'function') S.onChange();
   return true;
 }
@@ -292,30 +316,32 @@ export function unassignEnsemble(driverId) {
   driver.tractorId = null;
   driver.trailerId = null;
   driver.status = 'available';
-  toast(`${driver.name} rend son ensemble.`, { icon: 'check', tone: 'blue' });
+  toast(`${driver.name} rend son véhicule.`, { icon: 'check', tone: 'blue' });
   if (typeof S.onChange === 'function') S.onChange();
   return true;
 }
 
-export function ensembleTourNet(tractor, trailer, distance) {
-  if (!tractor || !trailer) return 0;
-  const tonnes = (Number(trailer.payloadKg) || 0) / 1000;
+/* Capacité utilisée : remorque si présente, sinon le véhicule rigide. */
+export function ensembleTourNet(vehicle, trailer, distance) {
+  if (!vehicle) return 0;
+  const capacity = trailer ? trailer.payloadKg : vehicle.payloadKg;
+  const tonnes = (Number(capacity) || 0) / 1000;
   return Math.max(0, Math.round(distance * (0.55 + tonnes * 0.085)));
 }
 
 /* Estimation affichée dans la fiche chauffeur (tournée moyenne). */
 export function tourEstimate(driver) {
-  const { tractor, trailer, complete } = driverEnsemble(driver);
+  const { vehicle, trailer, complete } = driverEnsemble(driver);
   if (!complete) return null;
   const distance = 220;
   return {
     distance,
-    net: ensembleTourNet(tractor, trailer, distance)
+    net: ensembleTourNet(vehicle, trailer, distance)
   };
 }
 
-/* Salaires versés chaque jour de jeu. Seuls les ensembles complets
-   (tracteur + remorque) effectuent une tournée et rapportent du fret. */
+/* Salaires versés chaque jour de jeu. Seuls les chauffeurs avec un véhicule
+   (rigide seul, ou tracteur + remorque) effectuent une tournée. */
 export function tickDriverPayroll() {
   if (!S.started || !(S.drivers || []).length) return;
   let guard = 0;
@@ -325,20 +351,26 @@ export function tickDriverPayroll() {
     if (total > 0) addTransaction('Salaires chauffeurs', -total, { icon: 'users' });
 
     S.drivers.forEach(driver => {
-      const { tractor, trailer, complete } = driverEnsemble(driver);
+      const { vehicle, trailer, complete } = driverEnsemble(driver);
+      if (!vehicle) {
+        driver.tractorId = null;
+        driver.trailerId = null;
+        return;
+      }
       if (!complete) {
-        if (driver.tractorId && !tractor) driver.tractorId = null;
-        if (driver.trailerId && !trailer) driver.trailerId = null;
+        if (trailer === null && vehicle.family === 'tracteur') driver.trailerId = null;
         return;
       }
       const distance = Math.round(150 + Math.random() * 280);
-      const net = ensembleTourNet(tractor, trailer, distance);
+      const net = ensembleTourNet(vehicle, trailer, distance);
       if (net > 0) addTransaction(`Tournée · ${driver.name}`, net, { icon: 'package' });
       const wear = (distance / 1000) * (ECONOMY.wearPer1000Km || 0.02);
-      tractor.odoKm = (Number(tractor.odoKm) || 0) + distance;
-      tractor.wear = Math.min(100, (Number(tractor.wear) || 0) + wear);
-      trailer.odoKm = (Number(trailer.odoKm) || 0) + distance;
-      trailer.wear = Math.min(100, (Number(trailer.wear) || 0) + wear);
+      vehicle.odoKm = (Number(vehicle.odoKm) || 0) + distance;
+      vehicle.wear = Math.min(100, (Number(vehicle.wear) || 0) + wear);
+      if (trailer) {
+        trailer.odoKm = (Number(trailer.odoKm) || 0) + distance;
+        trailer.wear = Math.min(100, (Number(trailer.wear) || 0) + wear);
+      }
     });
 
     S.driverPayrollAt = (Number(S.driverPayrollAt) || 0) + MINUTES_PER_DAY;
