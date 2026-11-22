@@ -94,6 +94,9 @@ python -m http.server 8080
   **ensemble tracteur + remorque** compatible (permis ≥ classe de l'ensemble).
   Le dossier **Chauffeurs** et la page **Exploitation** permettent de confier
   ou retirer l'ensemble, de licencier et de suivre le salaire et la tournée.
+  Les ensembles compatibles sont **proposés en un clic** ; le choix manuel
+  ouvre des **fiches véhicules** (photo, plaque, classe, ville) au lieu de
+  menus déroulants, avec la compatibilité du permis affichée.
   Le salaire est prélevé chaque jour ; seul un ensemble complet effectue une
   tournée et rapporte du fret (recette liée à la capacité de la remorque, usure
   du tracteur et de la remorque).
@@ -105,7 +108,10 @@ python -m http.server 8080
   autonomie, recharge, puissance, entretien, prix). Un **tracteur routier
   sans remorque ne peut pas accepter de fret** : on attelle une remorque
   libre, dans la même ville, depuis sa fiche. Une remorque confiée à un
-  chauffeur n'est plus disponible pour le joueur. La boutique
+  chauffeur n'est plus disponible pour le joueur. Un bloc **Premiers pas**
+  guide la mise en route en 5 étapes (tracteur, remorque, attelage,
+  chauffeur, ensemble) et disparaît une fois l'ensemble en service.
+  La boutique
   « Acheter un véhicule » mélange tous les véhicules (hors remorques) dans une
   seule liste, du moins cher au plus cher, avec la même transition fondu/zoom
   que dans Euro Coach Manager. Les remorques restent séparées : elles ont leur
