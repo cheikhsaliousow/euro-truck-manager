@@ -325,12 +325,7 @@ export function assignEnsemble(driverId, vehicleId, trailerId) {
     `${driver.name} prend le ${label}.`,
     'fleet'
   );
-  toast(
-    `${driver.name} conduit ${trailer ? "l'ensemble" : 'le véhicule'}.${assigningActive
-      ? (replacement ? ` Votre véhicule actif devient ${replacement.brand} ${replacement.model}.` : ' Vous n’avez plus de véhicule actif.')
-      : ''}`,
-    { icon: 'check', tone: 'green' }
-  );
+  toast(`${driver.name} conduit ${trailer ? "l'ensemble" : 'le véhicule'}.`, { icon: 'check', tone: 'green' });
   if (typeof S.onChange === 'function') S.onChange();
   return true;
 }

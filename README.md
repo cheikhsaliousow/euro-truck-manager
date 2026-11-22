@@ -114,12 +114,7 @@ python -m http.server 8080
   libre, dans la même ville, depuis sa fiche. Une remorque ou un véhicule
   confié à un chauffeur n'est plus disponible pour le joueur : c'est le
   chauffeur qui le gère jusqu'à ce qu'on retire l'assignation depuis la
-  fiche ou la Flotte. Un bloc **Premiers pas**
-  guide la mise en route en 5 étapes (tracteur, remorque, attelage,
-  chauffeur, ensemble) et disparaît une fois l'ensemble en service. Il peut
-  être masqué (croix) et reste réduit à un bouton « Premiers pas x/5 »,
-  mémorisé avec la partie.
-  La boutique
+  fiche ou la Flotte. La boutique
   « Acheter un véhicule » mélange tous les véhicules (hors remorques) dans une
   seule liste, du moins cher au plus cher, avec la même transition fondu/zoom
   et **l'achat ne quitte pas l'onglet d'achat**. Dans la fenêtre d'affectation,

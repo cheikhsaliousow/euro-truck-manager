@@ -41,7 +41,6 @@ export const S = {
   fleetTab: 'mine',
   parkTab: 'trucks',
   driverDraft: null,
-  onboardingDismissed: false,
   fleetIndex: 0,
   trailerIndex: 0,
   trailerShop: false,

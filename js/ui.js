@@ -145,7 +145,6 @@ function openEnsemblePicker(driverId) {
     <div class="vehicle-pick-list mt-1.5">
       ${eligible.length ? eligible.map(vehicleRow).join('') : `<div class="empty-state">${icon('truck', 'w-5 h-5 mx-auto mb-2')}<p>Aucun véhicule disponible pour ce chauffeur. Vérifiez le permis, la ville et les véhicules déjà confiés.</p></div>`}
     </div>
-    ${vehicle && vehicle.id === S.activeVehicleId ? `<p class="text-[9px] font-semibold text-amber-700 mt-1">C'est votre véhicule actif : en le confiant, vous passerez à un autre véhicule (ou aucun).</p>` : ''}
 
     ${isTractor ? `
       <p class="text-[9px] font-bold uppercase tracking-wider text-slate-500 mt-4">2 · Remorque</p>
@@ -1100,91 +1099,7 @@ export function fitFleetToViewport() {
   main.style.height = available >= 300 ? `${available}px` : '';
 }
 
-function renderOnboarding() {
-  const host = document.getElementById('fleet-onboarding');
-  if (!host) return;
-  const hasTractor = (S.fleet || []).some(vehicle => vehicle.family === 'tracteur');
-  const hasTrailer = (S.trailers || []).length > 0;
-  const attached = !!(S.truck && S.truck.family === 'tracteur' && S.activeTrailerId);
-  const hasDriver = (S.drivers || []).length > 0;
-  const hasEnsemble = (S.drivers || []).some(driver => driverEnsemble(driver).complete);
-  const steps = [
-    {
-      done: hasTractor,
-      title: 'Acheter un tracteur routier',
-      hint: 'Il tire les remorques et ne peut pas travailler seul.',
-      button: `<button type="button" data-fleet-tab="shop" class="btn-light">Acheter</button>`
-    },
-    {
-      done: hasTrailer,
-      title: 'Acheter une remorque',
-      hint: 'Frigorifique, bétaillère, citerne : c’est elle qui porte le fret.',
-      button: `<button type="button" data-fleet-tab="trailers" class="btn-light">Acheter</button>`
-    },
-    {
-      done: attached || hasEnsemble,
-      title: 'Atteler la remorque',
-      hint: 'Tracteur et remorque doivent être dans la même ville.',
-      button: hasTractor
-        ? `<button type="button" data-action="fleet-attach-picker" class="btn-light">Atteler</button>`
-        : `<button type="button" class="btn-light" disabled>Atteler</button>`
-    },
-    {
-      done: hasDriver,
-      title: 'Recruter un chauffeur',
-      hint: 'Les candidatures arrivent dans le Mail.',
-      button: `<button type="button" data-action="open-applicants" class="btn-light">Recruter</button>`
-    },
-    {
-      done: hasEnsemble,
-      title: 'Confier un véhicule',
-      hint: 'Camionnette, fourgon seul, ou tracteur + remorque compatible.',
-      button: `<button type="button" data-action="open-operations" class="btn-light">Confier</button>`
-    }
-  ];
-
-  const doneCount = steps.filter(step => step.done).length;
-  if (doneCount === steps.length) {
-    host.innerHTML = '';
-    return;
-  }
-  if (S.onboardingDismissed) {
-    host.innerHTML = `<button type="button" data-action="onboarding-show" class="inline-flex items-center gap-2 rounded-lg border border-white/70 bg-white/70 px-3 py-1.5 text-[10px] font-semibold text-slate-600 hover:bg-white transition">
-      ${icon('clipboard-list', 'w-3.5 h-3.5')} Premiers pas · ${doneCount}/${steps.length}
-    </button>`;
-    return;
-  }
-
-  host.innerHTML = `
-    <div class="panel p-4">
-      <div class="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <p class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Premiers pas</p>
-          <p class="text-[10px] text-slate-500 mt-0.5">Mettez un ensemble en route, étape par étape.</p>
-        </div>
-        <div class="flex items-center gap-2">
-          <span class="chip chip--blue">${doneCount}/${steps.length}</span>
-          <button type="button" data-action="onboarding-hide" class="w-7 h-7 rounded-lg border border-slate-200 bg-white/80 hover:bg-white grid place-items-center transition" aria-label="Masquer les premiers pas">
-            ${icon('x', 'w-3.5 h-3.5 text-slate-500')}
-          </button>
-        </div>
-      </div>
-      <div class="mt-3 grid grid-cols-1 md:grid-cols-2 gap-2">
-        ${steps.map((step, index) => `
-          <div class="onboarding-step ${step.done ? 'is-done' : ''}">
-            <span class="onboarding-num">${step.done ? icon('check', 'w-3 h-3') : index + 1}</span>
-            <div class="min-w-0 flex-1">
-              <p class="text-[11px] font-semibold text-slate-900">${step.title}</p>
-              <p class="text-[9px] text-slate-500">${step.hint}</p>
-            </div>
-            ${step.done ? `<span class="text-[9px] font-semibold text-emerald-700 shrink-0">Fait</span>` : step.button}
-          </div>`).join('')}
-      </div>
-    </div>`;
-}
-
 export function renderFleet() {
-  renderOnboarding();
   requestAnimationFrame(fitFleetToViewport);
   const tab = ['shop', 'trailers'].includes(S.fleetTab) ? S.fleetTab : 'mine';
   const parkTab = S.parkTab === 'trailers' ? 'trailers' : 'trucks';
@@ -1909,14 +1824,6 @@ const ACTIONS = {
     S.mailFolder = 'applicants';
     S.mailCandidateId = null;
     showView('mail');
-  },
-  'onboarding-hide': () => {
-    S.onboardingDismissed = true;
-    renderFleet();
-  },
-  'onboarding-show': () => {
-    S.onboardingDismissed = false;
-    renderFleet();
   },
   'open-operations': () => showView('exploitation'),
   'driver-fire': (el) => {
