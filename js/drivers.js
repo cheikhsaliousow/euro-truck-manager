@@ -11,6 +11,7 @@ import { addTransaction } from './finance.js';
 import { notify, toast } from './feedback.js';
 import { MINUTES_PER_DAY } from './clock.js';
 import { ECONOMY } from './data.js';
+import { generateOffers } from './missions.js';
 import { clamp } from './utils.js';
 
 const FIRST = [
@@ -258,9 +259,12 @@ export function assignEnsemble(driverId, vehicleId, trailerId) {
   const trailer = isTractor
     ? (S.trailers || []).find(item => item.id === trailerId) || null
     : null;
+  const assigningActive = vehicle.id === S.activeVehicleId;
 
-  if (vehicle.id === S.activeVehicleId) {
-    toast('Ce véhicule est conduit par vous.', { icon: 'alert-triangle', tone: 'amber' });
+  if (assigningActive && S.mission) {
+    toast('Terminez la mission en cours avant de confier votre véhicule actif.', {
+      icon: 'alert-triangle', tone: 'amber'
+    });
     return false;
   }
   if (tractorInUse(vehicle.id, driverId)) {
@@ -300,6 +304,19 @@ export function assignEnsemble(driverId, vehicleId, trailerId) {
   vehicle.status = 'idle';
   if (trailer) trailer.status = 'idle';
 
+  /* Si le joueur confie son véhicule actif, il bascule sur un autre véhicule. */
+  let replacement = null;
+  if (assigningActive) {
+    replacement = (S.fleet || []).find(item =>
+      item.id !== vehicle.id && !tractorInUse(item.id, driverId)
+    ) || null;
+    S.activeVehicleId = replacement ? replacement.id : null;
+    S.truck = replacement || null;
+    S.activeTrailerId = null;
+    S.offers = [];
+    if (replacement) generateOffers(replacement.city);
+  }
+
   const label = trailer
     ? `${vehicle.brand} ${vehicle.model} + ${trailer.brand} ${trailer.model}`
     : `${vehicle.brand} ${vehicle.model}`;
@@ -308,7 +325,12 @@ export function assignEnsemble(driverId, vehicleId, trailerId) {
     `${driver.name} prend le ${label}.`,
     'fleet'
   );
-  toast(`${driver.name} conduit ${trailer ? "l'ensemble" : 'le véhicule'}.`, { icon: 'check', tone: 'green' });
+  toast(
+    `${driver.name} conduit ${trailer ? "l'ensemble" : 'le véhicule'}.${assigningActive
+      ? (replacement ? ` Votre véhicule actif devient ${replacement.brand} ${replacement.model}.` : ' Vous n’avez plus de véhicule actif.')
+      : ''}`,
+    { icon: 'check', tone: 'green' }
+  );
   if (typeof S.onChange === 'function') S.onChange();
   return true;
 }

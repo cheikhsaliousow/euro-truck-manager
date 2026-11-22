@@ -123,8 +123,10 @@ python -m http.server 8080
   « Acheter un véhicule » mélange tous les véhicules (hors remorques) dans une
   seule liste, du moins cher au plus cher, avec la même transition fondu/zoom
   et **l'achat ne quitte pas l'onglet d'achat**. Dans la fenêtre d'affectation,
-  le véhicule actif du joueur est affiché mais grisé « Votre véhicule » : il
-  faut d'abord en choisir un autre dans la Flotte pour le libérer.
+  aucun véhicule n'est présélectionné : on coche un véhicule puis on confirme.
+  Le véhicule actif du joueur est sélectionnable comme les autres ; en le
+  confiant, le joueur bascule automatiquement sur un autre véhicule libre (ou
+  reste sans véhicule actif).
   que dans Euro Coach Manager. Les remorques restent séparées : elles ont leur
   propre catalogue dans l'onglet « Remorques », affiché directement quand le
   parc est vide. Achat, vente, sélection du véhicule actif et attelage des

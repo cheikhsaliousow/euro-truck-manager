@@ -71,10 +71,8 @@ function openEnsemblePicker(driverId) {
   const trailers = freeTrailers(driverId);
 
   /* Un véhicule est proposé seulement si le chauffeur peut le conduire
-     (permis) et, pour un tracteur, s'il existe une remorque compatible.
-     Le véhicule actif du joueur est affiché mais non sélectionnable. */
+     (permis) et, pour un tracteur, s'il existe une remorque compatible. */
   const eligible = vehicles.filter(vehicle => {
-    if (vehicle.id === S.activeVehicleId) return true;
     if (vehicle.family === 'tracteur') {
       return trailers.some(trailer =>
         (!vehicle.city || !trailer.city || vehicle.city === trailer.city)
@@ -82,13 +80,8 @@ function openEnsemblePicker(driverId) {
     }
     return ensembleCompatible(driver, vehicle, null);
   });
-  const selectable = eligible.filter(vehicle => vehicle.id !== S.activeVehicleId);
 
-  let vehicle = selectable.find(item => item.id === draft.tractorId) || null;
-  if (!vehicle && selectable.length === 1) {
-    vehicle = selectable[0];
-    draft.tractorId = vehicle.id;
-  }
+  let vehicle = eligible.find(item => item.id === draft.tractorId) || null;
   const isTractor = !!(vehicle && vehicle.family === 'tracteur');
   const compatibleTrailers = isTractor
     ? trailers.filter(trailer =>
@@ -96,10 +89,6 @@ function openEnsemblePicker(driverId) {
       && ensembleCompatible(driver, vehicle, trailer))
     : [];
   let trailer = compatibleTrailers.find(item => item.id === draft.trailerId) || null;
-  if (!trailer && compatibleTrailers.length === 1) {
-    trailer = compatibleTrailers[0];
-    draft.trailerId = trailer.id;
-  }
   if (!trailer) draft.trailerId = '';
 
   const ready = !!vehicle && (!isTractor || !!trailer);
@@ -107,19 +96,16 @@ function openEnsemblePicker(driverId) {
 
   const vehicleRow = item => {
     const selected = vehicle && vehicle.id === item.id;
-    const isActive = item.id === S.activeVehicleId;
     const kind = item.family === 'tracteur' ? 'Tracteur' : item.type || 'Véhicule';
     return `
-      <button type="button" class="vehicle-pick-card ${selected ? 'is-selected' : ''} ${isActive ? 'is-disabled' : ''}" data-action="ensemble-pick-vehicle" data-id="${item.id}" ${isActive ? 'disabled' : ''}>
+      <button type="button" class="vehicle-pick-card ${selected ? 'is-selected' : ''}" data-action="ensemble-pick-vehicle" data-id="${item.id}">
         <span class="vehicle-pick-photo">${photoOf(item) ? `<img src="${photoOf(item)}" alt="" loading="lazy" decoding="async">` : icon('truck', 'w-7 h-7 text-slate-300')}</span>
         <span class="min-w-0 flex-1 text-left">
           <span class="block text-[8px] font-semibold uppercase tracking-wider text-slate-500">${esc(item.plate || '')} · classe ${esc(item.class || '—')}</span>
           <span class="block text-[12px] font-bold text-slate-900 truncate">${esc(item.brand)} ${esc(item.model)}</span>
           <span class="block text-[9px] text-slate-500 truncate">${esc(kind)} · ${formatTonnes(item.payloadKg)} · ${esc(item.city || '')}</span>
         </span>
-        ${isActive
-          ? `<span class="chip chip--amber chip--date shrink-0">Votre véhicule</span>`
-          : `<span class="vehicle-pick-check">${selected ? icon('check', 'w-3.5 h-3.5') : ''}</span>`}
+        <span class="vehicle-pick-check">${selected ? icon('check', 'w-3.5 h-3.5') : ''}</span>
       </button>`;
   };
 
@@ -159,7 +145,7 @@ function openEnsemblePicker(driverId) {
     <div class="vehicle-pick-list mt-1.5">
       ${eligible.length ? eligible.map(vehicleRow).join('') : `<div class="empty-state">${icon('truck', 'w-5 h-5 mx-auto mb-2')}<p>Aucun véhicule disponible pour ce chauffeur. Vérifiez le permis, la ville et les véhicules déjà confiés.</p></div>`}
     </div>
-    ${eligible.some(item => item.id === S.activeVehicleId) ? `<p class="text-[9px] text-slate-500 mt-1">Votre véhicule actif ne peut pas être confié. Sélectionnez un autre véhicule comme actif dans la Flotte pour le libérer.</p>` : ''}
+    ${vehicle && vehicle.id === S.activeVehicleId ? `<p class="text-[9px] font-semibold text-amber-700 mt-1">C'est votre véhicule actif : en le confiant, vous passerez à un autre véhicule (ou aucun).</p>` : ''}
 
     ${isTractor ? `
       <p class="text-[9px] font-bold uppercase tracking-wider text-slate-500 mt-4">2 · Remorque</p>
@@ -196,6 +182,15 @@ function openEnsemblePicker(driverId) {
       }
     ]
   });
+
+  /* Le bouton de confirmation reste inactif tant que le choix n'est pas complet. */
+  const confirmButton = Array.from(document.querySelectorAll('#modal-actions button'))
+    .find(button => /Confier/.test(button.textContent));
+  if (confirmButton) {
+    confirmButton.disabled = !ready;
+    confirmButton.setAttribute('aria-disabled', String(!ready));
+  }
+
   renderIcons();
 }
 
