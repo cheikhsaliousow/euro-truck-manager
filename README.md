@@ -68,7 +68,7 @@ python -m http.server 8080
   interrupteur Camions / Remorques pour ne jamais mélanger les deux.
   Trois classes (A à D) et trois énergies : diesel, essence, électrique.
   La partie commence sans véhicule : le premier camion s'achète dans Flotte,
-  avec les 35 000 € de capital de départ.
+  avec les 500 000 € de capital de départ (valeur de test).
   Chaque véhicule possède une **photo réelle** dans
   `assets/vehicles/`, optimisée en WebP 1280×853 (66 photos, ~6 Mo au total)
   et préchargée à la demande (véhicule affiché et voisins).
