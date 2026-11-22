@@ -16,6 +16,7 @@ const COUNTRY_CODES = {
   'Brésil': 'BR',
   'Canada': 'CA',
   'Suède': 'SE',
+  'Belgique': 'BE',
   'Pays-Bas': 'NL',
   'Autriche': 'AT',
   'Tchéquie': 'CZ',
@@ -79,5 +80,5 @@ export function countryCodeFromName(name) {
 export function countryFlagSVG(code, height = 14) {
   const iso = String(code || '').trim().toUpperCase();
   if (!/^[A-Z]{2}$/.test(iso)) return '';
-  return `<img class="country-flag-img" src="assets/flags/${iso.toLowerCase()}.png" alt="" width="24" height="${height}" loading="lazy" decoding="async" style="height:${height}px;width:auto">`;
+  return `<img class="country-flag-img" src="assets/flags/${iso.toLowerCase()}.png" alt="" width="24" height="${height}" loading="eager" decoding="async" style="height:${height}px;width:auto">`;
 }

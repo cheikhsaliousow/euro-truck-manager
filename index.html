@@ -161,12 +161,11 @@
             <div id="start-progress" class="flex items-center gap-1.5"></div>
           </div>
 
-          <!-- Étape 1 : continent -->
+          <!-- Étape 1 : pays -->
           <section id="start-step-1">
-            <h2 class="text-[22px] font-semibold text-slate-900">Votre continent</h2>
-            <p class="text-[11px] text-slate-600 mt-1">La carte, les villes et les missions seront limitées à ce continent.</p>
-            <div class="mt-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3" id="start-continent-list"></div>
-            <p class="text-[9px] text-slate-500 mt-2">Un seul continent par partie : la carte ne montrera que celui-ci.</p>
+            <h2 class="text-[22px] font-semibold text-slate-900">Choisissez votre pays</h2>
+            <p class="text-[11px] text-slate-600 mt-1">Les pays affichés sont ceux réellement disponibles dans le jeu.</p>
+            <div class="mt-4 grid grid-cols-4 sm:grid-cols-6 md:grid-cols-8 lg:grid-cols-10 gap-1.5 max-h-[calc(100vh-280px)] overflow-y-auto pr-1" id="start-country-list"></div>
           </section>
 
           <!-- Étape 2 : entreprise + ville -->
@@ -204,7 +203,6 @@
             <h2 class="text-[22px] font-semibold text-slate-900">Prêt à démarrer ?</h2>
             <p class="text-[11px] text-slate-600 mt-1">Vérifiez la configuration de votre nouvelle entreprise.</p>
             <div id="start-summary" class="start-subpanel mt-5 rounded-xl p-4 space-y-2"></div>
-            <button type="button" data-action="start-create" class="start-primary mt-4 w-full rounded-xl transition px-4 py-3 text-[12px] font-semibold">Créer mon entreprise</button>
           </section>
 
           <p id="start-error" class="mt-3 text-[10px] text-rose-600 hidden"></p>

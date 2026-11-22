@@ -124,6 +124,10 @@ export function loadGame(slot = S.activeSaveSlot) {
 
   S.company = saved.company;
   S.company.continent = S.company.continent || 'europe';
+  if (!S.company.country) {
+    const home = citiesOf(S.company.continent).find(city => city.name === S.company.homeCity);
+    S.company.country = (home && home.country) || 'FR';
+  }
   S.gameMinutes = Number(saved.gameMinutes) || 0;
   S.gameMsPerMinute = Number(saved.gameMsPerMinute) || 8571;
   S.speedFactor = Number(saved.speedFactor) || 1;

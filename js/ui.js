@@ -57,20 +57,29 @@ function preloadPhoto(src) {
    jusqu'à la fin du décodage (plus d'écran vide entre deux véhicules). */
 function setFleetPhoto(visual, photo, alt, fallbackHtml) {
   if (!visual) return;
+
+  let fallback = visual.querySelector('.truck-fallback');
+  if (!fallback) {
+    fallback = document.createElement('div');
+    fallback.className = 'truck-fallback';
+    fallback.setAttribute('aria-hidden', 'true');
+    visual.appendChild(fallback);
+  }
+  if (fallback.dataset.html !== fallbackHtml) {
+    fallback.innerHTML = fallbackHtml;
+    fallback.dataset.html = fallbackHtml;
+  }
+
   if (!photo) {
+    fallback.classList.add('is-visible');
+    visual.querySelectorAll('img.truck-photo').forEach(node => node.remove());
     visual.dataset.photo = '';
-    visual.innerHTML = `<div class="truck-fallback is-visible">${fallbackHtml}</div>`;
     return;
   }
-  if (visual.dataset.photo === photo) return;
-  visual.dataset.photo = photo;
 
-  if (!visual.querySelector('.truck-fallback')) {
-    const layer = document.createElement('div');
-    layer.className = 'truck-fallback';
-    layer.innerHTML = fallbackHtml;
-    visual.appendChild(layer);
-  }
+  /* Même véhicule : on ne touche à rien (évite tout clignotement). */
+  if (visual.dataset.photo === photo && visual.querySelector('img.truck-photo.is-current')) return;
+  visual.dataset.photo = photo;
 
   const image = new Image();
   image.className = 'truck-photo';
@@ -78,34 +87,41 @@ function setFleetPhoto(visual, photo, alt, fallbackHtml) {
   image.width = 1280;
   image.height = 853;
   image.decoding = 'async';
-  image.loading = 'eager';
   image.style.opacity = '0';
-  image.onload = () => {
-    /* Une image précédente peut se terminer après celle-ci : on ignore
-       tout chargement qui ne correspond plus au véhicule affiché. */
+
+  let settled = false;
+  const reveal = () => {
+    if (settled) return;
+    settled = true;
+    /* Le joueur a changé de véhicule entre-temps : on jette ce chargement. */
     if (visual.dataset.photo !== photo) {
       image.remove();
       return;
     }
+    /* Image déjà décodée : le remplacement est instantané, sans fondu ni
+       frame vide. L'ancienne photo reste affichée pendant le chargement. */
     visual.querySelectorAll('img.truck-photo').forEach(node => {
       if (node !== image) node.remove();
     });
-    const layer = visual.querySelector('.truck-fallback');
-    if (layer) layer.classList.remove('is-visible');
+    image.classList.add('is-current');
     image.style.opacity = '1';
+    fallback.classList.remove('is-visible');
   };
+
+  image.onload = reveal;
   image.onerror = () => {
-    if (visual.dataset.photo !== photo) {
-      image.remove();
-      return;
-    }
+    if (settled) return;
+    settled = true;
+    if (visual.dataset.photo !== photo) { image.remove(); return; }
     image.remove();
-    const layer = visual.querySelector('.truck-fallback');
-    if (layer) layer.classList.add('is-visible');
-    visual.dataset.photo = '';
+    fallback.classList.add('is-visible');
   };
   image.src = photo;
   visual.appendChild(image);
+
+  if (typeof image.decode === 'function') {
+    image.decode().then(reveal).catch(() => {});
+  }
 }
 
 /* Boutique : tous les véhicules (hors remorques) mélangés, du moins cher au plus cher. */
@@ -955,8 +971,6 @@ export function fitFleetToViewport() {
 }
 
 export function renderFleet() {
-  if (!S.truck && S.fleetTab !== 'shop') S.fleetTab = 'shop';
-  if (!S.fleet.length && S.fleetTab === 'mine') S.fleetTab = 'shop';
   requestAnimationFrame(fitFleetToViewport);
   const tab = ['shop', 'trailers'].includes(S.fleetTab) ? S.fleetTab : 'mine';
   const trailerPark = S.trailers || [];
@@ -1009,9 +1023,12 @@ export function renderFleet() {
   if (trailerCountBadge) trailerCountBadge.textContent = String((S.trailers || []).length);
 
   if (!list.length) {
-    visual.innerHTML = `<div class="grid place-items-center h-full text-slate-300"><i data-lucide="container" class="w-14 h-14"></i></div>`;
-    if (name) name.textContent = 'Aucune remorque';
-    if (plate) plate.textContent = 'Votre parc de remorques est vide';
+    const isTrailerTab = tab === 'trailers';
+    const title = isTrailerTab ? 'Aucune remorque' : 'Aucun véhicule';
+    const subtitle = isTrailerTab ? 'Votre parc de remorques est vide.' : 'Achetez votre premier camion pour démarrer les livraisons.';
+    visual.innerHTML = `<div class="grid place-items-center h-full text-slate-300"><i data-lucide="${isTrailerTab ? 'container' : 'truck'}" class="w-14 h-14"></i></div>`;
+    if (name) name.textContent = title;
+    if (plate) plate.textContent = subtitle;
     if (classBadge) classBadge.textContent = '—';
     if (status) {
       status.textContent = 'Disponible';
@@ -1019,11 +1036,11 @@ export function renderFleet() {
     }
     if (counter) counter.textContent = '0 / 0';
     info.innerHTML = `<div class="py-10 text-center">
-      <i data-lucide="container" class="w-10 h-10 text-slate-300 mx-auto mb-3"></i>
-      <p class="text-[13px] font-medium text-slate-700">Aucune remorque</p>
-      <p class="text-[11px] text-slate-500 mt-1">Votre parc de remorques est vide.</p>
-      <button type="button" data-action="fleet-trailer-shop" class="btn-dark mt-4 inline-flex items-center gap-2 px-4 py-2 text-[11px] font-semibold rounded-lg">
-        <i data-lucide="plus" class="w-3.5 h-3.5"></i> Acheter une remorque
+      <i data-lucide="${isTrailerTab ? 'container' : 'truck'}" class="w-10 h-10 text-slate-300 mx-auto mb-3"></i>
+      <p class="text-[13px] font-medium text-slate-700">${title}</p>
+      <p class="text-[11px] text-slate-500 mt-1">${subtitle}</p>
+      <button type="button" data-fleet-tab="${isTrailerTab ? 'trailers' : 'shop'}" class="btn-dark mt-4 inline-flex items-center gap-2 px-4 py-2 text-[11px] font-semibold rounded-lg">
+        <i data-lucide="plus" class="w-3.5 h-3.5"></i> ${isTrailerTab ? 'Acheter une remorque' : 'Acheter un véhicule'}
       </button>
     </div>`;
     renderIcons();
@@ -1046,9 +1063,9 @@ export function renderFleet() {
 
   if (name) name.textContent = `${vehicle.brand} ${vehicle.model}`;
   if (plate) {
-    plate.innerHTML = isBuying
-      ? `${flagOf(vehicle.country, 11)} <span>${vehicle.type} · ${vehicle.energy === 'electric' ? 'électrique' : vehicle.energy === 'diesel-frigo' ? 'diesel frigo' : vehicle.energy}</span>`
-      : `${flagOf(vehicle.country, 11)} <span>${vehicle.plate} · ${vehicle.type}</span>`;
+    plate.textContent = isBuying
+      ? `${vehicle.type} · ${vehicle.energy === 'electric' ? 'électrique' : vehicle.energy === 'diesel-frigo' ? 'diesel frigo' : vehicle.energy}`
+      : `${vehicle.plate} · ${vehicle.type}`;
   }
   if (classBadge) classBadge.textContent = `Classe ${vehicle.class}`;
   if (counter) counter.textContent = `${index + 1} / ${list.length}`;
@@ -1092,15 +1109,6 @@ export function renderFleet() {
 
   setFleetPhoto(visual, photo, `${brand.name} ${vehicle.model}`, fallback);
 
-  /* Même transition que dans Euro Coach Manager : on relance l'animation
-     fondu + zoom sur la vitrine à chaque changement de véhicule. */
-  const display = document.getElementById('fleet-display');
-  if (display) {
-    display.classList.remove('fleet-anim');
-    void display.offsetWidth;
-    display.classList.add('fleet-anim');
-  }
-
   const city = cityOf(vehicle);
   const energyPct = vehicle.tankL ? Math.round((vehicle.fuelL / vehicle.tankL) * 100) : 0;
   const wearPct = Math.round(vehicle.wear);
@@ -1112,7 +1120,7 @@ export function renderFleet() {
     : `<div class="space-y-2.5 pb-4 border-b border-slate-100">
         <div class="flex justify-between text-[12px]">
           <span class="text-slate-600">Position</span>
-          <span class="font-medium text-slate-900 inline-flex items-center gap-1.5">${city ? `${flagOf(city.country)} ${city.name}${city.country ? ` · ${countryName(city)}` : ''}` : `${vehicle.city}`}</span>
+          <span class="font-medium text-slate-900">${city ? `${city.name}${city.country ? ` · ${countryName(city)}` : ''}` : `${vehicle.city}`}</span>
         </div>
         ${isActive && S.mission ? `
           <div class="rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-2">

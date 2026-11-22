@@ -25,11 +25,11 @@ python -m http.server 8080
 
 ## Ce qui est jouable
 
-- **Cinq continents** : Europe (422 villes, dont 12 en France, 35 en Russie
-  d'Europe et 22 en Turquie), Amérique, Asie, Afrique, Océanie. Le continent se
-  choisit à l'étape 1 de la création ; la carte, les villes et les missions
-  restent limitées à celui-ci. Les îles sans liaison routière (Corse, Malte,
-  Chypre, Crète, Baléares, Canaries, Madère) sont exclues du réseau.
+- **Europe uniquement** : 422 villes réparties dans 38 pays. La création suit
+  le modèle d'Euro Coach : on choisit d'abord le **pays** (grille de drapeaux),
+  puis la **ville de base** dans ce pays. Les îles sans liaison routière
+  (Corse, Malte, Chypre, Crète, Baléares, Canaries, Madère) sont exclues du
+  réseau.
 - **Fonds photographiques** : bureau pour la création d'entreprise et les
   menus, entrepôt pour la Flotte et le Mail, camion pour le hub Plus.
   Les panneaux restent translucides sur ces photos, comme dans Euro Coach.

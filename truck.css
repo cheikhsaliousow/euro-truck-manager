@@ -639,7 +639,6 @@ body[data-background="missions"] .mission-row.is-active { background: rgba(241, 
   object-position: center;
   border-radius: 0;
   box-shadow: none;
-  transition: opacity .18s ease;
 }
 
 /* ── Pages du menu Plus ── */
@@ -734,3 +733,42 @@ body[data-background="mail"] #appBackground::after {
   vertical-align: -1px;
   object-fit: cover;
 }
+
+/* Choix du pays à la création (grille de drapeaux, comme le coach) */
+.country-choice {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 4px;
+  padding: 8px 4px 6px;
+  min-width: 0;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, .55);
+  border: 1px solid rgba(255, 255, 255, .72);
+  text-align: center;
+  transition: background .15s ease, border-color .15s ease, transform .15s ease;
+}
+.country-choice:hover { background: rgba(255, 255, 255, .85); border-color: #cbd5e1; }
+.country-choice.is-on {
+  background: #0f172a;
+  border-color: #0f172a;
+  box-shadow: 0 6px 18px rgba(15, 23, 42, .18);
+}
+.country-choice .country-flag-img { height: 22px !important; box-shadow: 0 0 0 1px rgba(15, 23, 42, .12); }
+.country-choice-name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 9px;
+  font-weight: 650;
+  line-height: 1.15;
+  color: #0f172a;
+}
+.country-choice.is-on .country-choice-name { color: #ffffff; }
+.country-choice-count { font-size: 8px; font-weight: 600; color: #64748b; }
+.country-choice.is-on .country-choice-count { color: #cbd5e1; }
+
+#fleet-display .truck-photo.is-current { z-index: 3; }
+

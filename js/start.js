@@ -2,13 +2,12 @@
    Accueil et création de l'entreprise.
    Même fonctionnement qu'Euro Coach Manager :
    - trois emplacements de sauvegarde ;
-   - assistant en 3 étapes : continent, entreprise + ville,
-     récapitulatif. Aucun véhicule offert : le premier camion
-     s'achète dans Flotte.
+   - assistant en 3 étapes : pays, entreprise + ville, récapitulatif.
+   Aucun véhicule offert : le premier camion s'achète dans Flotte.
    ============================================================ */
 
 import { S } from './store.js';
-import { CONTINENTS, citiesOf, continentById } from './continents.js';
+import { citiesOf } from './continents.js';
 import { BASE_MONEY, START_MODES } from './data.js';
 import { initMap, drawMissionRoute } from './map.js';
 import { renderAll, showView } from './ui.js';
@@ -18,13 +17,13 @@ import {
 import { notify, toast, openModal, closeModal } from './feedback.js';
 import { formatMoney } from './utils.js';
 import { formatGameDate } from './clock.js';
-import { countryFlagSVG, countryCodeFromName } from './country-flags.js';
+import { countryFlagSVG } from './country-flags.js';
 
 const form = {
   firstName: '',
   lastName: '',
   companyName: '',
-  continent: 'europe',
+  country: '',
   homeCity: '',
   modeId: 'realiste',
   saveSlot: 1
@@ -49,14 +48,28 @@ function realMode() {
   return START_MODES.find(mode => mode.id === 'realiste') || START_MODES[1] || START_MODES[0];
 }
 
-function selectedContinent() {
-  return form.continent ? continentById(form.continent) : null;
+const REGION_NAMES = new Intl.DisplayNames(['fr'], { type: 'region' });
+
+function countryName(code) {
+  try { return REGION_NAMES.of(code) || code; } catch (error) { return code; }
 }
 
-/* Drapeau du pays d'une ville (SVG, identique sur tous les systèmes). */
-function cityFlag(city) {
-  const code = countryCodeFromName(city.country || '');
-  return code ? countryFlagSVG(code, 12) : '';
+/* Tous les pays réellement présents dans les villes d'Europe. */
+function countryPool() {
+  const map = new Map();
+  citiesOf('europe').forEach(city => {
+    const code = city.country || 'FR';
+    const entry = map.get(code) || { code, cities: 0 };
+    entry.cities += 1;
+    map.set(code, entry);
+  });
+  return Array.from(map.values())
+    .map(entry => ({ ...entry, name: countryName(entry.code) }))
+    .sort((a, b) => a.name.localeCompare(b.name, 'fr'));
+}
+
+function selectedCountry() {
+  return form.country ? countryPool().find(country => country.code === form.country) || null : null;
 }
 
 function companyTitle() {
@@ -75,8 +88,8 @@ function modeLabel(company) {
 }
 
 function cityPool() {
-  if (!form.continent) return [];
-  let list = citiesOf(form.continent).slice();
+  if (!form.country) return [];
+  let list = citiesOf('europe').filter(city => (city.country || 'FR') === form.country);
   const search = citySearch.trim().toLowerCase();
   if (search) {
     list = list.filter(city =>
@@ -142,7 +155,7 @@ export function startNewGameInSlot(slot) {
   form.firstName = '';
   form.lastName = '';
   form.companyName = '';
-  form.continent = 'europe';
+  form.country = '';
   form.homeCity = '';
   form.saveSlot = target;
   step = 1;
@@ -219,35 +232,25 @@ function renderStart() {
   const next = document.getElementById('start-next');
   if (next) next.textContent = step === 3 ? 'Créer mon entreprise' : 'Continuer';
 
-  if (step === 1) renderContinents();
+  if (step === 1) renderCountries();
   if (step === 2) renderCities();
   if (step === 3) renderSummary();
 
   renderIcons();
 }
 
-function renderContinents() {
-  const list = document.getElementById('start-continent-list');
+function renderCountries() {
+  const list = document.getElementById('start-country-list');
   if (!list) return;
-  list.innerHTML = CONTINENTS.map(continent => {
-    const on = form.continent === continent.id;
+  const countries = countryPool();
+  list.innerHTML = countries.map(country => {
+    const on = form.country === country.code;
     return `
-      <button type="button" data-action="start-continent" data-id="${continent.id}"
-        class="start-choice rounded-xl p-4 text-left ${on ? 'start-choice--active' : ''}">
-        <div class="flex items-center gap-2.5">
-          <span class="w-9 h-9 rounded-lg grid place-items-center shrink-0"
-            style="background:${on ? 'rgba(255,255,255,.16)' : continent.bg};color:${on ? '#ffffff' : continent.color}">
-            ${icon(continent.icon, 'w-4 h-4')}
-          </span>
-          <div class="min-w-0">
-            <p class="text-[13px] font-bold">${continent.name}</p>
-            <p class="text-[9px] ${on ? 'text-slate-300' : 'text-slate-500'}">${continent.cities.length} villes</p>
-          </div>
-          <span class="ml-auto w-4 h-4 rounded-full border-2 grid place-items-center shrink-0 ${on ? 'start-choice-check--on' : 'start-choice-check'}">
-            ${on ? icon('check', 'w-2.5 h-2.5') : ''}
-          </span>
-        </div>
-        <p class="text-[10px] leading-relaxed mt-2 ${on ? 'text-slate-200' : 'text-slate-600'}">${continent.description}</p>
+      <button type="button" data-action="start-country" data-code="${country.code}"
+        class="country-choice ${on ? 'is-on' : ''}" title="${escapeHtml(country.name)}">
+        ${countryFlagSVG(country.code, 24)}
+        <span class="country-choice-name">${escapeHtml(country.name)}</span>
+        <span class="country-choice-count">${country.cities}</span>
       </button>`;
   }).join('');
   renderIcons();
@@ -256,9 +259,9 @@ function renderContinents() {
 function renderCities() {
   const list = document.getElementById('start-city-list');
   if (!list) return;
-  const continent = selectedContinent();
-  if (!continent) {
-    list.innerHTML = '<p class="text-[10px] text-slate-500 col-span-3 py-3">Choisissez d’abord un continent.</p>';
+  const country = selectedCountry();
+  if (!country) {
+    list.innerHTML = '<p class="text-[10px] text-slate-500 col-span-3 py-3">Choisissez d’abord un pays.</p>';
     return;
   }
   const cities = cityPool();
@@ -270,14 +273,14 @@ function renderCities() {
         <span class="city-dot" style="background:${city.color || '#6366f1'}"></span>
         <span class="min-w-0">
           <span class="city-name block truncate">${city.name}</span>
-          <span class="city-region flex items-center gap-1 truncate">${cityFlag(city)}<span class="truncate">${city.region || ''}</span></span>
+          <span class="city-region block truncate">${city.region || ''}</span>
         </span>
       </button>`;
   }).join('') || `<p class="text-[10px] text-slate-500 col-span-3 py-3">Aucune ville ne correspond.</p>`;
 
   const filters = document.getElementById('start-city-filters');
   if (filters) {
-    filters.innerHTML = `<span class="text-[9px] font-semibold text-slate-500">${continent.name} · ${cities.length} ville${cities.length > 1 ? 's' : ''}</span>`;
+    filters.innerHTML = `<span class="inline-flex items-center gap-1.5 text-[9px] font-semibold text-slate-500">${countryFlagSVG(country.code, 12)} ${escapeHtml(country.name)} · ${cities.length} ville${cities.length > 1 ? 's' : ''}</span>`;
   }
   renderIcons();
 }
@@ -286,8 +289,8 @@ function renderSummary() {
   const summary = document.getElementById('start-summary');
   if (!summary) return;
   const mode = realMode();
-  const continent = selectedContinent();
-  const city = continent ? continent.cities.find(item => item.name === form.homeCity) : null;
+  const country = selectedCountry();
+  const city = country ? citiesOf('europe').find(item => item.name === form.homeCity) : null;
   summary.innerHTML = `
     <div class="flex items-center justify-between gap-2">
       <span class="text-[9px] font-semibold uppercase tracking-wider text-slate-500">Partie</span>
@@ -302,12 +305,12 @@ function renderSummary() {
       <span class="text-[11px] font-semibold text-slate-700">${escapeHtml(ownerName())}</span>
     </div>
     <div class="flex items-center justify-between gap-2">
-      <span class="text-[9px] font-semibold uppercase tracking-wider text-slate-500">Continent</span>
-      <span class="text-[11px] font-semibold text-slate-700">${continent ? continent.name : '—'}</span>
+      <span class="text-[9px] font-semibold uppercase tracking-wider text-slate-500">Pays</span>
+      <span class="text-[11px] font-semibold text-slate-700 inline-flex items-center gap-1.5">${country ? countryFlagSVG(country.code, 12) : ''}${country ? escapeHtml(country.name) : '—'}</span>
     </div>
     <div class="flex items-center justify-between gap-2">
       <span class="text-[9px] font-semibold uppercase tracking-wider text-slate-500">Dépôt</span>
-      <span class="text-[11px] font-semibold text-slate-700 inline-flex items-center gap-1.5">${city ? cityFlag(city) : ''}${escapeHtml(form.homeCity || '—')}</span>
+      <span class="text-[11px] font-semibold text-slate-700">${escapeHtml(form.homeCity || '—')}</span>
     </div>
     <div class="flex items-center justify-between gap-2">
       <span class="text-[9px] font-semibold uppercase tracking-wider text-slate-500">Véhicule</span>
@@ -337,8 +340,8 @@ function showError(message) {
 function goNext() {
   showError('');
   if (step === 1) {
-    if (!form.continent) {
-      showError('Choisissez un continent.');
+    if (!form.country) {
+      showError('Choisissez un pays.');
       return;
     }
     step = 2;
@@ -365,7 +368,7 @@ function goBack() {
 }
 
 function createCompany() {
-  if (!form.companyName.trim() || !form.continent || !form.homeCity) {
+  if (!form.companyName.trim() || !form.country || !form.homeCity) {
     showError('Complétez les informations de l’entreprise.');
     return;
   }
@@ -376,7 +379,8 @@ function createCompany() {
     name: form.companyName.trim(),
     owner: ownerName(),
     homeCity: form.homeCity,
-    continent: form.continent,
+    country: form.country,
+    continent: 'europe',
     modeId: mode.id,
     foundedAt: 0
   };
@@ -413,7 +417,7 @@ function createCompany() {
   toast(`${S.company.name} est créée.`, { icon: 'building-2', tone: 'green' });
   notify(
     'Bienvenue',
-    `Votre dépôt est à ${form.homeCity} (${selectedContinent().name}). Achetez votre premier véhicule dans Flotte pour commencer les livraisons.`,
+    `Votre dépôt est à ${form.homeCity}. Achetez votre premier véhicule dans Flotte pour commencer les livraisons.`,
     'mission'
   );
 }
@@ -432,7 +436,7 @@ export function enterGame() {
 }
 
 export function initStart() {
-  form.continent = 'europe';
+  form.country = '';
   form.modeId = 'realiste';
   step = 1;
   citySearch = '';
@@ -460,16 +464,13 @@ export function initStart() {
     if (action === 'start-new-slot') startNewGameInSlot(Number(button.dataset.slot));
     if (action === 'start-load-slot') loadGameFromSlot(Number(button.dataset.slot));
     if (action === 'start-delete-slot') deleteSlot(Number(button.dataset.slot));
-    if (action === 'start-continent') {
-      form.continent = button.dataset.id;
-      const pool = citiesOf(form.continent);
-      if (form.homeCity && !pool.some(city => city.name === form.homeCity)) {
-        form.homeCity = '';
-      }
+    if (action === 'start-country') {
+      form.country = button.dataset.code || '';
+      form.homeCity = '';
       citySearch = '';
       const search = document.getElementById('start-city-search');
       if (search) search.value = '';
-      renderContinents();
+      renderCountries();
     }
     if (action === 'start-city') {
       form.homeCity = button.dataset.name;
