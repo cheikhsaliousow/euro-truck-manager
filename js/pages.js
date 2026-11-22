@@ -7,7 +7,7 @@
 
 import { S } from './store.js';
 import { citiesOf } from './continents.js';
-import { ECONOMY, START_MODES, photoOf } from './data.js';
+import { ECONOMY, START_MODES, photoOf, countryName } from './data.js';
 import {
   formatGameDate, formatGameDateCompact, formatGameDateTime, formatGameTime
 } from './clock.js';
@@ -19,6 +19,10 @@ import { objectives, objectivesSummary } from './objectives.js';
 import { settings } from './settings.js';
 import { countryFlagSVG, countryCodeFromName } from './country-flags.js';
 import { missionNetEstimate } from './missions.js';
+import {
+  NATIONAL_ZONE, ZONES, availableCountries, canOpenHub, canUnlockZone, hubBonus, hubCost,
+  hubCountOutsideHome, reputationOf, reputationTier, zoneCountries
+} from './network.js';
 import {
   driverPermit, driverEnsemble, ensembleTourNet
 } from './drivers.js';
@@ -231,6 +235,7 @@ function renderRequestDetail() {
           <p class="text-[15px] font-semibold text-slate-900 leading-snug">${esc(offer.shipper || 'Client')}</p>
           ${offer.shipperSector ? `<p class="text-[9px] font-semibold uppercase tracking-wider text-indigo-600 mt-0.5">${esc(offer.shipperSector)}</p>` : ''}
           <p class="text-[10px] text-slate-500 mt-0.5">${esc(offer.subject || '')}</p>
+          ${offer.zoneLabel ? `<p class="inline-flex items-center gap-1 mt-1 text-[9px] font-semibold text-sky-700">${icon('globe-2', 'w-3 h-3')} ${esc(offer.zoneLabel)}${offer.international ? ' · international' : ''}</p>` : ''}
           <p class="text-[9px] text-slate-400 mt-1">Reçu à ${formatGameTime(offer.receivedAt || S.gameMinutes)} · expire dans ${minutes} min</p>
         </div>
         <span class="chip chip--green shrink-0">${formatMoney(offer.price)}</span>
@@ -985,6 +990,164 @@ export function renderOperations() {
         </div>
       </div>`;
   }).join('');
+}
+
+/* ────────────────────────── Réseau ────────────────────────── */
+
+function networkCountryName(code) {
+  return countryName({ country: code }) || code;
+}
+
+function networkFlag(code, height = 11) {
+  return `<span class="network-flag" title="${esc(networkCountryName(code))}">${countryFlagSVG(code, height)}<span>${esc(code)}</span></span>`;
+}
+
+function networkRequirementRows(requirements) {
+  return requirements.map(req => `
+    <span class="${req.done ? 'is-done' : 'is-missing'}">
+      ${icon(req.done ? 'check' : 'circle', 'w-3 h-3')}
+      <span>${esc(req.text)}</span>
+    </span>`).join('');
+}
+
+function networkZoneCard(zone) {
+  const info = company();
+  const unlocked = (info.zones || [NATIONAL_ZONE]).includes(zone.id);
+  const national = zone.id === NATIONAL_ZONE;
+  const check = national ? null : canUnlockZone(info, zone.id, S.totals, S.money);
+  const countries = zoneCountries(zone, info);
+
+  return `
+    <div class="network-zone ${unlocked ? 'is-open' : ''}">
+      <div class="flex items-start justify-between gap-3">
+        <div class="min-w-0">
+          <p class="network-zone__eyebrow">Zone ${zone.order} · ${zone.shortLabel}</p>
+          <h3 class="network-zone__title">${esc(zone.label)}</h3>
+          <p class="network-zone__desc">${esc(zone.description)}</p>
+        </div>
+        <span class="chip ${unlocked ? 'chip--green' : 'chip--slate'} shrink-0">${unlocked ? 'Ouverte' : 'Verrouillée'}</span>
+      </div>
+      <div class="network-zone__flags mt-2">${countries.map(code => networkFlag(code, 10)).join('')}</div>
+      <div class="network-zone__bonus">${zone.rateBonus
+        ? `+${Math.round(zone.rateBonus * 100)} % sur les contrats${zone.borderMinutes ? ` · ${zone.borderMinutes} min de formalités` : ''}`
+        : 'Contrats locaux, sans formalités'}</div>
+      ${unlocked
+        ? ''
+        : `<div class="network-req">${networkRequirementRows(check.requirements)}</div>
+           <button type="button" class="btn-dark w-full mt-3" data-action="network-unlock" data-zone="${zone.id}" ${check.ok ? '' : 'disabled'}>
+             ${icon('key-round', 'w-4 h-4')} Débloquer · ${formatMoney(zone.cost)}
+           </button>`}
+    </div>`;
+}
+
+function networkHubPanel() {
+  const info = company();
+  const continent = info.continent || 'europe';
+  const hubs = info.hubs || [];
+  const current = (S.truck && S.truck.city) || info.homeCity;
+  const city = citiesOf(continent).find(item => item.name === current);
+  const currentIsHub = hubs.includes(current);
+  const check = canOpenHub(info, current, S.money, S.truck ? current : null, continent);
+  const cost = city ? hubCost(city) : 0;
+
+  return `
+    <div class="network-hub-panel">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <h3 class="text-[13px] font-semibold text-slate-900">Agences & dépôts</h3>
+          <p class="text-[10px] text-slate-500 mt-0.5">Une agence ouverte dans une ville augmente les tarifs au départ de cette ville.</p>
+        </div>
+        <span class="chip chip--blue shrink-0">${hubs.length} site${hubs.length > 1 ? 's' : ''}</span>
+      </div>
+
+      <div class="network-hub-current">
+        <div class="min-w-0">
+          <p class="text-[9px] font-bold uppercase tracking-wider text-slate-500">Camion à ${esc(current || '—')}</p>
+          <p class="text-[11px] font-semibold text-slate-900 mt-0.5">${currentIsHub ? 'Agence déjà ouverte' : 'Aucune agence ici'}</p>
+          <p class="text-[9px] text-slate-500 mt-0.5">${currentIsHub ? `Bonus contrat +${Math.round(hubBonus(info, current) * 100)} %` : `Ouverture : ${formatMoney(cost)}`}</p>
+        </div>
+        ${currentIsHub
+          ? `<span class="chip chip--green shrink-0">${icon('check', 'w-3 h-3')} Sur place</span>`
+          : `<button type="button" class="btn-light shrink-0" data-action="network-open-hub" ${check.ok ? '' : 'disabled'} title="${esc(check.reason || '')}">Ouvrir ici</button>`}
+      </div>
+      ${!currentIsHub && !check.ok ? `<p class="text-[9px] text-amber-700 mt-2">${esc(check.reason || '')}</p>` : ''}
+
+      <div class="network-hub-list mt-3">
+        ${hubs.map(name => {
+          const hubCity = citiesOf(continent).find(item => item.name === name);
+          const code = hubCity ? (hubCity.country || 'FR') : 'FR';
+          const base = name === info.homeCity;
+          return `<div class="network-hub-row">
+            ${networkFlag(code, 11)}
+            <span class="min-w-0 flex-1 truncate text-[10px] font-semibold text-slate-800">${esc(name)}</span>
+            <span class="text-[8px] font-semibold ${base ? 'text-slate-500' : 'text-emerald-700'}">${base ? 'Dépôt principal' : `+${Math.round(hubBonus(info, name) * 100)} %`}</span>
+          </div>`;
+        }).join('')}
+      </div>
+    </div>`;
+}
+
+export function renderNetwork() {
+  const host = document.getElementById('network-content');
+  if (!host) return;
+  const info = company();
+  const reputation = reputationOf(info);
+  const tier = reputationTier(reputation);
+  const zones = info.zones || [NATIONAL_ZONE];
+  const hubs = info.hubs || [];
+  const countries = availableCountries(info);
+  const nextZone = ZONES
+    .filter(zone => zone.id !== NATIONAL_ZONE && !zones.includes(zone.id))
+    .sort((a, b) => a.order - b.order)[0];
+  const nextCheck = nextZone ? canUnlockZone(info, nextZone.id, S.totals, S.money) : null;
+
+  host.innerHTML = `
+    <div class="network-stats grid grid-cols-2 lg:grid-cols-4 gap-3">
+      <div class="stat-tile">
+        <p class="stat-label">Réputation</p>
+        <p class="stat-value text-emerald-700">${Math.round(reputation)}<span class="text-[10px] text-slate-400">/100</span></p>
+        <div class="gauge gauge--green mt-1.5"><span style="width:${Math.max(0, Math.min(100, reputation))}%"></span></div>
+        <p class="stat-sub">${tier.label}</p>
+      </div>
+      <div class="stat-tile">
+        <p class="stat-label">Livraisons</p>
+        <p class="stat-value">${Number(S.totals && S.totals.missions) || 0}</p>
+        <p class="stat-sub">Total de l’entreprise</p>
+      </div>
+      <div class="stat-tile">
+        <p class="stat-label">Sites du réseau</p>
+        <p class="stat-value">${hubs.length}</p>
+        <p class="stat-sub">${hubCountOutsideHome(info)} hors dépôt</p>
+      </div>
+      <div class="stat-tile">
+        <p class="stat-label">Pays accessibles</p>
+        <p class="stat-value">${countries.size}</p>
+        <p class="stat-sub">Sur ${ZONES.reduce((sum, zone) => sum + zone.countries.length, 0)} en Europe</p>
+      </div>
+    </div>
+
+    ${nextZone ? `
+      <div class="network-next">
+        <div class="flex items-start justify-between gap-3">
+          <div class="min-w-0">
+            <p class="text-[8px] font-bold uppercase tracking-[.14em] text-sky-700">Prochaine autorisation</p>
+            <h3 class="text-[15px] font-bold text-slate-900 mt-1">${esc(nextZone.label)}</h3>
+            <p class="text-[10px] text-slate-600 mt-0.5">${esc(nextZone.description)}</p>
+          </div>
+          <span class="chip ${nextCheck.ok ? 'chip--green' : 'chip--slate'} shrink-0">${nextCheck.ok ? 'Prête' : 'En attente'}</span>
+        </div>
+        <div class="network-req mt-2">${networkRequirementRows(nextCheck.requirements)}</div>
+        <button type="button" class="btn-dark w-full mt-3" data-action="network-unlock" data-zone="${nextZone.id}" ${nextCheck.ok ? '' : 'disabled'}>
+          ${icon('key-round', 'w-4 h-4')} Débloquer · ${formatMoney(nextZone.cost)}
+        </button>
+      </div>` : `<div class="network-next is-complete"><p class="text-[11px] font-semibold text-emerald-800">Toutes les autorisations sont ouvertes. Cap sur les contrats premium.</p></div>`}
+
+    <div class="network-zones-grid">
+      ${ZONES.map(zone => networkZoneCard(zone)).join('')}
+    </div>
+
+    ${networkHubPanel()}
+  `;
 }
 
 const GUIDE_STEPS = [

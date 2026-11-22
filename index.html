@@ -404,6 +404,18 @@
         <h3 class="text-[14px] font-semibold text-slate-900 mt-4">Exploitation</h3>
         <p class="text-[11px] text-slate-600 mt-1">Chauffeurs, tracteurs et remorques en service.</p>
       </button>
+      <button type="button" data-view="reseau" class="plus-card group">
+        <div class="flex items-start justify-between gap-3">
+          <div class="w-11 h-11 rounded-xl bg-sky-50 text-sky-700 grid place-items-center"><i data-lucide="globe-2" class="w-5 h-5"></i></div>
+          <div class="flex items-center gap-2">
+            <span id="plus-network-badge" class="text-[10px] font-semibold text-sky-700">National</span>
+            <i data-lucide="arrow-up-right" class="w-4 h-4 text-slate-300 group-hover:text-slate-600 transition"></i>
+          </div>
+        </div>
+        <h3 class="text-[14px] font-semibold text-slate-900 mt-4">Réseau</h3>
+        <p class="text-[11px] text-slate-600 mt-1">Réputation, autorisations internationales et agences.</p>
+        <p id="plus-network-next" class="hidden text-[10px] font-semibold text-sky-700 mt-1.5 truncate"></p>
+      </button>
       <button type="button" data-view="compte" class="plus-card group">
         <div class="flex items-start justify-between gap-3">
           <div class="w-11 h-11 rounded-xl bg-slate-100 text-slate-600 grid place-items-center"><i data-lucide="user-round" class="w-5 h-5"></i></div>
@@ -489,6 +501,15 @@
 
       <section id="mail-detail" class="mail-detail-pane" aria-live="polite"></section>
     </div>
+  </section>
+
+  <!-- RÉSEAU -->
+  <section class="view hidden" data-view-name="reseau">
+    <div class="page-bar">
+      <button type="button" data-view="plus" class="back-link">← Plus</button>
+      <span class="text-[10px] font-semibold text-slate-500">Autorisations, réputation et agences</span>
+    </div>
+    <div id="network-content"></div>
   </section>
 
   <!-- BANQUE -->

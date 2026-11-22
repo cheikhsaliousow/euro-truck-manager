@@ -158,6 +158,30 @@ python -m http.server 8080
   tirés plus souvent. Le secteur s'affiche sous le nom de l'expéditeur dans
   le mail et la fiche de mission. Le catalogue est contrôlé par
   `node --test tests/shippers.test.mjs`.
+- **Réseau et progression internationale** : au départ, seuls les contrats
+  du pays de base sont proposés. Le menu **Plus → Réseau** montre la
+  réputation, les livraisons, les agences et les **5 zones de transport** :
+  national, voisinage ouest, Europe centrale/nordique, Balkans/Est, puis
+  Russie/Turquie. Les 38 pays sont couverts. Les zones s'ouvrent **dans
+  l'ordre**, avec un mélange de **réputation**, **livraisons**, **agences
+  hors dépôt** et **frais de dossier** :
+
+  | Zone | Réputation | Livraisons | Agences | Coût |
+  |---|---:|---:|---:|---:|
+  | National | 0 | 0 | dépôt | 0 € |
+  | Voisinage ouest | 55 | 12 | — | 25 000 € |
+  | Europe centrale | 70 | 35 | 1 hors dépôt | 60 000 € |
+  | Balkans / Est | 82 | 70 | 2 dont 1 en centrale | 120 000 € |
+  | Russie / Turquie | 90 | 110 | 3 dont 1 à l'Est | 250 000 € |
+
+  La **réputation** démarre à 50 et évolue à chaque livraison : +1,6 dans
+  les délais, −1,2 en retard, −2,4 après 3 h de retard. Les contrats
+  internationaux paient **+5 à +24 %** selon la zone, les agences
+  **+8 %** au départ de leur ville (+2 % pour le dépôt principal), et la
+  réputation ajoute jusqu'à +6 %. Une **agence** ne s'ouvre que dans la
+  ville où se trouve le camion, dans un pays déjà autorisé. Les tests
+  couvrent les 38 pays, les 5 zones, les seuils, les agences et les
+  anciennes sauvegardes : `node --test tests/network.test.mjs`.
 - **Sauvegarde locale** automatique toutes les 10 s, avec rattrapage du temps
   écoulé hors ligne (plafonné à 7 jours).
 - **Historique** des livraisons et **journal des notifications**.
@@ -188,6 +212,7 @@ js/
   data.js             camion, catégories, économie, modes
   data-products.js    catalogue des 197 produits (généré)
   product-images.js   correspondance produit → icône
+  network.js          zones, réputation, autorisations et agences
   shippers.js         entreprises, secteurs, familles et contrôle du catalogue
   data-cities.js      villes de France + cities-europe.js
   data-world.js       villes d'Amérique, d'Asie, d'Afrique, d'Océanie et de Russie
@@ -210,6 +235,7 @@ js/
   feedback.js         toast, notifications, modales
 serve.js              serveur statique sans dépendance
 tests/
+  network.test.mjs    zones, 38 pays, réputation et agences (node --test)
   shippers.test.mjs   cohérence produits ↔ entreprises (node --test)
 ```
 

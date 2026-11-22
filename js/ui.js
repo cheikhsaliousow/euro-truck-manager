@@ -11,7 +11,7 @@ import {
   speedLabel, updateClockUI
 } from './clock.js';
 import {
-  acceptOffer, cityByName, missionProgress, missionNetEstimate, refuseRequest
+  acceptOffer, cityByName, generateOffers, missionProgress, missionNetEstimate, refuseRequest
 } from './missions.js';
 import {
   formatDuration, formatKm, formatMoney, formatSignedMoney, formatTonnes, formatVolume,
@@ -19,16 +19,18 @@ import {
 } from './utils.js';
 import { focusCity, focusMission, invalidateMap, updateTruckPosition } from './map.js';
 import { loadRoute } from './routing.js';
-import { markNotificationsRead, closeModal, openModal, confirmAction, toast } from './feedback.js';
+import { markNotificationsRead, closeModal, openModal, confirmAction, notify, toast } from './feedback.js';
 import { buyVehicle, selectVehicle, sellVehicle, saleValue, maintenanceCost, maintenanceDueKm, serviceVehicle, attachTrailer, detachTrailer, sellTrailer } from './fleet.js';
 import { saveNow, resetGame, loadGame } from './persistence.js';
 import { settings, setSetting, resetSettings } from './settings.js';
 import { BANKS, takeLoan, repayLoan, quote } from './bank.js';
 import { hireCandidate, refuseCandidate, fireDriver, assignEnsemble, unassignEnsemble, driverPermit, driverEnsemble, ensembleCompatible, freeVehicles, freeTrailers, trailerInUse, ensembleTourNet } from './drivers.js';
 import { objectivesSummary } from './objectives.js';
+import { NATIONAL_ZONE, ZONES, canOpenHub, canUnlockZone, reputationOf, zoneById } from './network.js';
 import {
   renderMail, renderBank, renderBankSimulator, renderStats, renderObjectivesPage,
-  renderAccount, renderRanking, renderMarket, renderSettingsPage, renderShop, renderOperations, COIN_PACKS
+  renderAccount, renderRanking, renderMarket, renderSettingsPage, renderShop, renderOperations,
+  renderNetwork, COIN_PACKS
 } from './pages.js';
 import { addTransaction } from './finance.js';
 
@@ -302,13 +304,14 @@ const VIEW_META = {
   compte: ['Compte', 'Profil, entreprise et achats'],
   classement: ['Classement', 'Saison 1 des transporteurs'],
   exploitation: ['Exploitation', 'Chauffeurs, tracteurs et remorques'],
+  reseau: ['Réseau', 'Autorisations, réputation et agences'],
   boutique: ['Boutique', 'Échangez vos pièces'],
   marche: ['Marché', 'Carburant et cours du fret'],
   parametres: ['Paramètres', 'Sauvegarde, affichage et préférences']
 };
 
 /* Les écrans accessibles depuis le hub « Plus » gardent son onglet actif. */
-const PLUS_SPACE = ['plus', 'banque', 'statistiques', 'objectifs', 'exploitation', 'compte', 'classement', 'boutique', 'marche', 'parametres'];
+const PLUS_SPACE = ['plus', 'banque', 'statistiques', 'objectifs', 'exploitation', 'reseau', 'compte', 'classement', 'boutique', 'marche', 'parametres'];
 
 const icon = (name, cls = 'w-4 h-4') => `<i data-lucide="${name}" class="${cls}"></i>`;
 
@@ -391,7 +394,7 @@ export function showView(name) {
   const heading = document.getElementById('pageHeading');
   if (heading) heading.classList.toggle('hidden', name === 'flotte');
   const pageDate = document.getElementById('pageDate');
-  const noDate = ['mail', 'plus', 'banque', 'statistiques', 'objectifs', 'compte', 'classement', 'boutique', 'marche', 'parametres'];
+  const noDate = ['mail', 'plus', 'banque', 'statistiques', 'objectifs', 'reseau', 'compte', 'classement', 'boutique', 'marche', 'parametres'];
   if (pageDate) pageDate.classList.toggle('hidden', noDate.includes(name));
 
   if (name === 'carte') {
@@ -507,7 +510,7 @@ function renderMissionActive(host) {
           <div class="min-w-0">
             <p class="text-[9px] font-bold uppercase tracking-wider text-slate-500">${offer.shipper}${offer.shipperSector ? ` · ${offer.shipperSector}` : ''}</p>
             <p class="text-[16px] font-semibold text-slate-900 mt-0.5 inline-flex items-center gap-1.5 flex-wrap">${cityFlagByName(offer.fromName, 12)}<span>${offer.fromName}</span><span class="text-slate-400">→</span>${cityFlagByName(offer.toName, 12)}<span>${offer.toName}</span></p>
-            <p class="text-[10px] text-slate-500 mt-0.5">${offer.productName || offer.cargoLabel} · ${formatTonnes(offer.weightKg)} · ${formatKm(offer.distanceKm)}</p>
+            <p class="text-[10px] text-slate-500 mt-0.5">${offer.productName || offer.cargoLabel}${offer.zoneLabel ? ` · ${offer.zoneLabel}` : ''} · ${formatTonnes(offer.weightKg)} · ${formatKm(offer.distanceKm)}</p>
           </div>
         </div>
         <div class="text-right shrink-0">
@@ -1404,10 +1407,25 @@ export function renderPlus() {
     next.classList.toggle('hidden', !summary.next);
   }
 
+  const zones = (S.company && S.company.zones) || [NATIONAL_ZONE];
+  const networkBadge = document.getElementById('plus-network-badge');
+  if (networkBadge) networkBadge.textContent = `${zones.length}/${ZONES.length}`;
+  const networkNext = document.getElementById('plus-network-next');
+  if (networkNext) {
+    const nextZone = ZONES
+      .filter(zone => zone.id !== NATIONAL_ZONE && !zones.includes(zone.id))
+      .sort((a, b) => a.order - b.order)[0];
+    networkNext.textContent = nextZone
+      ? `Prochaine zone : ${nextZone.shortLabel} · réputation ${Math.round(reputationOf(S.company))}/100`
+      : 'Toutes les autorisations sont ouvertes';
+    networkNext.classList.remove('hidden');
+  }
+
   if (S.view === 'banque') renderBank();
   if (S.view === 'statistiques') renderStats();
   if (S.view === 'objectifs') renderObjectivesPage();
   if (S.view === 'exploitation') renderOperations();
+  if (S.view === 'reseau') renderNetwork();
   if (S.view === 'compte') renderAccount();
   if (S.view === 'classement') renderRanking();
   if (S.view === 'marche') renderMarket();
@@ -1680,6 +1698,59 @@ const ACTIONS = {
     ]
   }),
   'save-now': () => saveNow(),
+  'network-unlock': (el) => {
+    const zone = zoneById(el.dataset.zone);
+    if (!zone) return;
+    const check = canUnlockZone(S.company, zone.id, S.totals, S.money);
+    if (!check.ok) {
+      toast(check.reasons[0] || 'Conditions non remplies.', { icon: 'lock', tone: 'amber' });
+      return;
+    }
+    addTransaction(`Autorisation ${zone.label}`, -zone.cost, { icon: 'globe-2' });
+    S.company.zones = [...new Set([...(S.company.zones || [NATIONAL_ZONE]), zone.id])];
+    notify(
+      'Nouvelle autorisation',
+      `${zone.label} ouverte : ${zone.countries.length} pays accessibles.`,
+      'fleet'
+    );
+    toast(`${zone.shortLabel} ouverte · ${formatMoney(zone.cost)}`, { icon: 'globe-2', tone: 'green' });
+    if (S.truck && S.truck.city) {
+      S.offers = [];
+      generateOffers(S.truck.city);
+    }
+    renderPlus();
+    renderIcons();
+  },
+  'network-open-hub': () => {
+    const cityName = S.truck && S.truck.city;
+    const check = canOpenHub(S.company, cityName, S.money, cityName, S.company && S.company.continent);
+    if (!check.ok) {
+      toast(check.reason || 'Ouverture impossible.', { icon: 'alert-triangle', tone: 'amber' });
+      return;
+    }
+    confirmAction({
+      title: 'Ouvrir une agence',
+      message: `Ouvrir une agence à ${cityName} pour ${formatMoney(check.cost)} ? Elle augmentera les tarifs des contrats au départ de cette ville de 8 %.`,
+      confirmLabel: 'Ouvrir l’agence',
+      onConfirm: () => {
+        const verify = canOpenHub(S.company, cityName, S.money, cityName, S.company && S.company.continent);
+        if (!verify.ok) {
+          toast(verify.reason || 'Ouverture impossible.', { icon: 'alert-triangle', tone: 'amber' });
+          return;
+        }
+        addTransaction(`Agence de ${cityName}`, -verify.cost, { icon: 'building-2' });
+        S.company.hubs = [...new Set([...(S.company.hubs || []), cityName])];
+        notify('Nouvelle agence', `Votre réseau s’étend à ${cityName}.`, 'fleet');
+        toast(`Agence ouverte à ${cityName}`, { icon: 'building-2', tone: 'green' });
+        if (S.truck && S.truck.city) {
+          S.offers = [];
+          generateOffers(S.truck.city);
+        }
+        renderPlus();
+        renderIcons();
+      }
+    });
+  },
   'mail-folder': (el) => {
     S.mailFolder = el.dataset.folder;
     S.mailSelectedId = null;

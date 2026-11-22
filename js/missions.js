@@ -7,6 +7,11 @@ import { S } from './store.js';
 import { citiesOf } from './continents.js';
 import { CARGO_TYPES, PRODUCTS, ECONOMY, VAN_DISTANCE_BANDS, FOURGON_DISTANCE_BANDS, TRACTOR_DISTANCE_BANDS, BENNE_DISTANCE_BANDS, FRIGO_DISTANCE_BANDS, BETAILLERE_DISTANCE_BANDS, CITERNE_DISTANCE_BANDS, TRUCK_MODEL } from './data.js';
 import { pickShipperFor, sectorOf } from './shippers.js';
+import {
+  NATIONAL_ZONE, addReputation, availableCountries, countryOfCity, deliveryReputationDelta,
+  hubBonus, reputationOf, reputationRateMultiplier, zoneBorderMinutes, zoneOfCountry,
+  zoneRateBonus
+} from './network.js';
 import { haversine, loadRoute } from './routing.js';
 import { addTransaction, estimateMissionCost, missionNet } from './finance.js';
 import { notify, toast, openModal } from './feedback.js';
@@ -99,9 +104,21 @@ function chooseDestination(from, used = new Set()) {
     if (!bands.length) bands = [{ min: 20, max: cap, weight: 1 }];
   }
 
-  const band = weightedPick(bands.map(item => ({ value: item, weight: item.weight })));
-  const pool = continentPool();
-  for (let attempt = 0; attempt < 120; attempt += 1) {
+  /* Le réseau limite les pays de destination. La réputation donne un peu
+     plus de poids aux longues distances sans jamais débloquer un pays. */
+  const allowed = availableCountries(S.company);
+  const continent = (S.company && S.company.continent) || 'europe';
+  const pool = continentPool().filter(city => allowed.has(countryOfCity(city.name, continent)));
+  if (!pool.length) return null;
+
+  const reputation = reputationOf(S.company);
+  const repFactor = (reputation - 50) / 100;
+  const weightedBands = bands.map(band => ({
+    value: band,
+    weight: Math.max(0.15, band.weight * (1 + repFactor * (band.min >= 900 ? 1.2 : 0.35)))
+  }));
+  const band = weightedPick(weightedBands);
+  for (let attempt = 0; attempt < 160; attempt += 1) {
     const candidate = pick(pool);
     if (!candidate || candidate.name === from.name || used.has(candidate.name)) continue;
     const distance = haversine(from.coords, candidate.coords) * 1.18;
@@ -173,7 +190,23 @@ function buildOffer(from, destination, index) {
           : family === 'betaillere' ? 1.4
             : family === 'citerne' ? 1.35
               : family === 'fourgon' ? 1.2 : 1.35;
-  const rate = ECONOMY.baseRatePerKm * rateMultiplier;
+
+  /* Destination nationale ou internationale : la zone débloquée, la
+     réputation et l'agence de départ influencent le tarif. */
+  const continent = (S.company && S.company.continent) || 'europe';
+  const homeCountry = (S.company && S.company.country) || countryOfCity(from.name, continent);
+  const toCountry = countryOfCity(destination.city.name, continent);
+  const international = !!(homeCountry && toCountry && toCountry !== homeCountry);
+  const zone = (international && zoneOfCountry(toCountry)) || null;
+  const zoneId = zone ? zone.id : NATIONAL_ZONE;
+  const zoneLabel = zone ? zone.label : 'Marché national';
+  const zoneBonus = zoneRateBonus(zoneId);
+  const agencyBonus = hubBonus(S.company, from.name);
+  const reputationBonus = reputationRateMultiplier(reputationOf(S.company));
+  const borderMinutes = international ? zoneBorderMinutes(zoneId) : 0;
+
+  const rate = ECONOMY.baseRatePerKm * rateMultiplier
+    * (1 + zoneBonus) * (1 + agencyBonus) * reputationBonus;
   const rawPrice = distanceKm * rate * weightFactor * cargo.multiplier * (product.value || 1) * distanceFactor;
   const minimum = spec.combo
     ? 300
@@ -189,7 +222,7 @@ function buildOffer(from, destination, index) {
   const travelMin = (distanceKm / spec.speedKmh) * 60;
   const urgent = cargo.id === 'express';
   const buffer = urgent ? 30 + Math.random() * 60 : 90 + Math.random() * 180;
-  const deadlineAt = S.gameMinutes + ECONOMY.loadingMinutes + travelMin + buffer;
+  const deadlineAt = S.gameMinutes + ECONOMY.loadingMinutes + travelMin + borderMinutes + buffer;
 
   let needs;
   if (spec.trailerType) needs = spec.trailerType;
@@ -211,7 +244,10 @@ function buildOffer(from, destination, index) {
   const productLabel = product.name.toLowerCase();
   const receivedAt = S.gameMinutes;
   const expiresAt = receivedAt + REQUEST_TTL_MIN + Math.random() * REQUEST_TTL_JITTER;
-  const message = `Bonjour ${companyName},\n\nNous souhaitons expédier ${weightLabel} de ${productLabel} de ${from.name} à ${destination.city.name}.\n\nEnlèvement souhaité avant ${formatGameDateTime(deadlineAt)}.\nNous vous proposons ${formatMoney(price)} pour ce transport.\n\nCordialement,\n${shipperName}\nService expéditions`;
+  const borderLine = international
+    ? `\nFormalités frontalières estimées : ${borderMinutes} min.`
+    : '';
+  const message = `Bonjour ${companyName},\n\nNous souhaitons expédier ${weightLabel} de ${productLabel} de ${from.name} à ${destination.city.name}.\n\nEnlèvement souhaité avant ${formatGameDateTime(deadlineAt)}.${borderLine}\nNous vous proposons ${formatMoney(price)} pour ce transport.\n\nCordialement,\n${shipperName}\nService expéditions`;
 
   return {
     id: uid(`offer${index}`),
@@ -219,6 +255,10 @@ function buildOffer(from, destination, index) {
     toName: destination.city.name,
     shipper: shipperName,
     shipperSector,
+    zoneId,
+    zoneLabel,
+    international,
+    borderMinutes,
     subject: `${weightLabel} de ${productLabel} — ${from.name} → ${destination.city.name}`,
     message,
     receivedAt,
@@ -493,6 +533,9 @@ export function completeMission() {
   S.truck.status = 'idle';
 
   const net = offer.price - penalty - costs.fuel - costs.tolls - costs.driver;
+  const reputationBefore = reputationOf(S.company);
+  const reputationDelta = deliveryReputationDelta(lateMinutes);
+  const reputationAfter = addReputation(S.company, reputationDelta);
   const record = {
     id: mission.id,
     fromName: offer.fromName,
@@ -505,6 +548,11 @@ export function completeMission() {
     penalty,
     net,
     lateMinutes,
+    reputationBefore,
+    reputationDelta,
+    reputationAfter,
+    zoneId: offer.zoneId || NATIONAL_ZONE,
+    zoneLabel: offer.zoneLabel || 'Marché national',
     arrivedAt: S.gameMinutes
   };
   S.history.unshift(record);
@@ -532,6 +580,8 @@ function showDeliverySummary(record, offer) {
   const late = record.lateMinutes > 0
     ? `<p class="text-[10px] font-semibold text-rose-600 mt-2">Livraison en retard de ${formatDuration(record.lateMinutes)} · pénalité ${formatMoney(record.penalty)}</p>`
     : `<p class="text-[10px] font-semibold text-emerald-700 mt-2">Livraison dans les délais.</p>`;
+  const reputation = Number(record.reputationDelta) || 0;
+  const reputationLine = `<div class="kv"><dt>Réputation</dt><dd class="${reputation >= 0 ? 'pos' : 'neg'}">${reputation >= 0 ? '+' : '−'}${Math.abs(reputation).toFixed(1)} · ${Math.round(record.reputationAfter || 0)}/100</dd></div>`;
   const image = productImage(offer.productName);
 
   openModal({
@@ -553,7 +603,9 @@ function showDeliverySummary(record, offer) {
       <dl class="mt-3">
         <div class="kv"><dt>Marchandise</dt><dd class="flex items-center justify-end gap-2">${image ? `<img src="${image}" alt="" class="summary-thumb">` : ''}<span>${offer.productName || offer.cargoLabel}</span></dd></div>
         <div class="kv"><dt>Prix du fret</dt><dd class="pos">${formatMoney(record.price)}</dd></div>
+        <div class="kv"><dt>Zone</dt><dd>${record.zoneLabel || 'Marché national'}</dd></div>
         <div class="kv"><dt>Distance</dt><dd>${record.distanceKm.toLocaleString('fr-FR')} km</dd></div>
+        ${reputationLine}
         <div class="kv"><dt>${S.truck.energy === 'electric' ? 'Recharge' : 'Carburant'}</dt><dd class="neg">−${formatMoney(estimateMissionCost(offer).fuel)}</dd></div>
         <div class="kv"><dt>Péages + chauffeur</dt><dd class="neg">−${formatMoney(estimateMissionCost(offer).tolls + estimateMissionCost(offer).driver)}</dd></div>
         <div class="kv"><dt>Trésorerie</dt><dd>${formatMoney(S.money)}</dd></div>

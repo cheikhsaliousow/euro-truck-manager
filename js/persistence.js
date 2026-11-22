@@ -10,6 +10,7 @@ import { catchUpOffline, formatGameTime } from './clock.js';
 import { completeMission, ensureRequests, tickMissions } from './missions.js';
 import { toast } from './feedback.js';
 import { ensureCandidateFlow } from './drivers.js';
+import { normalizeCompanyNetwork } from './network.js';
 import { formatMoney } from './utils.js';
 
 const SAVE_PREFIX = 'etm.save.v1.slot';
@@ -133,6 +134,7 @@ export function loadGame(slot = S.activeSaveSlot) {
     const home = citiesOf(S.company.continent).find(city => city.name === S.company.homeCity);
     S.company.country = (home && home.country) || 'FR';
   }
+  normalizeCompanyNetwork(S.company);
   S.gameMinutes = Number(saved.gameMinutes) || 0;
   S.gameMsPerMinute = Number(saved.gameMsPerMinute) || 8571;
   S.speedFactor = Number(saved.speedFactor) || 1;

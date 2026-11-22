@@ -20,6 +20,7 @@ import { formatGameDate } from './clock.js';
 import { countryFlagSVG } from './country-flags.js';
 import { ensureCandidateFlow } from './drivers.js';
 import { ensureRequests } from './missions.js';
+import { NATIONAL_ZONE, normalizeCompanyNetwork } from './network.js';
 
 const form = {
   firstName: '',
@@ -435,8 +436,12 @@ function createCompany() {
     country: form.country,
     continent: 'europe',
     modeId: mode.id,
-    foundedAt: 0
+    foundedAt: 0,
+    reputation: 50,
+    zones: [NATIONAL_ZONE],
+    hubs: [form.homeCity]
   };
+  normalizeCompanyNetwork(S.company);
   S.money = BASE_MONEY;
   S.gameMinutes = 0;
   S.gameMsPerMinute = mode.msPerGameMinute;
