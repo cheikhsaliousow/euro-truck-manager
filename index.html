@@ -301,7 +301,7 @@
     <div class="page-bar">
       <div class="page-bar-group">
         <div class="seg" id="mission-tabs">
-          <button type="button" data-mtab="available" class="seg-btn is-on">Disponibles <span id="tab-count-available" class="seg-count">6</span></button>
+          <button type="button" data-mtab="available" class="seg-btn is-on">Bourse <span class="seg-count">0</span></button>
           <button type="button" data-mtab="active" class="seg-btn">En cours</button>
           <button type="button" data-mtab="history" class="seg-btn">Historique</button>
         </div>
@@ -311,15 +311,8 @@
       </button>
     </div>
 
-    <div class="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_400px] gap-3 items-start">
-      <div class="panel mission-panel overflow-hidden">
-        <div class="panel-head">
-          <p class="panel-title" id="missions-panel-title">Bourse de fret</p>
-          <p class="panel-sub" id="missions-panel-sub">Offres disponibles depuis votre position</p>
-        </div>
-        <div id="missions-list"></div>
-      </div>
-      <div class="panel mission-panel p-5" id="mission-detail"></div>
+    <div class="panel overflow-hidden" id="missions-panel">
+      <div id="missions-content"></div>
     </div>
   </section>
 

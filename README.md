@@ -82,8 +82,15 @@ python -m http.server 8080
   général, fragile, ADR, animaux vivants, hors gabarit), chacun avec sa
   vignette, son poids, son volume, son prix, son délai et sa pénalité. Les
   citernes ne reçoivent que des produits liquides.
+  Le menu **Missions** reprend la mise en page du **Planning** d'Euro Coach :
+  onglets Bourse / En cours / Historique, filtres (destination, marchandise,
+  tri), 4 tuiles de synthèse, tableau cliquable et fiche de l'offre dans une
+  fenêtre avec « Voir sur la carte ». L'onglet En cours affiche le journal de
+  mission (départ, chargement, route, livraison) et l'historique se filtre par
+  période et statut.
 - **Flotte** organisée comme Euro Coach Manager : onglets **Mes véhicules**,
-  **Acheter un véhicule** et **Remorques**, carrousel avec compteur, grande
+  **Acheter un véhicule** et **Acheter remorque**, interrupteur
+  **Camions / Remorques** dans le parc, carrousel avec compteur, grande
   vitrine photo, fiche technique complète (catégorie, marque, pays, classe,
   années, longueur, charge, capacité, batterie/réservoir, consommation,
   autonomie, recharge, puissance, entretien, prix). La boutique

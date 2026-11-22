@@ -772,3 +772,107 @@ body[data-background="mail"] #appBackground::after {
 
 #fleet-display .truck-photo.is-current { z-index: 3; }
 
+
+/* ── Missions : rendu « Planification » ── */
+.mission-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  border-bottom: 1px solid #f1f5f9;
+  background: rgba(248, 250, 252, .55);
+}
+.mission-filter {
+  background: #fff;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  padding: 6px 8px;
+  font-size: 10px;
+  color: #475569;
+  outline: none;
+  max-width: 190px;
+}
+.mission-filter:focus { border-color: #94a3b8; }
+.mission-filter-reset {
+  padding: 6px 8px;
+  border-radius: 6px;
+  font-size: 10px;
+  font-weight: 600;
+  color: #475569;
+  background: transparent;
+}
+.mission-filter-reset:hover { background: #fff; color: #0f172a; }
+
+.mission-table-head,
+.mission-table-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) 70px 76px 140px 118px 20px;
+  gap: 10px;
+  align-items: center;
+  padding: 10px 16px;
+}
+.mission-table-head {
+  background: #f8fafc;
+  font-size: 9px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: .06em;
+  color: #64748b;
+}
+.mission-table-head--history,
+.mission-table-row--history {
+  grid-template-columns: 92px minmax(0, 1.4fr) minmax(0, 1fr) 86px 100px 110px 22px;
+}
+.mission-table-row {
+  width: 100%;
+  text-align: left;
+  border-bottom: 1px solid #f1f4f7;
+  background: #fff;
+  transition: background .15s;
+}
+.mission-table-row:hover { background: #f8fafc; }
+.mission-table-row:last-child { border-bottom: 0; }
+.mt-route, .mt-eta, .mt-price, .mt-date { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.mt-cities { font-size: 11.5px; font-weight: 600; color: #0f172a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mt-cities svg { color: #94a3b8; }
+.mt-sub, .mt-price small, .mt-date small { font-size: 9px; color: #94a3b8; }
+.mt-cargo .chip { font-size: 9px; }
+.mt-charge, .mt-distance, .mt-eta > span:first-child { font-size: 10.5px; color: #475569; }
+.mt-price { text-align: right; }
+.mt-price b { font-size: 12px; color: #047857; }
+.mt-price.text-rose-700 b { color: #be123c; }
+.mt-chevron { color: #cbd5e1; display: flex; justify-content: flex-end; }
+.mission-table-row:hover .mt-chevron { color: #0f172a; }
+
+@media (max-width: 767px) {
+  .mission-table-head { display: none; }
+  .mission-table-row, .mission-table-row--history {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 10px;
+    padding: 11px 14px;
+  }
+  .mt-route, .mt-date { flex: 1 1 60%; order: 1; }
+  .mt-cities { white-space: normal; }
+  .mt-price { order: 2; margin-left: auto; }
+  .mt-cargo, .mt-distance, .mt-eta { order: 3; display: flex; font-size: 10px; }
+  .mt-charge, .mt-chevron { display: none; }
+  .mt-eta { flex-direction: row; align-items: center; gap: 6px; }
+}
+
+/* Journal de la mission en cours */
+.mission-journal { padding: 16px; }
+.mission-steps { display: flex; flex-direction: column; gap: 9px; margin-top: 14px; }
+.mission-step { display: flex; gap: 10px; align-items: flex-start; }
+.mission-step-dot {
+  width: 19px; height: 19px; border-radius: 50%;
+  border: 2px solid #e2e8f0; background: #fff; color: #94a3b8;
+  display: grid; place-items: center; flex: none;
+}
+.mission-step p { font-size: 11px; font-weight: 600; color: #0f172a; line-height: 1.2; }
+.mission-step span { font-size: 9px; color: #64748b; }
+.mission-step.is-done .mission-step-dot { background: #0f172a; border-color: #0f172a; color: #fff; }
+.mission-step.is-current .mission-step-dot { background: #fffbeb; border-color: #f59e0b; color: #b45309; }
+

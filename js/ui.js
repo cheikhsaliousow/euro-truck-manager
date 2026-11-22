@@ -11,7 +11,7 @@ import {
   speedLabel, updateClockUI
 } from './clock.js';
 import {
-  acceptOffer, missionProgress, missionNetEstimate, refreshOffers, selectedOffer
+  acceptOffer, missionProgress, missionNetEstimate, refreshOffers
 } from './missions.js';
 import {
   formatDuration, formatKm, formatMoney, formatSignedMoney, formatTonnes, formatVolume,
@@ -134,11 +134,6 @@ export function shopList() {
 export function trailerShopList() {
   return VEHICLES.filter(vehicle => vehicle.kind === 'trailer')
     .sort((a, b) => (Number(a.price) || 0) - (Number(b.price) || 0));
-}
-
-function currentTrailerList() {
-  const park = S.trailers || [];
-  return (S.trailerShop || !park.length) ? trailerShopList() : park;
 }
 
 const VIEW_META = {
@@ -289,94 +284,286 @@ function tabButton(tab, label, count) {
   </button>`;
 }
 
+function deadlineLabel(at) {
+  const day = Math.floor(Number(at) / 1440);
+  const today = Math.floor(S.gameMinutes / 1440);
+  const time = formatGameTime(at);
+  if (day === today) return `Aujourd’hui · ${time}`;
+  if (day === today + 1) return `Demain · ${time}`;
+  return `${formatGameDateCompact(at)} · ${time}`;
+}
+
+function offerNet(offer) {
+  return missionNetEstimate(offer).net;
+}
+
+function filteredOffers() {
+  let list = Array.from(S.offers || []);
+  if (S.offerDest) list = list.filter(offer => offer.toName === S.offerDest);
+  if (S.offerCargo) list = list.filter(offer => (offer.productName || offer.cargoLabel) === S.offerCargo);
+  const sort = S.offerSort || 'net';
+  return list.sort((a, b) => {
+    if (sort === 'distance') return a.distanceKm - b.distanceKm;
+    if (sort === 'price') return b.price - a.price;
+    if (sort === 'rate') return (b.price / Math.max(1, b.distanceKm)) - (a.price / Math.max(1, a.distanceKm));
+    return offerNet(b) - offerNet(a);
+  });
+}
+
+function missionKpi(label, value, tone = 'text-slate-900') {
+  return `<div class="stat-tile"><p class="stat-label">${label}</p><p class="stat-value ${tone}">${value}</p></div>`;
+}
+
 export function renderMissions() {
   const tabs = document.getElementById('mission-tabs');
   if (tabs) {
     tabs.innerHTML = [
-      tabButton('available', 'Disponibles', S.offers.length),
+      tabButton('available', 'Bourse', (S.offers || []).length),
       tabButton('active', 'En cours', S.mission ? 1 : 0),
-      tabButton('history', 'Historique', S.history.length)
+      tabButton('history', 'Historique', (S.history || []).length)
     ].join('');
   }
 
-  const list = document.getElementById('missions-list');
-  const detail = document.getElementById('mission-detail');
-  if (!list || !detail) return;
+  const host = document.getElementById('missions-content');
+  if (!host) return;
 
-  /* Sans véhicule, la bourse de fret reste fermée. */
-  if (!S.truck && S.missionTab === 'available') {
-    list.innerHTML = emptyState('truck', 'Aucun véhicule. Achetez un camion dans Flotte pour accéder aux offres.');
-    detail.innerHTML = `
-      <div class="p-5 text-center">
-        <p class="text-[12px] font-semibold text-slate-900">Commencez par un véhicule</p>
-        <p class="text-[10px] text-slate-500 mt-1">La bourse de fret s’ouvrira dès votre premier achat.</p>
-        <button type="button" data-view="flotte" class="btn-dark mt-4">Ouvrir la flotte</button>
-      </div>`;
-    renderIcons();
-    return;
-  }
-
-  if (S.missionTab === 'available') {
-    if (!S.offers.length) {
-      list.innerHTML = emptyState('package', S.mission
-        ? 'Votre véhicule est en mission. De nouvelles offres arriveront à la livraison.'
-        : 'Aucune offre pour le moment. Actualisez la bourse de fret.');
-      detail.innerHTML = S.mission ? activeMissionDetail() : emptyState('handshake', 'Sélectionnez une offre pour voir son détail.');
-    } else {
-      if (!S.offers.some(offer => offer.id === S.selectedOfferId)) S.selectedOfferId = S.offers[0].id;
-      list.innerHTML = S.offers.map(offerRow).join('');
-      detail.innerHTML = offerDetail(selectedOffer());
-    }
-  } else if (S.missionTab === 'active') {
-    list.innerHTML = S.mission ? activeMissionRow() : emptyState('route', 'Aucune mission en cours.');
-    detail.innerHTML = S.mission ? activeMissionDetail() : emptyState('clipboard-list', 'Acceptez une offre pour démarrer un trajet.');
-  } else {
-    list.innerHTML = S.history.length
-      ? S.history.map(historyRow).join('')
-      : emptyState('history', 'Aucune livraison effectuée pour le moment.');
-    detail.innerHTML = S.history.length ? historyDetail(S.history[0]) : emptyState('truck', 'Votre première livraison apparaîtra ici.');
-  }
+  if (S.missionTab === 'active') renderMissionActive(host);
+  else if (S.missionTab === 'history') renderMissionHistory(host);
+  else renderMissionOffers(host);
 
   renderIcons();
 }
 
-function emptyState(iconName, text) {
-  return `<div class="empty-state">${icon(iconName, 'w-5 h-5 mx-auto mb-2')}<p>${text}</p></div>`;
+function renderMissionOffers(host) {
+  if (!S.truck) {
+    host.innerHTML = `
+      <div class="panel-head">
+        <p class="panel-title">Bourse de fret</p>
+        <p class="panel-sub">Aucun véhicule</p>
+      </div>
+      ${emptyState('truck', 'Achetez un camion dans Flotte pour accéder aux offres.')}
+      <div class="p-4 pt-0 text-center">
+        <button type="button" data-view="flotte" class="btn-dark">Ouvrir la flotte</button>
+      </div>`;
+    return;
+  }
+
+  const offers = Array.from(S.offers || []);
+  const list = filteredOffers();
+  const destinations = Array.from(new Set(offers.map(offer => offer.toName))).sort((a, b) => a.localeCompare(b, 'fr'));
+  const cargos = Array.from(new Set(offers.map(offer => offer.productName || offer.cargoLabel))).sort((a, b) => a.localeCompare(b, 'fr'));
+  const best = offers.length ? Math.max(...offers.map(offer => offerNet(offer))) : 0;
+  const avgPrice = offers.length ? Math.round(offers.reduce((sum, offer) => sum + offer.price, 0) / offers.length) : 0;
+  const avgKm = offers.length ? Math.round(offers.reduce((sum, offer) => sum + offer.distanceKm, 0) / offers.length) : 0;
+
+  host.innerHTML = `
+    <div class="panel-head">
+      <p class="panel-title">Bourse de fret</p>
+      <p class="panel-sub">${offers.length} offre${offers.length > 1 ? 's' : ''} depuis ${S.truck.city} · ${formatGameDate()}</p>
+    </div>
+
+    <div class="grid grid-cols-2 sm:grid-cols-4 border-b border-slate-100">
+      ${missionKpi('Offres', String(list.length))}
+      ${missionKpi('Meilleure offre', offers.length ? formatSignedMoney(best) : '—', 'text-emerald-700')}
+      ${missionKpi('Prix moyen', offers.length ? formatMoney(avgPrice) : '—')}
+      ${missionKpi('Distance moyenne', offers.length ? formatKm(avgKm) : '—')}
+    </div>
+
+    <div class="mission-toolbar">
+      <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5 text-slate-500"></i>
+      <select data-action="offer-filter" data-field="dest" data-action-on="change" class="mission-filter">
+        <option value="">Toutes les destinations</option>
+        ${destinations.map(name => `<option value="${name}" ${S.offerDest === name ? 'selected' : ''}>${name}</option>`).join('')}
+      </select>
+      <select data-action="offer-filter" data-field="cargo" data-action-on="change" class="mission-filter">
+        <option value="">Toutes les marchandises</option>
+        ${cargos.map(name => `<option value="${name}" ${S.offerCargo === name ? 'selected' : ''}>${name}</option>`).join('')}
+      </select>
+      <select data-action="offer-filter" data-field="sort" data-action-on="change" class="mission-filter">
+        <option value="net" ${S.offerSort === 'net' ? 'selected' : ''}>Tri : meilleur net</option>
+        <option value="price" ${S.offerSort === 'price' ? 'selected' : ''}>Tri : prix</option>
+        <option value="distance" ${S.offerSort === 'distance' ? 'selected' : ''}>Tri : distance</option>
+        <option value="rate" ${S.offerSort === 'rate' ? 'selected' : ''}>Tri : €/km</option>
+      </select>
+      <button type="button" data-action="offers-reset" class="mission-filter-reset">Réinitialiser</button>
+      <span class="ml-auto text-[9px] font-medium text-slate-500">${list.length} résultat${list.length > 1 ? 's' : ''}</span>
+    </div>
+
+    ${list.length ? `
+      <div class="mission-table-head">
+        <span>Trajet</span><span>Marchandise</span><span>Charge</span><span>Distance</span><span>Échéance</span><span class="text-right">Prix net</span><span></span>
+      </div>
+      <div>
+        ${list.map(offer => {
+          const net = missionNetEstimate(offer);
+          const remaining = Math.max(0, offer.deadlineAt - S.gameMinutes);
+          const urgent = remaining <= 120;
+          return `
+            <button type="button" class="mission-table-row" data-action="offer-open" data-id="${offer.id}">
+              <span class="mt-route">
+                <span class="mt-cities">${offer.fromName} ${icon('arrow-right', 'w-3 h-3 inline-block')} ${offer.toName}</span>
+                <span class="mt-sub">${offer.shipper}</span>
+              </span>
+              <span class="mt-cargo"><span class="chip ${cargoChipClass(offer.cargoId)} chip--product">${offer.productName || offer.cargoLabel}</span></span>
+              <span class="mt-charge">${formatTonnes(offer.weightKg)}</span>
+              <span class="mt-distance">${formatKm(offer.distanceKm)}</span>
+              <span class="mt-eta">
+                <span>${deadlineLabel(offer.deadlineAt)}</span>
+                ${urgent ? '<span class="chip chip--rose">Urgent</span>' : ''}
+              </span>
+              <span class="mt-price"><b>${formatSignedMoney(net.net)}</b><small>${formatMoney(offer.price)} brut</small></span>
+              <span class="mt-chevron">${icon('chevron-right', 'w-4 h-4')}</span>
+            </button>`;
+        }).join('')}
+      </div>`
+      : emptyState('package', offers.length
+        ? 'Aucune offre ne correspond aux filtres.'
+        : 'Aucune offre pour le moment. Actualisez la bourse de fret.')}`;
 }
 
-function offerRow(offer) {
+function renderMissionActive(host) {
+  const mission = S.mission;
+  if (!mission) {
+    host.innerHTML = `
+      <div class="panel-head">
+        <p class="panel-title">Mission en cours</p>
+        <p class="panel-sub">Journal de la journée</p>
+      </div>
+      ${emptyState('route', 'Aucune mission en cours. Choisissez une offre dans la bourse de fret.')}
+      <div class="p-4 pt-0 text-center">
+        <button type="button" data-mtab="available" class="btn-dark">Ouvrir la bourse de fret</button>
+      </div>`;
+    return;
+  }
+
+  const offer = mission.offer;
+  const ratio = Math.round(missionProgress() * 100);
+  const remainingMin = Math.max(0, mission.arriveAt - S.gameMinutes);
+  const remainingKm = Math.max(0, Math.round(offer.distanceKm * (1 - ratio / 100)));
   const net = missionNetEstimate(offer);
-  const selected = S.selectedOfferId === offer.id;
-  return `
-    <button type="button" class="mission-row ${selected ? 'is-active' : ''}" data-action="offer-select" data-id="${offer.id}">
-      <div class="mission-row-top">
-        ${productThumb(offer)}
-        <div class="min-w-0 flex-1">
-          <div class="mission-route">
-            <span>${offer.fromName}</span>
-            <span class="arrow">${icon('arrow-right', 'w-3 h-3')}</span>
-            <span>${offer.toName}</span>
-          </div>
-          <div class="mission-meta">
-            <span>${formatKm(offer.distanceKm)}</span>
-            <span class="dot"></span>
-            <span>${formatTonnes(offer.weightKg)}</span>
-            <span class="dot"></span>
-            <span>${formatVolume(offer.volumeM3)}</span>
-            <span class="dot"></span>
-            <span>${offer.shipper}</span>
-          </div>
-          <div class="mt-1.5 flex flex-wrap gap-1">
-            <span class="chip ${cargoChipClass(offer.cargoId)} chip--product">${offer.productName || offer.cargoLabel}</span>
-            <span class="chip chip--date">Avant ${formatGameDateCompact(offer.deadlineAt)} · ${formatGameTime(offer.deadlineAt)}</span>
+  const loadingDone = S.gameMinutes >= mission.departAt;
+  const driving = mission.phase === 'driving';
+
+  host.innerHTML = `
+    <div class="panel-head">
+      <p class="panel-title">Mission en cours</p>
+      <p class="panel-sub">${formatGameDate()} · chargement puis livraison</p>
+    </div>
+
+    <div class="mission-journal">
+      <div class="flex flex-wrap items-start justify-between gap-3">
+        <div class="flex items-start gap-3 min-w-0">
+          ${productThumb(offer, 'lg')}
+          <div class="min-w-0">
+            <p class="text-[9px] font-bold uppercase tracking-wider text-slate-500">${offer.shipper}</p>
+            <p class="text-[16px] font-semibold text-slate-900 mt-0.5">${offer.fromName} → ${offer.toName}</p>
+            <p class="text-[10px] text-slate-500 mt-0.5">${offer.productName || offer.cargoLabel} · ${formatTonnes(offer.weightKg)} · ${formatKm(offer.distanceKm)}</p>
           </div>
         </div>
-        <div class="mission-price">
-          ${formatMoney(offer.price)}
-          <small>${round(net.net / Math.max(1, offer.distanceKm), 2).toFixed(2)} €/km net</small>
+        <div class="text-right shrink-0">
+          <span class="chip ${mission.phase === 'loading' ? 'chip--amber' : 'chip--green'}">${mission.phase === 'loading' ? 'Chargement' : 'En route'}</span>
+          <p class="text-[18px] font-extrabold text-emerald-700 tabular-nums leading-none mt-2">${formatMoney(offer.price)}</p>
         </div>
       </div>
-    </button>`;
+
+      <div class="mt-4">
+        <div class="flex items-center justify-between text-[10px] text-slate-500">
+          <span>Progression</span><b class="text-slate-900" id="mission-pct">${ratio} %</b>
+        </div>
+        <div class="gauge mt-1.5"><span id="mission-progress-bar" style="width:${ratio}%"></span></div>
+        <div class="flex items-center justify-between mt-2 text-[10px] text-slate-500">
+          <span>Temps restant</span><b class="text-slate-900" id="mission-eta">${formatDuration(remainingMin)}</b>
+        </div>
+      </div>
+
+      <ol class="mission-steps">
+        <li class="mission-step is-done">
+          <span class="mission-step-dot">${icon('check', 'w-3 h-3')}</span>
+          <div><p>Départ</p><span>${formatGameDateTime(mission.startedAt)}</span></div>
+        </li>
+        <li class="mission-step ${loadingDone ? 'is-done' : 'is-current'}">
+          <span class="mission-step-dot">${loadingDone ? icon('check', 'w-3 h-3') : icon('package', 'w-3 h-3')}</span>
+          <div><p>Chargement</p><span>Fin ${formatGameDateTime(mission.departAt)}</span></div>
+        </li>
+        <li class="mission-step ${driving ? 'is-current' : ''}">
+          <span class="mission-step-dot">${icon('truck', 'w-3 h-3')}</span>
+          <div><p>En route</p><span>${driving ? `${ratio} % · ${formatKm(remainingKm)} restants` : 'Départ à ' + formatGameDateTime(mission.departAt)}</span></div>
+        </li>
+        <li class="mission-step">
+          <span class="mission-step-dot">${icon('flag', 'w-3 h-3')}</span>
+          <div><p>Livraison avant</p><span>${formatGameDateTime(offer.deadlineAt)}</span></div>
+        </li>
+      </ol>
+
+      <div class="grid grid-cols-2 sm:grid-cols-4 border-t border-slate-100 mt-4">
+        ${missionKpi('Arrivée estimée', formatGameTime(mission.arriveAt))}
+        ${missionKpi('Distance restante', formatKm(remainingKm))}
+        ${missionKpi('Net estimé', formatSignedMoney(net.net), net.net >= 0 ? 'text-emerald-700' : 'text-rose-700')}
+        ${missionKpi('Échéance', formatGameTime(offer.deadlineAt))}
+      </div>
+
+      <div class="flex flex-wrap gap-2 p-4">
+        <button type="button" class="btn-dark" data-action="focus-mission">${icon('map', 'w-4 h-4')} Voir sur la carte</button>
+        <button type="button" class="btn-light" data-action="mission-open">Détail de la mission</button>
+      </div>
+    </div>`;
+}
+
+function renderMissionHistory(host) {
+  const all = Array.isArray(S.history) ? S.history : [];
+  const period = Number(S.histPeriod) || 0;
+  const from = period ? S.gameMinutes - period * 1440 : 0;
+  let records = all.filter(record => Number(record.arrivedAt) >= from);
+  if (S.histStatus === 'late') records = records.filter(record => Number(record.lateMinutes) > 0);
+  if (S.histStatus === 'ontime') records = records.filter(record => !(Number(record.lateMinutes) > 0));
+
+  const totalNet = records.reduce((sum, record) => sum + (Number(record.net) || 0), 0);
+  const totalKm = records.reduce((sum, record) => sum + (Number(record.distanceKm) || 0), 0);
+
+  host.innerHTML = `
+    <div class="panel-head">
+      <p class="panel-title">Historique des livraisons</p>
+      <p class="panel-sub">${records.length} livraison${records.length > 1 ? 's' : ''} · ${formatKm(totalKm)} · net ${formatSignedMoney(totalNet)}</p>
+    </div>
+
+    <div class="mission-toolbar">
+      <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5 text-slate-500"></i>
+      <select data-action="history-filter" data-field="period" data-action-on="change" class="mission-filter">
+        <option value="1" ${period === 1 ? 'selected' : ''}>Aujourd’hui</option>
+        <option value="7" ${period === 7 ? 'selected' : ''}>7 derniers jours</option>
+        <option value="30" ${period === 30 ? 'selected' : ''}>30 derniers jours</option>
+        <option value="0" ${period === 0 ? 'selected' : ''}>Tout l’historique</option>
+      </select>
+      <select data-action="history-filter" data-field="status" data-action-on="change" class="mission-filter">
+        <option value="" ${!S.histStatus ? 'selected' : ''}>Tous les statuts</option>
+        <option value="ontime" ${S.histStatus === 'ontime' ? 'selected' : ''}>À l’heure</option>
+        <option value="late" ${S.histStatus === 'late' ? 'selected' : ''}>En retard</option>
+      </select>
+      <button type="button" data-action="history-reset" class="mission-filter-reset">Réinitialiser</button>
+      <span class="ml-auto text-[9px] font-medium text-slate-500">${records.length} résultat${records.length > 1 ? 's' : ''}</span>
+    </div>
+
+    ${records.length ? `
+      <div class="mission-table-head mission-table-head--history">
+        <span>Date</span><span>Trajet</span><span>Marchandise</span><span>Distance</span><span>Retard</span><span class="text-right">Net</span><span></span>
+      </div>
+      <div>
+        ${records.map(record => `
+          <button type="button" class="mission-table-row mission-table-row--history" data-action="history-open" data-id="${record.id}">
+            <span class="mt-date">${formatGameDateCompact(record.arrivedAt)}<small>${formatGameTime(record.arrivedAt)}</small></span>
+            <span class="mt-route"><span class="mt-cities">${record.fromName} ${icon('arrow-right', 'w-3 h-3 inline-block')} ${record.toName}</span></span>
+            <span class="mt-cargo"><span class="chip chip--product">${record.productName || record.cargoLabel}</span></span>
+            <span class="mt-distance">${formatKm(record.distanceKm)}</span>
+            <span class="mt-eta">${Number(record.lateMinutes) > 0 ? `<span class="chip chip--rose">${formatDuration(record.lateMinutes)}</span>` : '<span class="chip chip--green">À l’heure</span>'}</span>
+            <span class="mt-price ${record.net >= 0 ? '' : 'text-rose-700'}"><b>${formatSignedMoney(record.net)}</b><small>net</small></span>
+            <span class="mt-chevron">${icon('chevron-right', 'w-4 h-4')}</span>
+          </button>`).join('')}
+      </div>`
+      : emptyState('history', all.length ? 'Aucune livraison sur cette période.' : 'Aucune livraison effectuée pour le moment.')}`;
+}
+
+function emptyState(iconName, text) {
+  return `<div class="empty-state">${icon(iconName, 'w-5 h-5 mx-auto mb-2')}<p>${text}</p></div>`;
 }
 
 function offerDetail(offer) {
@@ -435,33 +622,6 @@ function offerDetail(offer) {
     <p class="text-[9px] text-slate-400 mt-2 text-center">Chargement 30 min, puis trajet calculé sur le réseau routier.</p>`;
 }
 
-function activeMissionRow() {
-  const mission = S.mission;
-  const ratio = Math.round(missionProgress() * 100);
-  const phase = mission.phase === 'loading' ? 'Chargement' : 'En route';
-  return `
-    <div class="mission-row">
-      <div class="mission-row-top">
-        ${productThumb(mission.offer)}
-        <div class="min-w-0 flex-1">
-          <div class="mission-route">
-            <span>${mission.offer.fromName}</span>
-            <span class="arrow">${icon('arrow-right', 'w-3 h-3')}</span>
-            <span>${mission.offer.toName}</span>
-          </div>
-          <div class="mission-meta">
-            <span class="chip chip--amber">${phase}</span>
-            <span>${formatKm(mission.offer.distanceKm)}</span>
-            <span class="dot"></span>
-            <span>${mission.offer.productName || mission.offer.cargoLabel}</span>
-          </div>
-          <div class="gauge mt-2"><span style="width:${ratio}%"></span></div>
-        </div>
-        <div class="mission-price">${ratio} %<small>${formatMoney(mission.offer.price)}</small></div>
-      </div>
-    </div>`;
-}
-
 function activeMissionDetail() {
   const mission = S.mission;
   if (!mission) return emptyState('route', 'Aucune mission en cours.');
@@ -505,31 +665,6 @@ function activeMissionDetail() {
     <button type="button" class="btn-dark w-full mt-3" data-action="focus-mission">
       ${icon('map', 'w-4 h-4')} Voir le véhicule sur la carte
     </button>`;
-}
-
-function historyRow(record) {
-  return `
-    <div class="mission-row">
-      <div class="mission-row-top">
-        ${productThumb(record)}
-        <div class="min-w-0 flex-1">
-          <div class="mission-route">
-            <span>${record.fromName}</span>
-            <span class="arrow">${icon('arrow-right', 'w-3 h-3')}</span>
-            <span>${record.toName}</span>
-          </div>
-          <div class="mission-meta">
-            <span>${formatGameDateCompact(record.arrivedAt)} · ${formatGameTime(record.arrivedAt)}</span>
-            <span class="dot"></span>
-            <span>${formatKm(record.distanceKm)}</span>
-            <span class="dot"></span>
-            <span>${record.productName || record.cargoLabel}</span>
-            ${record.lateMinutes > 0 ? '<span class="chip chip--rose">Retard</span>' : '<span class="chip chip--green">À l’heure</span>'}
-          </div>
-        </div>
-        <div class="mission-price ${record.net >= 0 ? '' : 'text-rose-700'}">${formatSignedMoney(record.net)}<small>net</small></div>
-      </div>
-    </div>`;
 }
 
 function historyDetail(record) {
@@ -1317,15 +1452,93 @@ const ACTIONS = {
   'offer-select': (el) => {
     S.selectedOfferId = el.dataset.id;
     renderMissions();
+  },
+  'offer-open': (el) => {
+    const offer = (S.offers || []).find(item => item.id === el.dataset.id);
+    if (!offer) return;
+    S.selectedOfferId = offer.id;
     /* Précharge l'itinéraire : l'acceptation devient instantanée. */
-    const offer = selectedOffer();
     const from = currentCity();
-    const to = offer && S.continent && offer.toName
+    const to = offer.toName && S.continent
       ? S.continent.cities.find(city => city.name === offer.toName)
       : null;
     if (from && to) loadRoute(from, to, S.truck ? S.truck.speedKmh : 80).catch(() => {});
+    openModal({
+      title: `${offer.fromName} → ${offer.toName}`,
+      sub: `${offer.shipper} · ${offer.productName || offer.cargoLabel}`,
+      body: offerDetail(offer),
+      actions: [
+        {
+          label: 'Voir sur la carte',
+          className: 'btn-light',
+          onClick: () => {
+            showView('carte');
+            setTimeout(() => focusCity(offer.toName, 7), 160);
+          }
+        },
+        { label: 'Fermer', className: 'btn-light' }
+      ]
+    });
   },
-  'offer-accept': (el) => { acceptOffer(el.dataset.id); },
+  'offer-accept': (el) => {
+    closeModal();
+    const hadMission = !!S.mission;
+    acceptOffer(el.dataset.id).then(() => {
+      if (!hadMission && S.mission) {
+        S.missionTab = 'active';
+        renderAll();
+      }
+    });
+  },
+  'offer-filter': (el) => {
+    const field = el.dataset.field;
+    if (field === 'dest') S.offerDest = el.value;
+    if (field === 'cargo') S.offerCargo = el.value;
+    if (field === 'sort') S.offerSort = el.value;
+    renderMissions();
+  },
+  'offers-reset': () => {
+    S.offerDest = '';
+    S.offerCargo = '';
+    S.offerSort = 'net';
+    renderMissions();
+  },
+  'history-filter': (el) => {
+    if (el.dataset.field === 'period') S.histPeriod = Number(el.value) || 0;
+    else S.histStatus = el.value;
+    renderMissions();
+  },
+  'history-reset': () => {
+    S.histPeriod = 7;
+    S.histStatus = '';
+    renderMissions();
+  },
+  'mission-open': () => {
+    if (!S.mission) return;
+    openModal({
+      title: 'Mission en cours',
+      sub: `${S.mission.offer.fromName} → ${S.mission.offer.toName}`,
+      body: activeMissionDetail(),
+      actions: [
+        {
+          label: 'Voir sur la carte',
+          className: 'btn-dark',
+          onClick: () => { showView('carte'); setTimeout(focusMission, 160); }
+        },
+        { label: 'Fermer', className: 'btn-light' }
+      ]
+    });
+  },
+  'history-open': (el) => {
+    const record = (S.history || []).find(item => item.id === el.dataset.id);
+    if (!record) return;
+    openModal({
+      title: `${record.fromName} → ${record.toName}`,
+      sub: `${formatGameDate(record.arrivedAt)} · ${formatGameTime(record.arrivedAt)}`,
+      body: historyDetail(record),
+      actions: [{ label: 'Fermer', className: 'btn-light' }]
+    });
+  },
   'focus-mission': () => { showView('carte'); setTimeout(focusMission, 120); },
   'focus-truck': () => {
     showView('carte');
