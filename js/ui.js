@@ -5,10 +5,10 @@
 
 import { S } from './store.js';
 import { CONTINENTS, citiesOf } from './continents.js';
-import { START_MODES, BRANDS, VEHICLES, VEHICLE_FAMILIES, familyOf, photoOf, countryName } from './data.js';
+import { BRANDS, VEHICLES, VEHICLE_FAMILIES, familyOf, photoOf, countryName } from './data.js';
 import {
   formatGameDate, formatGameDateCompact, formatGameDateTime, formatGameTime,
-  speedLabel, updateClockUI
+  updateClockUI
 } from './clock.js';
 import {
   acceptOffer, cityByName, generateOffers, missionProgress, missionNetEstimate, refuseRequest

@@ -13,8 +13,6 @@ export const S = {
 
   /* Temps */
   gameMinutes: 0,
-  gameMsPerMinute: 8571,
-  speedFactor: 1,
   lastRealMs: Date.now(),
   lastSaveMs: Date.now(),
 

@@ -2048,37 +2048,6 @@ export const CARGO_TYPES = [
 /* ── Produits : catalogue complet (généré) ── */
 export { PRODUCTS } from './data-products.js';
 
-/* ── Modes de temps ── */
-export const START_MODES = [
-  {
-    id: 'rapide',
-    name: 'Rapide',
-    icon: 'zap',
-    color: '#047857',
-    bg: '#ecfdf5',
-    msPerGameMinute: 8571,
-    description: '1 heure réelle = 7 heures de jeu. Le rythme conseillé pour découvrir la gestion.'
-  },
-  {
-    id: 'realiste',
-    name: 'Réaliste',
-    icon: 'target',
-    color: '#1d4ed8',
-    bg: '#eff6ff',
-    msPerGameMinute: 60000,
-    description: '1 heure réelle = 1 heure de jeu. Une exploitation posée, à long terme.'
-  },
-  {
-    id: 'express',
-    name: 'Express',
-    icon: 'fast-forward',
-    color: '#b45309',
-    bg: '#fffbeb',
-    msPerGameMinute: 1500,
-    description: '1 heure réelle = 40 heures de jeu. Mode de test pour enchaîner les livraisons.'
-  }
-];
-
 /* ── Économie ── */
 export const ECONOMY = {
   fuelPrice: 1.78,          // €/L

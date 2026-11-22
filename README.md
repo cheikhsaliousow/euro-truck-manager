@@ -141,8 +141,8 @@ python -m http.server 8080
 - **Mission** : chargement → route → livraison. Le véhicule avance sur la carte
   en fonction de l'heure de jeu, pas image par image.
 - **Économie** : prix du fret, carburant, péages, chauffeur, pénalité de retard.
-- **Mode réaliste** : 1 heure réelle = 1 heure de jeu, comme Euro Coach
-  Manager. Le réglage n'est plus exposé dans les menus.
+- **Horloge réaliste fixe** : 1 heure réelle = 1 heure de jeu, comme Euro
+  Coach Manager. Aucun mode accéléré, aucun réglage de vitesse.
 - **Expéditeurs cohérents** : chaque entreprise possède un **secteur** et ne
   propose que les familles de produits de son métier. Le catalogue compte
   **71 entreprises** réparties en **44 secteurs** (primeur, laiterie,
@@ -209,7 +209,7 @@ js/
   app.js              point d'entrée
   store.js            état unique S
   clock.js            horloge de jeu (départ 1er janv. 2026, 06:00)
-  data.js             camion, catégories, économie, modes
+  data.js             camion, catégories, économie
   data-products.js    catalogue des 197 produits (généré)
   product-images.js   correspondance produit → icône
   network.js          zones, réputation, autorisations et agences

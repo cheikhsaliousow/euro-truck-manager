@@ -7,7 +7,7 @@
 
 import { S } from './store.js';
 import { citiesOf } from './continents.js';
-import { ECONOMY, START_MODES, photoOf, countryName } from './data.js';
+import { ECONOMY, photoOf, countryName } from './data.js';
 import {
   formatGameDate, formatGameDateCompact, formatGameDateTime, formatGameTime
 } from './clock.js';
@@ -717,7 +717,6 @@ export function renderAccount() {
   const homeCity = info.continent && info.homeCity
     ? citiesOf(info.continent).find(city => city.name === info.homeCity)
     : null;
-  const mode = START_MODES.find(item => item.id === info.modeId) || START_MODES[0];
   const initials = String(info.owner || 'Vous').split(' ').map(part => part[0]).join('').slice(0, 2).toUpperCase();
   if (profile) {
     profile.innerHTML = `
@@ -732,7 +731,7 @@ export function renderAccount() {
       <dl class="mt-4">
         <div class="kv"><dt>Dépôt</dt><dd class="inline-flex items-center gap-1.5">${homeCity ? flagOf(homeCity.country) : ''}${esc(info.homeCity || '—')}</dd></div>
         <div class="kv"><dt>Emplacement</dt><dd>Partie ${S.activeSaveSlot || 1}</dd></div>
-        <div class="kv"><dt>Mode</dt><dd>${mode.name}</dd></div>
+        <div class="kv"><dt>Mode</dt><dd>Réaliste · 1 h = 1 h</dd></div>
         <div class="kv"><dt>Entreprise fondée le</dt><dd>${formatGameDate(info.foundedAt || 0)}</dd></div>
       </dl>
       <p class="text-[9px] text-slate-400 mt-3 leading-relaxed">Les comptes en ligne arriveront avec la version Play Store. En attendant, votre progression reste sur cet appareil.</p>`;

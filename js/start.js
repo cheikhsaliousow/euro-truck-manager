@@ -8,7 +8,7 @@
 
 import { S } from './store.js';
 import { citiesOf } from './continents.js';
-import { BASE_MONEY, START_MODES } from './data.js';
+import { BASE_MONEY } from './data.js';
 import { initMap, drawMissionRoute } from './map.js';
 import { renderAll, showView } from './ui.js';
 import {
@@ -28,7 +28,6 @@ const form = {
   companyName: '',
   country: '',
   homeCity: '',
-  modeId: 'realiste',
   saveSlot: 1
 };
 
@@ -72,10 +71,6 @@ function escapeHtml(value) {
   }[char]));
 }
 
-function realMode() {
-  return START_MODES.find(mode => mode.id === 'realiste') || START_MODES[1] || START_MODES[0];
-}
-
 const REGION_NAMES = new Intl.DisplayNames(['fr'], { type: 'region' });
 
 function countryName(code) {
@@ -107,12 +102,6 @@ function companyTitle() {
 function ownerName() {
   const name = `${form.firstName} ${form.lastName}`.trim();
   return name || 'Vous';
-}
-
-function modeLabel(company) {
-  const id = company && company.modeId;
-  const mode = START_MODES.find(item => item.id === id);
-  return mode ? mode.name : 'Réaliste';
 }
 
 function cityPool() {
@@ -176,7 +165,7 @@ export function renderStartSlots() {
           </div>
         </div>
         <p class="text-[15px] font-semibold text-slate-900 mt-3 truncate">${escapeHtml(company.name || 'Entreprise')}</p>
-        <p class="text-[11px] text-slate-600 mt-0.5 truncate">${player ? escapeHtml(player) + ' · ' : ''}${escapeHtml(modeLabel(company))}</p>
+        <p class="text-[11px] text-slate-600 mt-0.5 truncate">${player ? escapeHtml(player) + ' · ' : ''}Réaliste</p>
         <p class="text-[10px] text-slate-700 mt-1 truncate">${gameDate ? escapeHtml(gameDate) + ' · ' : ''}${escapeHtml(savedDate)}</p>
         <div class="mt-auto space-y-2">
           <button type="button" data-action="start-load-slot" data-slot="${slot}" class="start-primary w-full rounded-lg px-3 py-2.5 text-[11px] font-semibold">Charger</button>
@@ -342,7 +331,6 @@ function renderCities() {
 function renderSummary() {
   const summary = document.getElementById('start-summary');
   if (!summary) return;
-  const mode = realMode();
   const country = selectedCountry();
   const city = country ? citiesOf('europe').find(item => item.name === form.homeCity) : null;
   summary.innerHTML = `
@@ -380,7 +368,7 @@ function renderSummary() {
     </div>
     <div class="flex items-center justify-between gap-2">
       <span class="text-[9px] font-semibold uppercase tracking-wider text-slate-500">Temps</span>
-      <span class="text-[11px] font-semibold text-slate-700">${mode.name}</span>
+      <span class="text-[11px] font-semibold text-slate-700">Réaliste · 1 h = 1 h</span>
     </div>`;
 }
 
@@ -426,7 +414,6 @@ function createCompany() {
     showError('Complétez les informations de l’entreprise.');
     return;
   }
-  const mode = realMode();
   const target = normalizeSaveSlot(form.saveSlot);
 
   S.company = {
@@ -435,7 +422,6 @@ function createCompany() {
     homeCity: form.homeCity,
     country: form.country,
     continent: 'europe',
-    modeId: mode.id,
     foundedAt: 0,
     reputation: 50,
     zones: [NATIONAL_ZONE],
@@ -444,8 +430,6 @@ function createCompany() {
   normalizeCompanyNetwork(S.company);
   S.money = BASE_MONEY;
   S.gameMinutes = 0;
-  S.gameMsPerMinute = mode.msPerGameMinute;
-  S.speedFactor = 1;
   S.transactions = [];
   S.totals = { revenue: 0, cost: 0, missions: 0, km: 0 };
   S.offers = [];
@@ -500,7 +484,6 @@ export function enterGame() {
 
 export function initStart() {
   form.country = '';
-  form.modeId = 'realiste';
   step = 1;
   citySearch = '';
   cityFilter = 'all';

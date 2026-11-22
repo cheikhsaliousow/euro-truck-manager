@@ -70,8 +70,6 @@ function snapshot() {
     version: SAVE_VERSION,
     company: S.company,
     gameMinutes: S.gameMinutes,
-    gameMsPerMinute: S.gameMsPerMinute,
-    speedFactor: S.speedFactor,
     money: S.money,
     coins: S.coins,
     coinsEarned: S.coinsEarned,
@@ -136,8 +134,6 @@ export function loadGame(slot = S.activeSaveSlot) {
   }
   normalizeCompanyNetwork(S.company);
   S.gameMinutes = Number(saved.gameMinutes) || 0;
-  S.gameMsPerMinute = Number(saved.gameMsPerMinute) || 8571;
-  S.speedFactor = Number(saved.speedFactor) || 1;
   S.money = Number(saved.money) || 0;
   S.coins = Number(saved.coins) || 0;
   S.coinsEarned = Number(saved.coinsEarned) || 0;
@@ -277,11 +273,4 @@ export function autosave() {
   saveGame();
   const state = document.getElementById('save-state');
   if (state) state.textContent = `Dernière sauvegarde à ${formatGameTime(S.gameMinutes)} · ${formatMoney(S.money)}`;
-}
-
-export function speedFactorChanged(value) {
-  S.speedFactor = Math.max(1, Number(value) || 1);
-  saveGame();
-  toast(`Vitesse du temps ×${S.speedFactor}`, { icon: 'fast-forward', tone: 'blue' });
-  if (typeof S.onChange === 'function') S.onChange();
 }

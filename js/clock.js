@@ -1,8 +1,7 @@
 /* ============================================================
    Horloge de jeu.
    Date de départ fixe : 1er janvier 2026, 06:00 (UTC).
-   Une minute de jeu dure S.gameMsPerMinute millisecondes réelles,
-   divisées par le facteur de vitesse choisi dans « Plus ».
+   Le temps est fixe : 1 minute de jeu = 1 minute réelle.
    ============================================================ */
 
 import { S } from './store.js';
@@ -10,6 +9,9 @@ import { clamp } from './utils.js';
 
 /* Une journée de jeu = 1440 minutes. */
 export const MINUTES_PER_DAY = 1440;
+
+/* Rythme unique du jeu : 1 h réelle = 1 h de jeu. */
+export const REAL_MS_PER_GAME_MINUTE = 60000;
 
 /* 1er janvier 2026 06:00 UTC — jamais la date du téléphone. */
 export const START_EPOCH = Date.UTC(2026, 0, 1, 6, 0, 0);
@@ -57,8 +59,7 @@ export function minutesUntil(target) {
 
 /* Avance l'horloge du temps réel écoulé. Renvoie les minutes ajoutées. */
 export function advanceRealTime(realDeltaMs) {
-  const perMinute = S.gameMsPerMinute / Math.max(1, S.speedFactor || 1);
-  const raw = realDeltaMs / perMinute;
+  const raw = realDeltaMs / REAL_MS_PER_GAME_MINUTE;
   /* Sécurité : un onglet resté ouvert très longtemps ne saute pas des mois. */
   const added = clamp(raw, 0, 7 * MINUTES_PER_DAY);
   S.gameMinutes += added;
@@ -79,10 +80,4 @@ export function updateClockUI() {
   if (dateShort) dateShort.textContent = formatGameDateShort();
   if (time) time.textContent = formatGameTime();
   if (pageDate) pageDate.textContent = `${formatGameDate()} · ${formatGameTime()}`;
-}
-
-export function speedLabel(msPerMinute) {
-  if (msPerMinute <= 1200) return 'Express';
-  if (msPerMinute <= 10000) return 'Rapide';
-  return 'Réaliste';
 }
