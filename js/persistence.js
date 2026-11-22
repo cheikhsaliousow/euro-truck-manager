@@ -199,8 +199,7 @@ export function loadGame(slot = S.activeSaveSlot) {
     : (saved.mission ? [{
       ...saved.mission,
       truckId: saved.mission.truckId || (S.truck && S.truck.id),
-      driverId: saved.mission.driverId || null,
-      playerDriven: saved.mission.playerDriven !== false
+      driverId: saved.mission.driverId || null
     }] : []);
   S.missionSelectedId = S.missions[0] ? S.missions[0].id : null;
   S.offers = Array.isArray(saved.offers) ? saved.offers : [];
@@ -266,7 +265,7 @@ export function loadGame(slot = S.activeSaveSlot) {
   S.lastSaveMs = Date.now();
 
   for (const mission of [...S.missions]) {
-    if (S.gameMinutes >= mission.arriveAt) completeMission(mission.id);
+    if (S.gameMinutes >= mission.arriveAt) completeMission(mission.id, false);
   }
   if (S.missions.length) tickMissions();
   ensureRequests();

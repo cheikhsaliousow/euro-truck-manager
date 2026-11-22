@@ -160,8 +160,16 @@ export function refuseCandidate(id) {
 export function fireDriver(id) {
   const driver = (S.drivers || []).find(item => item.id === id);
   if (!driver) return false;
+  if ((S.missions || []).some(mission => mission.driverId === id)) {
+    toast('Ce chauffeur est en mission. Terminez-la avant de le licencier.', {
+      icon: 'alert-triangle', tone: 'amber'
+    });
+    return false;
+  }
+  const truck = (S.fleet || []).find(vehicle => vehicle.id === driver.tractorId);
   S.drivers = S.drivers.filter(item => item.id !== id);
-  toast(`${driver.name} quitte l’entreprise.`, { icon: 'user-x', tone: 'red' });
+  if (truck) generateOffersForTruck(truck);
+  toast(`${driver.name} quitte l'entreprise.`, { icon: 'user-x', tone: 'red' });
   if (typeof S.onChange === 'function') S.onChange();
   return true;
 }
@@ -276,7 +284,7 @@ export function assignEnsemble(driverId, vehicleId, trailerId) {
   }
   if (trailer) {
     if (trailer.id === S.activeTrailerId) {
-      toast('Cette remorque est attelée à votre véhicule.', { icon: 'alert-triangle', tone: 'amber' });
+      toast('Cette remorque est attelée au véhicule actif.', { icon: 'alert-triangle', tone: 'amber' });
       return false;
     }
     if (trailerInUse(trailer.id, driverId)) {

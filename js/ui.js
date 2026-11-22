@@ -293,7 +293,7 @@ export function trailerShopList() {
 }
 
 const VIEW_META = {
-  carte: ['Carte du réseau', 'Votre véhicule et les routes de votre continent'],
+  carte: ['Carte du réseau', 'Les camions et les routes de votre continent'],
   missions: ['Missions de fret', 'Mission en cours et historique'],
   flotte: ['Flotte', 'Le véhicule, son état et son équipement'],
   mail: ['Mail', 'Les nouvelles de votre entreprise'],
@@ -508,7 +508,7 @@ function renderMissionActive(host) {
       <span class="mission-switch__dot ${item.phase === 'driving' ? 'is-driving' : ''}"></span>
       <span class="min-w-0 flex-1 text-left">
         <span class="block text-[8px] font-bold uppercase tracking-wider text-slate-500">${esc(itemTruck ? itemTruck.plate : '')} · ${esc(itemTruck ? `${itemTruck.brand} ${itemTruck.model}` : 'Camion')}</span>
-        <span class="block text-[10px] font-semibold text-slate-800 truncate">${esc(item.offer.fromName)} → ${esc(item.offer.toName)} · ${esc(itemDriver ? itemDriver.name : 'Vous')}</span>
+        <span class="block text-[10px] font-semibold text-slate-800 truncate">${esc(item.offer.fromName)} → ${esc(item.offer.toName)} · ${esc(itemDriver ? itemDriver.name : 'Sans chauffeur')}</span>
       </span>
       <span class="text-[9px] font-bold text-slate-600 tabular-nums">${pct}%</span>
     </button>`;
@@ -538,7 +538,7 @@ function renderMissionActive(host) {
             <p class="text-[9px] font-bold uppercase tracking-wider text-slate-500">${offer.shipper}${offer.shipperSector ? ` · ${offer.shipperSector}` : ''}</p>
             <p class="text-[16px] font-semibold text-slate-900 mt-0.5 inline-flex items-center gap-1.5 flex-wrap">${cityFlagByName(offer.fromName, 12)}<span>${offer.fromName}</span><span class="text-slate-400">→</span>${cityFlagByName(offer.toName, 12)}<span>${offer.toName}</span></p>
             <p class="text-[10px] text-slate-500 mt-0.5">${offer.productName || offer.cargoLabel}${offer.zoneLabel ? ` · ${offer.zoneLabel}` : ''} · ${formatTonnes(offer.weightKg)} · ${formatKm(offer.distanceKm)}</p>
-            <p class="text-[9px] text-slate-500 mt-0.5">${missionTruck ? `${esc(missionTruck.plate)} · ${esc(missionTruck.brand)} ${esc(missionTruck.model)}` : 'Camion'} · ${missionDriver ? esc(missionDriver.name) : 'Vous'}</p>
+            <p class="text-[9px] text-slate-500 mt-0.5">${missionTruck ? `${esc(missionTruck.brand)} ${esc(missionTruck.model)}` : 'Camion'} · ${missionDriver ? esc(missionDriver.name) : 'Sans chauffeur'}</p>
           </div>
         </div>
         <div class="text-right shrink-0">
@@ -680,8 +680,8 @@ function activeMissionDetail(mission = selectedMission()) {
     </div>
 
     <dl class="mt-3">
-      <div class="kv"><dt>Camion</dt><dd>${truck ? `${esc(truck.plate)} · ${esc(truck.brand)} ${esc(truck.model)}` : '—'}</dd></div>
-      <div class="kv"><dt>Conducteur</dt><dd>${driver ? esc(driver.name) : 'Vous'}</dd></div>
+      <div class="kv"><dt>Camion</dt><dd>${truck ? `${esc(truck.brand)} ${esc(truck.model)}` : '—'}</dd></div>
+      <div class="kv"><dt>Chauffeur</dt><dd>${driver ? esc(driver.name) : 'Sans chauffeur'}</dd></div>
       <div class="kv"><dt>Expéditeur</dt><dd>${offer.shipper}${offer.shipperSector ? `<span class="block text-[9px] font-normal text-slate-400">${offer.shipperSector}</span>` : ''}</dd></div>
       <div class="kv"><dt>Marchandise</dt><dd>${offer.productName || offer.cargoLabel} · ${offer.cargoLabel}</dd></div>
       <div class="kv"><dt>Distance</dt><dd>${formatKm(offer.distanceKm)}</dd></div>

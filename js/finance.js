@@ -42,9 +42,9 @@ export function estimateMissionCost(offer, selectedVehicle = null, includeDriver
   };
 }
 
-export function missionNet(offer, vehicle = null) {
-  const includeDriver = !!offer.driverId;
-  const costs = estimateMissionCost(offer, vehicle, includeDriver);
+export function missionNet(offer, vehicle = null, includeDriver = null) {
+  const withDriver = includeDriver == null ? !!offer.driverId : !!includeDriver;
+  const costs = estimateMissionCost(offer, vehicle, withDriver);
   return {
     ...costs,
     revenue: offer.price,

@@ -181,9 +181,21 @@ function offerProductIcon(offer, size = 34, radius = 10) {
   return `<span class="mail-row-icon" style="background:#eef2ff;color:#4338ca;width:${size}px;height:${size}px;border-radius:${radius}px">${icon('package', 'w-4 h-4')}</span>`;
 }
 
+function offerTruckInfo(offer) {
+  const truck = (S.fleet || []).find(item => item.id === offer.truckId) || null;
+  const driver = (S.drivers || []).find(item => item.tractorId === offer.truckId) || null;
+  return {
+    truck,
+    driver,
+    label: truck ? `${truck.brand} ${truck.model}` : (offer.truckLabel || 'Camion'),
+    driverName: driver ? driver.name : 'Sans chauffeur'
+  };
+}
+
 function requestRow(offer) {
   const unread = offer.read !== true;
   const active = S.mailRequestId === offer.id;
+  const truckInfo = offerTruckInfo(offer);
   const minutes = Math.max(1, Math.round((Number(offer.expiresAt) || S.gameMinutes) - S.gameMinutes));
   return `
     <button type="button" class="mail-row ${active ? 'active' : ''} ${unread ? 'unread' : ''}" data-action="request-select" data-id="${offer.id}">
@@ -195,7 +207,7 @@ function requestRow(offer) {
             <span class="text-[8px] text-slate-500 shrink-0">${formatGameTime(offer.receivedAt || S.gameMinutes)}</span>
           </span>
           <span class="block text-[10px] text-slate-600 truncate mt-0.5 inline-flex items-center gap-1">${cityFlag(offer.fromName)}<span class="truncate">${esc(offer.fromName)}</span><span class="text-slate-400">→</span>${cityFlag(offer.toName)}<span class="truncate">${esc(offer.toName)}</span></span>
-          <span class="block text-[8px] text-sky-700 font-semibold truncate mt-0.5">${icon('truck', 'w-3 h-3 inline-block mr-0.5')} ${esc(offer.truckPlate || '')} · ${esc(offer.truckLabel || 'Camion')}${offer.driverName ? ` · ${esc(offer.driverName)}` : ' · vous'}</span>
+          <span class="block text-[8px] text-sky-700 font-semibold truncate mt-0.5">${icon('truck', 'w-3 h-3 inline-block mr-0.5')} ${esc(truckInfo.label)} · ${esc(truckInfo.driverName)}</span>
           <span class="flex items-center gap-1.5 mt-1 min-w-0">
             ${unread ? '<span class="mail-unread-dot"></span>' : ''}
             <span class="text-[8px] font-semibold text-slate-600 truncate">${esc(offer.productName || offer.cargoLabel)}</span>
@@ -290,7 +302,8 @@ function renderRequestDetail() {
     return;
   }
   if (app) app.classList.add('mail-reading');
-  const truck = (S.fleet || []).find(item => item.id === offer.truckId) || null;
+  const truckInfo = offerTruckInfo(offer);
+  const truck = truckInfo.truck;
   const net = missionNetEstimate(offer, truck);
   const margin = offer.price > 0 ? Math.round((net.net / offer.price) * 100) : 0;
   const minutes = Math.max(1, Math.round((Number(offer.expiresAt) || S.gameMinutes) - S.gameMinutes));
@@ -306,7 +319,7 @@ function renderRequestDetail() {
           ${offer.shipperSector ? `<p class="text-[9px] font-semibold uppercase tracking-wider text-indigo-600 mt-0.5">${esc(offer.shipperSector)}</p>` : ''}
           <p class="text-[10px] text-slate-500 mt-0.5">${esc(offer.subject || '')}</p>
           ${offer.zoneLabel ? `<p class="inline-flex items-center gap-1 mt-1 text-[9px] font-semibold text-sky-700">${icon('globe-2', 'w-3 h-3')} ${esc(offer.zoneLabel)}${offer.international ? ' · international' : ''}</p>` : ''}
-          <p class="inline-flex items-center gap-1 mt-1 text-[9px] font-semibold text-slate-600">${icon('truck', 'w-3 h-3')} ${esc(offer.truckPlate || '')} · ${esc(offer.truckLabel || 'Camion')}${offer.driverName ? ` · ${esc(offer.driverName)}` : ' · vous conduisez'}</p>
+          <p class="inline-flex items-center gap-1 mt-1 text-[9px] font-semibold text-slate-600">${icon('truck', 'w-3 h-3')} ${esc(truckInfo.label)} · ${esc(truckInfo.driverName)}</p>
           <p class="text-[9px] text-slate-400 mt-1">Reçu à ${formatGameTime(offer.receivedAt || S.gameMinutes)} · expire dans ${minutes} min</p>
         </div>
         <span class="chip chip--green shrink-0">${formatMoney(offer.price)}</span>

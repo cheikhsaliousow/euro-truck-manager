@@ -120,8 +120,8 @@ python -m http.server 8080
   immédiatement l'accès.
   Le salaire est prélevé chaque jour. **Aucun chauffeur ne part tout seul** :
   le joueur choisit chaque contrat, puis le chauffeur assigné conduit le camion.
-  Plusieurs camions avec chauffeurs peuvent rouler en même temps ; seul le
-  camion que vous conduisez personnellement est limité à une mission à la fois.
+  Chaque mission exige un chauffeur assigné ; plusieurs camions peuvent rouler
+  en même temps, mais un camion ne peut avoir qu'une seule mission à la fois.
 - **Flotte** organisée comme Euro Coach Manager : onglets **Mes véhicules**,
   **Acheter un véhicule** et **Acheter remorque**, interrupteur
   **Camions / Remorques** dans le parc, carrousel avec compteur, grande
@@ -130,8 +130,8 @@ python -m http.server 8080
   autonomie, recharge, puissance, entretien, prix). Un **tracteur routier
   sans remorque ne peut pas accepter de fret** : on attelle une remorque
   libre, dans la même ville, depuis sa fiche. Une remorque ou un véhicule
-  confié à un chauffeur n'est plus disponible pour le joueur : c'est le
-  chauffeur qui le gère jusqu'à ce qu'on retire l'assignation depuis la
+  confié à un chauffeur n'est plus sélectionnable comme véhicule actif : c'est
+  le chauffeur qui le gère jusqu'à ce qu'on retire l'assignation depuis la
   fiche ou la Flotte. La boutique
   « Acheter un véhicule » mélange tous les véhicules (hors remorques) dans une
   seule liste, du moins cher au plus cher, avec la même transition fondu/zoom
@@ -144,8 +144,8 @@ python -m http.server 8080
   propre catalogue dans l'onglet « Remorques », affiché directement quand le
   parc est vide. Achat, vente, sélection du véhicule actif et attelage des
   remorques.
-- **Mission** : chargement → route → livraison. Le véhicule avance sur la carte
-  en fonction de l'heure de jeu, pas image par image.
+- **Mission** : chargement → route → livraison. Les camions avancent sur la
+  carte en fonction de l'heure de jeu, pas image par image.
 - **Économie** : prix du fret, carburant, péages, chauffeur, pénalité de retard.
 - **Horloge réaliste fixe** : 1 heure réelle = 1 heure de jeu, comme Euro
   Coach Manager. Aucun mode accéléré, aucun réglage de vitesse.
@@ -247,7 +247,8 @@ tests/
 
 ## Règles et données
 
-- Une seule mission à la fois (un seul camion).
+- Une seule mission à la fois par camion, mais plusieurs camions avec chauffeurs
+  peuvent rouler en parallèle. Chaque contrat exige un chauffeur assigné.
 - Les missions partent toujours de la ville où se trouve le camion.
 - Après livraison, de nouvelles offres sont générées sur place.
 - Prix : `distance × 1,05 €/km × coefficient de poids × coefficient de marchandise`.

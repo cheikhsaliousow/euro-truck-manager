@@ -9,7 +9,7 @@ import { vehicleById } from './data.js';
 import { uid } from './utils.js';
 import { addTransaction } from './finance.js';
 import { toast, notify } from './feedback.js';
-import { generateOffersForTruck, generateAllOffers, hasPlayerMission, missionForTruck } from './missions.js';
+import { generateOffersForTruck, generateAllOffers, missionForTruck } from './missions.js';
 import { tractorInUse, trailerInUse } from './drivers.js';
 import { refreshTruckMarker, drawMissionRoute } from './map.js';
 
@@ -165,12 +165,6 @@ export function detachTrailer() {
 export function selectVehicle(id) {
   const target = (S.fleet || []).find(vehicle => vehicle.id === id);
   if (!target) return false;
-  if (hasPlayerMission()) {
-    toast('Terminez votre mission en cours avant de changer de véhicule.', {
-      icon: 'alert-triangle', tone: 'amber'
-    });
-    return false;
-  }
   if (S.truck && S.truck.id === target.id) return true;
   if (tractorInUse(target.id)) {
     toast('Ce tracteur est confié à un chauffeur.', {
@@ -193,7 +187,7 @@ export function selectVehicle(id) {
   refreshTruckMarker();
   drawMissionRoute();
 
-  toast(`${target.brand} ${target.model} est maintenant votre véhicule actif.`, {
+  toast(`${target.brand} ${target.model} est maintenant le véhicule actif.`, {
     icon: 'truck', tone: 'green'
   });
   if (typeof S.onChange === 'function') S.onChange();

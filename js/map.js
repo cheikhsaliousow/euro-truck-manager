@@ -72,7 +72,7 @@ function cityPopup(city) {
       <div class="city-popup__name">${city.name}</div>
       ${region ? `<div class="city-popup__region">${region}</div>` : ''}
       <div class="city-popup__country">${countryFlagSVG(city.country, 11)} ${country}</div>
-      ${fromHere ? `<div class="city-popup__row"><span>Votre camion</span><b>sur place</b></div>` : ''}
+      ${fromHere ? `<div class="city-popup__row"><span>Un camion</span><b>sur place</b></div>` : ''}
       ${offersHere ? `<div class="city-popup__row"><span>Offres de fret</span><b>${offersHere}</b></div>` : ''}
       <div class="city-popup__row"><span>Distance depuis le camion</span><b>${distanceLabel(city)}</b></div>
     </div>`;
@@ -165,7 +165,7 @@ export function createCityMarker(city) {
 function truckIcon(moving) {
   return L.divIcon({
     className: '',
-    html: `<div class="truck-marker ${moving ? 'truck-marker--moving' : 'truck-marker--idle'}" title="Votre camion">
+    html: `<div class="truck-marker ${moving ? 'truck-marker--moving' : 'truck-marker--idle'}" title="Camion de l’entreprise">
       <span class="truck-marker__pulse"></span>
       <span class="truck-marker__disc">${TRUCK_SVG}</span>
       <span class="truck-marker__status"></span>
@@ -364,7 +364,7 @@ function missionOfTruck(truck) {
 }
 
 function primaryMission() {
-  return (S.missions || []).find(mission => mission.playerDriven) || (S.missions || [])[0] || null;
+  return (S.missions || [])[0] || null;
 }
 
 /* Affiche un pointillé vers chaque destination disponible, depuis chaque camion. */
@@ -478,7 +478,7 @@ function truckPopup(truck) {
       <div class="city-popup__region">${truck.plate || ''} · ${city ? city.name : '—'}</div>
       ${mission ? `
         <div class="city-popup__row"><span>Mission</span><b>${mission.offer.fromName} → ${mission.offer.toName}</b></div>
-        <div class="city-popup__row"><span>Conducteur</span><b>${driver ? driver.name : 'Vous'}</b></div>
+        <div class="city-popup__row"><span>Chauffeur</span><b>${driver ? driver.name : 'Sans chauffeur'}</b></div>
         <div class="city-popup__row"><span>Progression</span><b>${Math.round(missionRatio(mission) * 100)} %</b></div>
         <div class="city-popup__row"><span>Arrivée estimée</span><b>${formatGameDateTime(mission.arriveAt)}</b></div>
       ` : `<div class="city-popup__row"><span>Statut</span><b>Disponible</b></div>`}
@@ -494,15 +494,15 @@ export function drawMissionRoute() {
 
   missions.forEach((mission, index) => {
     if (!mission.route || !mission.route.coords) return;
-    const player = mission.playerDriven || !mission.driverId;
-    const color = player ? '#2563eb' : '#0d9488';
+    const active = mission.truckId === S.activeVehicleId;
+    const color = active ? '#2563eb' : '#0d9488';
     L.polyline(mission.route.coords, {
       color: '#ffffff', weight: 5, opacity: 0.9, lineCap: 'round', smoothFactor: 0, interactive: false
     }).addTo(S.layers.route);
     const line = L.polyline(mission.route.coords, {
       color, weight: 2.2, opacity: 0.95, lineCap: 'round', smoothFactor: 0, interactive: false
     }).addTo(S.layers.route);
-    if (player) S.routeLine = line;
+    if (active) S.routeLine = line;
     const start = mission.route.coords[0];
     const end = mission.route.coords[mission.route.coords.length - 1];
     L.circleMarker(start, {

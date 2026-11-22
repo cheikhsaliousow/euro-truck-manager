@@ -320,7 +320,7 @@ export function canOpenHub(company, cityName, money, truckCity, continent = 'eur
     return { ok: false, already: true, city, reason: 'Une agence est déjà ouverte ici.', cost: 0 };
   }
   if (truckCity && truckCity !== cityName) {
-    return { ok: false, city, reason: 'Votre camion doit être sur place.', cost: hubCost(city) };
+    return { ok: false, city, reason: 'Le camion doit être sur place.', cost: hubCost(city) };
   }
   const code = city.country || 'FR';
   if (!availableCountries(company).has(code)) {
