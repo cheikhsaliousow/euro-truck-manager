@@ -39,6 +39,7 @@ export const S = {
   view: 'carte',
   missionTab: 'available',
   fleetTab: 'mine',
+  parkTab: 'trucks',
   fleetIndex: 0,
   trailerIndex: 0,
   trailerShop: false,

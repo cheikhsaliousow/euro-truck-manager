@@ -1977,6 +1977,19 @@ export function vehicleById(id) {
 }
 
 /* Photos réelles des véhicules, rangées dans assets/vehicles. */
+/* Les six porteurs spécialisés (bétaillères et citernes) sont des remorques :
+   ils s'attellent à un tracteur et n'apparaissent plus dans « Acheter un
+   véhicule ». */
+const TRAILER_ONLY_IDS = new Set([
+  'meseta-b10', 'meseta-b20', 'pampa-b30',
+  'meseta-c15', 'pampa-c25', 'pampa-c40'
+]);
+VEHICLES.forEach(vehicle => {
+  if (!TRAILER_ONLY_IDS.has(vehicle.id)) return;
+  vehicle.kind = 'trailer';
+  vehicle.family = 'remorque';
+});
+
 export const VEHICLE_PHOTOS = Object.fromEntries(VEHICLES.map(vehicle => [vehicle.id, `assets/vehicles/${vehicle.id}.webp`]));
 
 export function photoOf(vehicle) {

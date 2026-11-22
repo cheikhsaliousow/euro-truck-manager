@@ -65,8 +65,8 @@ export function buyVehicle(modelId) {
     if (!Array.isArray(S.trailers)) S.trailers = [];
     S.trailers.push(vehicle);
     if (!S.activeTrailerId && S.truck && S.truck.family === 'tracteur') S.activeTrailerId = vehicle.id;
-    S.fleetTab = 'trailers';
-    S.trailerShop = false;
+    S.fleetTab = 'mine';
+    S.parkTab = 'trailers';
     S.trailerIndex = S.trailers.length - 1;
     notify(
       'Nouvelle remorque',

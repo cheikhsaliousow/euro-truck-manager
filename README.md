@@ -58,10 +58,14 @@ python -m http.server 8080
     5 à 30 t, 15 000 à 55 000 €. Elles s'attellent à un tracteur routier :
     la capacité, le volume et les marchandises de la remorque remplacent ceux
     du tracteur, qui conserve sa consommation et sa vitesse.
-  - **3 bétaillères** — Meseta (Espagne), Pampa (Argentine) — 35 à 130 têtes,
-    75 000 à 145 000 €.
-  - **3 citernes** — Meseta (Espagne), Pampa (Argentine) — 15 000 à
+  - **3 bétaillères (remorques)** — Meseta (Espagne), Pampa (Argentine) — 35 à
+    130 têtes, 75 000 à 145 000 €. Elles s'attellent à un tracteur, comme les
+    citernes et les frigorifiques.
+  - **3 citernes (remorques)** — Meseta (Espagne), Pampa (Argentine) — 15 000 à
     40 000 litres, 120 000 à 170 000 €.
+  Le catalogue se sépare en **50 véhicules** (Acheter un véhicule) et
+  **16 remorques** (Acheter remorque). Le parc « Mes véhicules » dispose d'un
+  interrupteur Camions / Remorques pour ne jamais mélanger les deux.
   Trois classes (A à D) et trois énergies : diesel, essence, électrique.
   La partie commence sans véhicule : le premier camion s'achète dans Flotte,
   avec les 35 000 € de capital de départ.

@@ -973,16 +973,16 @@ export function fitFleetToViewport() {
 export function renderFleet() {
   requestAnimationFrame(fitFleetToViewport);
   const tab = ['shop', 'trailers'].includes(S.fleetTab) ? S.fleetTab : 'mine';
+  const parkTab = S.parkTab === 'trailers' ? 'trailers' : 'trucks';
   const trailerPark = S.trailers || [];
-  /* Sans remorque dans le parc, on montre directement le catalogue, comme
-     pour les véhicules : la liste s'affiche sans écran vide intermédiaire. */
-  const trailerShopMode = tab === 'trailers' && (!!S.trailerShop || !trailerPark.length);
+  const isOwnedTrailers = tab === 'mine' && parkTab === 'trailers';
+  const isTrailerShop = tab === 'trailers';
   const list = tab === 'shop'
     ? shopList()
-    : tab === 'trailers'
-      ? (trailerShopMode ? trailerShopList() : trailerPark)
-      : S.fleet;
-  const indexKey = tab === 'trailers' ? 'trailerIndex' : 'fleetIndex';
+    : isTrailerShop
+      ? trailerShopList()
+      : isOwnedTrailers ? trailerPark : S.fleet;
+  const indexKey = (isTrailerShop || isOwnedTrailers) ? 'trailerIndex' : 'fleetIndex';
 
   const main = document.getElementById('fleet-main');
   const maintenance = document.getElementById('fleet-maintenance');
@@ -996,6 +996,17 @@ export function renderFleet() {
     button.classList.toggle('text-slate-600', !on);
     button.classList.toggle('font-medium', !on);
   });
+
+  /* Interrupteur Camions / Remorques dans « Mes véhicules ». */
+  const parkSwitch = document.getElementById('fleet-park-switch');
+  if (parkSwitch) parkSwitch.classList.toggle('hidden', tab !== 'mine');
+  document.querySelectorAll('.park-tab').forEach(button => {
+    button.classList.toggle('is-on', button.dataset.parkTab === parkTab);
+  });
+  const truckCount = document.getElementById('park-truck-count');
+  if (truckCount) truckCount.textContent = String(S.fleet.length);
+  const trailerCount = document.getElementById('park-trailer-count');
+  if (trailerCount) trailerCount.textContent = String(trailerPark.length);
 
   if (tab === 'maintenance') {
     if (main) main.classList.add('hidden');
@@ -1016,17 +1027,17 @@ export function renderFleet() {
   const counter = document.getElementById('fleet-counter');
   const info = document.getElementById('truck-info');
   const countBadge = document.getElementById('fleet-count');
-  const trailerCountBadge = document.getElementById('trailer-count');
   if (!visual || !info) return;
 
   if (countBadge) countBadge.textContent = String(S.fleet.length);
-  if (trailerCountBadge) trailerCountBadge.textContent = String((S.trailers || []).length);
 
   if (!list.length) {
-    const isTrailerTab = tab === 'trailers';
-    const title = isTrailerTab ? 'Aucune remorque' : 'Aucun véhicule';
-    const subtitle = isTrailerTab ? 'Votre parc de remorques est vide.' : 'Achetez votre premier camion pour démarrer les livraisons.';
-    visual.innerHTML = `<div class="grid place-items-center h-full text-slate-300"><i data-lucide="${isTrailerTab ? 'container' : 'truck'}" class="w-14 h-14"></i></div>`;
+    const trailerContext = isTrailerShop || isOwnedTrailers;
+    const title = trailerContext ? 'Aucune remorque' : 'Aucun véhicule';
+    const subtitle = trailerContext
+      ? (isTrailerShop ? 'Aucune remorque au catalogue.' : 'Votre parc de remorques est vide.')
+      : 'Achetez votre premier camion pour démarrer les livraisons.';
+    visual.innerHTML = `<div class="grid place-items-center h-full text-slate-300"><i data-lucide="${trailerContext ? 'container' : 'truck'}" class="w-14 h-14"></i></div>`;
     if (name) name.textContent = title;
     if (plate) plate.textContent = subtitle;
     if (classBadge) classBadge.textContent = '—';
@@ -1036,11 +1047,11 @@ export function renderFleet() {
     }
     if (counter) counter.textContent = '0 / 0';
     info.innerHTML = `<div class="py-10 text-center">
-      <i data-lucide="${isTrailerTab ? 'container' : 'truck'}" class="w-10 h-10 text-slate-300 mx-auto mb-3"></i>
+      <i data-lucide="${trailerContext ? 'container' : 'truck'}" class="w-10 h-10 text-slate-300 mx-auto mb-3"></i>
       <p class="text-[13px] font-medium text-slate-700">${title}</p>
       <p class="text-[11px] text-slate-500 mt-1">${subtitle}</p>
-      <button type="button" data-fleet-tab="${isTrailerTab ? 'trailers' : 'shop'}" class="btn-dark mt-4 inline-flex items-center gap-2 px-4 py-2 text-[11px] font-semibold rounded-lg">
-        <i data-lucide="plus" class="w-3.5 h-3.5"></i> ${isTrailerTab ? 'Acheter une remorque' : 'Acheter un véhicule'}
+      <button type="button" data-fleet-tab="${trailerContext ? 'trailers' : 'shop'}" class="btn-dark mt-4 inline-flex items-center gap-2 px-4 py-2 text-[11px] font-semibold rounded-lg">
+        <i data-lucide="plus" class="w-3.5 h-3.5"></i> ${trailerContext ? 'Acheter une remorque' : 'Acheter un véhicule'}
       </button>
     </div>`;
     renderIcons();
@@ -1055,11 +1066,9 @@ export function renderFleet() {
   const vehicle = list[index];
   const brand = BRANDS[vehicle.brandId] || { name: vehicle.brand, country: vehicle.country };
   const isShop = tab === 'shop';
-  const isTrailerTab = tab === 'trailers';
-  const isTrailerShop = isTrailerTab && trailerShopMode;
   const isBuying = isShop || isTrailerShop;
-  const isActive = !isShop && !isTrailerTab && !!S.truck && S.truck.id === vehicle.id;
-  const isAttached = isTrailerTab && !isTrailerShop && !!S.truck && S.activeTrailerId === vehicle.id && S.truck.family === 'tracteur';
+  const isActive = tab === 'mine' && !isOwnedTrailers && !!S.truck && S.truck.id === vehicle.id;
+  const isAttached = isOwnedTrailers && !!S.truck && S.activeTrailerId === vehicle.id && S.truck.family === 'tracteur';
 
   if (name) name.textContent = `${vehicle.brand} ${vehicle.model}`;
   if (plate) {
@@ -1075,7 +1084,7 @@ export function renderFleet() {
     let tone = 'hub-chip--open';
     if (isBuying) {
       label = 'Neuf';
-    } else if (isTrailerTab) {
+    } else if (isOwnedTrailers) {
       label = isAttached ? 'Attelée' : 'Disponible';
       if (isAttached) tone = 'hub-chip--busy';
     } else {
@@ -1114,6 +1123,7 @@ export function renderFleet() {
   const wearPct = Math.round(vehicle.wear);
   const energyName = vehicle.energy === 'electric' ? 'Batterie' : vehicle.energy === 'diesel-frigo' ? 'Réservoir frigo' : 'Carburant';
   const attached = (S.trailers || []).find(trailer => trailer.id === S.activeTrailerId) || null;
+  const showAttached = (isActive || isOwnedTrailers) && S.truck && S.truck.family === 'tracteur';
 
   const conditionBlock = isBuying
     ? `<p class="text-[11px] text-slate-600 leading-relaxed">${family === 'remorque' ? 'Remorque neuve' : 'Véhicule neuf'}, livré dans votre ville actuelle (${(S.truck && S.truck.city) || (S.company && S.company.homeCity) || '—'}).</p>`
@@ -1128,7 +1138,7 @@ export function renderFleet() {
             <p class="text-[11px] font-semibold text-slate-900 mt-0.5">${S.mission.offer.fromName} → ${S.mission.offer.toName}</p>
             <p class="text-[9px] text-slate-600">${formatMoney(S.mission.offer.price)} · arrive ${formatGameDateTime(S.mission.arriveAt)}</p>
           </div>` : ''}
-        ${isActive && S.truck && S.truck.family === 'tracteur' ? `
+        ${showAttached ? `
           <div class="rounded-lg border ${attached ? 'border-sky-200 bg-sky-50' : 'border-slate-200 bg-slate-50'} px-2.5 py-2">
             <p class="text-[8px] font-bold uppercase tracking-wider ${attached ? 'text-sky-800' : 'text-slate-500'}">Remorque attelée</p>
             <p class="text-[11px] font-semibold text-slate-900 mt-0.5">${attached ? `${attached.brand} ${attached.model} · ${formatTonnes(attached.payloadKg)}` : 'Aucune'}</p>
@@ -1155,12 +1165,11 @@ export function renderFleet() {
         <p class="mt-0.5 text-[26px] font-bold tracking-tight text-slate-900 tabular-nums">${formatMoney(vehicle.price)}</p>
         <button type="button" data-action="fleet-buy" data-id="${vehicle.id}" ${affordable ? '' : 'disabled'}
           class="mt-3 w-full rounded-lg py-2.5 text-[12px] font-semibold transition ${affordable ? 'bg-slate-900 text-white hover:bg-slate-800' : 'cursor-not-allowed bg-slate-100 text-slate-400'}">
-          ${family === 'remorque' ? 'Acheter cette remorque' : 'Acheter ce véhicule'}
+          ${isTrailerShop ? 'Acheter cette remorque' : 'Acheter ce véhicule'}
         </button>
         ${affordable ? '' : `<p class="mt-2 text-center text-[9px] font-semibold text-rose-600">Trésorerie insuffisante (${formatMoney(S.money)})</p>`}
-        ${isTrailerShop && trailerPark.length ? `<button type="button" data-action="fleet-trailer-park" class="btn-light w-full mt-2">${icon('chevron-left', 'w-4 h-4')} Retour à mes remorques</button>` : ''}
       </div>`;
-  } else if (isTrailerTab) {
+  } else if (isOwnedTrailers) {
     const canTow = !!S.truck && S.truck.family === 'tracteur';
     actions = `
       <div class="mt-4 flex flex-col gap-2">
@@ -1168,7 +1177,7 @@ export function renderFleet() {
           ? `<button type="button" class="btn-dark w-full" data-action="fleet-detach">${icon('unlink', 'w-4 h-4')} Dételer la remorque</button>`
           : `<button type="button" class="btn-dark w-full" data-action="fleet-attach" data-id="${vehicle.id}" ${canTow ? '' : 'disabled'}>${icon('link', 'w-4 h-4')} Atteler au tracteur</button>`}
         ${canTow ? '' : `<p class="text-[9px] font-semibold text-amber-700 text-center">Sélectionnez d'abord un tracteur routier comme véhicule actif.</p>`}
-        <button type="button" class="btn-light w-full" data-action="fleet-trailer-shop">${icon('plus', 'w-4 h-4')} Acheter une remorque</button>
+        <button type="button" class="btn-light w-full" data-fleet-tab="trailers">${icon('plus', 'w-4 h-4')} Acheter une remorque</button>
         <div class="flex items-center justify-between gap-2 rounded-lg border border-slate-200 px-3 py-2">
           <div>
             <p class="text-[8px] font-semibold uppercase tracking-wider text-slate-500">Valeur de revente</p>
@@ -1326,35 +1335,43 @@ const ACTIONS = {
     }, 140);
   },
   'fleet-prev': () => {
-    const isTrailers = S.fleetTab === 'trailers';
-    const list = S.fleetTab === 'shop' ? shopList() : isTrailers ? currentTrailerList() : S.fleet;
+    const isTrailerList = S.fleetTab === 'trailers' || (S.fleetTab !== 'shop' && S.parkTab === 'trailers');
+    const list = S.fleetTab === 'shop'
+      ? shopList()
+      : S.fleetTab === 'trailers'
+        ? trailerShopList()
+        : isTrailerList ? (S.trailers || []) : S.fleet;
     if (!list.length) return;
-    const key = isTrailers ? 'trailerIndex' : 'fleetIndex';
+    const key = isTrailerList ? 'trailerIndex' : 'fleetIndex';
     S[key] = ((Number(S[key]) || 0) - 1 + list.length) % list.length;
     renderFleet();
   },
   'fleet-next': () => {
-    const isTrailers = S.fleetTab === 'trailers';
-    const list = S.fleetTab === 'shop' ? shopList() : isTrailers ? currentTrailerList() : S.fleet;
+    const isTrailerList = S.fleetTab === 'trailers' || (S.fleetTab !== 'shop' && S.parkTab === 'trailers');
+    const list = S.fleetTab === 'shop'
+      ? shopList()
+      : S.fleetTab === 'trailers'
+        ? trailerShopList()
+        : isTrailerList ? (S.trailers || []) : S.fleet;
     if (!list.length) return;
-    const key = isTrailers ? 'trailerIndex' : 'fleetIndex';
+    const key = isTrailerList ? 'trailerIndex' : 'fleetIndex';
     S[key] = ((Number(S[key]) || 0) + 1) % list.length;
     renderFleet();
   },
   'fleet-open-trailers': () => {
-    S.fleetTab = 'trailers';
-    S.trailerShop = false;
+    S.fleetTab = 'mine';
+    S.parkTab = 'trailers';
     S.trailerIndex = Math.max(0, (S.trailers || []).findIndex(trailer => trailer.id === S.activeTrailerId));
     renderFleet();
   },
   'fleet-trailer-shop': () => {
     S.fleetTab = 'trailers';
-    S.trailerShop = true;
     S.trailerIndex = 0;
     renderFleet();
   },
   'fleet-trailer-park': () => {
-    S.trailerShop = false;
+    S.fleetTab = 'mine';
+    S.parkTab = 'trailers';
     S.trailerIndex = 0;
     renderFleet();
   },
@@ -1600,8 +1617,19 @@ export function initUI() {
     if (fleetTab) {
       event.preventDefault();
       S.fleetTab = fleetTab.dataset.fleetTab;
-      S.trailerShop = false;
       if (S.fleetTab === 'trailers') S.trailerIndex = 0;
+      else if (S.fleetTab === 'shop') S.fleetIndex = 0;
+      renderFleet();
+      return;
+    }
+
+    /* Interrupteur Camions / Remorques dans « Mes véhicules ». */
+    const parkTab = event.target.closest('[data-park-tab]');
+    if (parkTab) {
+      event.preventDefault();
+      S.fleetTab = 'mine';
+      S.parkTab = parkTab.dataset.parkTab === 'trailers' ? 'trailers' : 'trucks';
+      if (S.parkTab === 'trailers') S.trailerIndex = 0;
       else S.fleetIndex = 0;
       renderFleet();
       return;
