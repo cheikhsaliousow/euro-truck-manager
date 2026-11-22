@@ -7,7 +7,8 @@
 import { S } from './store.js';
 import { ECONOMY, vehicleById } from './data.js';
 import { uid, clamp } from './utils.js';
-import { addTransaction } from './finance.js';
+import { addTransaction, maintenanceCost } from './finance.js';
+export { maintenanceCost } from './finance.js';
 import { toast, notify } from './feedback.js';
 import { generateOffersForTruck, generateAllOffers, missionForTruck } from './missions.js';
 import { tractorInUse, trailerInUse } from './drivers.js';
@@ -192,12 +193,6 @@ export function saleValue(vehicle) {
   return Math.max(500, Math.round((vehicle.price * ratio) / 100) * 100);
 }
 
-export function maintenanceCost(vehicle) {
-  const base = 180 + (Number(vehicle.price) || 0) * 0.008;
-  const wearPart = (Number(vehicle.wear) || 0) * 6;
-  return Math.max(120, Math.round((base + wearPart) / 10) * 10);
-}
-
 export function maintenanceDueKm(vehicle) {
   const last = Number(vehicle.lastServiceKm) || 0;
   const interval = Number(vehicle.maintenanceKm) || 30000;
@@ -254,7 +249,9 @@ function refuelAtStation(truck, site, silent = false) {
     if (!silent) toast('Le réservoir est déjà plein.', { icon: 'fuel', tone: 'amber' });
     return false;
   }
-  const price = stationFuelPrice(site);
+  const electric = truck.energy === 'electric';
+  const price = electric ? (Number(truck.energyPrice) || 0.28) : stationFuelPrice(site);
+  const unit = electric ? 'kWh' : 'L';
   const fullCost = Math.max(1, Math.round(missing * price));
   const available = Math.max(0, Number(S.money) || 0);
   const liters = available >= fullCost ? missing : Math.floor((available / price) * 10) / 10;
@@ -265,10 +262,10 @@ function refuelAtStation(truck, site, silent = false) {
     return false;
   }
   const cost = Math.max(1, Math.round(liters * price));
-  addTransaction(`Plein · ${site.name}`, -cost, { icon: 'fuel' });
+  addTransaction(`${electric ? 'Recharge' : 'Plein'} · ${site.name}`, -cost, { icon: electric ? 'battery-charging' : 'fuel' });
   truck.fuelL = clamp((Number(truck.fuelL) || 0) + liters, 0, truck.tankL);
-  toast(`Plein chez ${site.name} · ${cost.toLocaleString('fr-FR')} € · ${price.toFixed(2).replace('.', ',')} €/L`, {
-    icon: 'fuel', tone: 'green'
+  toast(`${electric ? 'Recharge' : 'Plein'} chez ${site.name} · ${cost.toLocaleString('fr-FR')} € · ${price.toFixed(2).replace('.', ',')} €/${unit}`, {
+    icon: electric ? 'battery-charging' : 'fuel', tone: 'green'
   });
   return true;
 }

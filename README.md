@@ -72,7 +72,8 @@ python -m http.server 8080
   Le catalogue se sépare en **50 véhicules** (Acheter un véhicule) et
   **16 remorques** (Acheter remorque). Le parc « Mes véhicules » dispose d'un
   interrupteur Camions / Remorques pour ne jamais mélanger les deux.
-  Trois classes (A à D) et trois énergies : diesel, essence, électrique.
+  Quatre catégories de permis (D, C, B, A) et trois énergies : diesel,
+  essence, électrique.
   La partie commence sans véhicule : le premier camion s'achète dans Flotte,
   avec les 500 000 € de capital de départ (valeur de test).
   Chaque véhicule possède une **photo réelle** dans
@@ -114,8 +115,8 @@ python -m http.server 8080
   - **C** : fourgons.
   - **B** : bennes et camions frigorifiques.
   - **A** : tracteurs et semi-remorques.
-  Les remorques n'ont pas de catégorie de permis : dès que le tracteur est
-  autorisé, ses remorques conviennent.
+  Les fiches véhicules utilisent directement ces catégories (D, C, B, A),
+  et les remorques sont rattachées à la catégorie A du tracteur.
   Le dossier **Chauffeurs** et la page **Exploitation** permettent de confier
   ou retirer le véhicule, de licencier et de suivre le salaire et la disponibilité.
   L'affectation tient en une fenêtre : on choisit un **véhicule** (tous types
@@ -130,7 +131,7 @@ python -m http.server 8080
 - **Flotte** organisée comme Euro Coach Manager : onglets **Mes véhicules**,
   **Acheter un véhicule** et **Acheter remorque**, interrupteur
   **Camions / Remorques** dans le parc, carrousel avec compteur, grande
-  vitrine photo, fiche technique complète (catégorie, marque, pays, classe,
+  vitrine photo, fiche technique complète (catégorie, marque, pays, permis,
   années, longueur, charge, capacité, batterie/réservoir, consommation,
   autonomie, recharge, puissance, entretien, prix). Un **tracteur routier
   sans remorque ne peut pas accepter de fret** : on attelle une remorque
@@ -178,6 +179,14 @@ python -m http.server 8080
   marchandises conditionnées compatibles. Les offres incompatibles sont
   retirées automatiquement après un changement de remorque ou de véhicule.
   Règles contrôlées par `node --test tests/cargo.test.mjs`.
+- **Arrêts en cours de mission** : une station ou un garage situé devant le
+  camion peut être programmé depuis l’écran **Missions**. Le camion continue
+  sa route jusqu’au point d’arrêt, rejoint le site (détour si nécessaire),
+  fait le plein ou la révision, puis **reprend exactement au point d’arrêt**.
+  Il ne revient jamais en arrière et sa progression ne recule pas. Le carburant
+  acheté en route est déjà payé et n’est pas facturé deux fois à la livraison.
+  Les arrêts sont contrôlés par `node --test tests/mission-stops.test.mjs`
+  (500 simulations aléatoires).
 - **Stations et garages sur la carte** : chaque pays possède une station-service
   et un garage visibles par une icône. Le popup liste les camions libres et
   permet de les **envoyer** sur place. Une station fait le plein au prix local ;
@@ -273,6 +282,7 @@ js/
   map-vector.js       style et couche vectorielle PMTiles (5 continents)
   map-tiles.js        cache IndexedDB des tuiles OSM (secours)
   missions.js         offres, acceptation, trajet, livraison
+  mission-stops.js    arrêts en route, détours et reprise au point d’arrêt
   finance.js          trésorerie et coûts
   bank.js             banques, prêts et échéances quotidiennes
   drivers.js          candidatures, embauche, affectation et salaires
@@ -290,6 +300,7 @@ tests/
   network.test.mjs    zones, 38 pays, réputation et agences (node --test)
   shippers.test.mjs   cohérence produits ↔ entreprises (node --test)
   cargo.test.mjs      compatibilité produits ↔ véhicules (node --test)
+  mission-stops.test.mjs  arrêts en route et reprise sans recul (node --test)
   sites.test.mjs      stations, garages et noms d’entreprises (node --test)
 ```
 

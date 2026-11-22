@@ -44,6 +44,12 @@ export function estimateMissionCost(offer, selectedVehicle = null, includeDriver
   };
 }
 
+export function maintenanceCost(vehicle) {
+  const base = 180 + (Number(vehicle && vehicle.price) || 0) * 0.008;
+  const wearPart = (Number(vehicle && vehicle.wear) || 0) * 6;
+  return Math.max(120, Math.round((base + wearPart) / 10) * 10);
+}
+
 export function missionNet(offer, vehicle = null, includeDriver = null) {
   const withDriver = includeDriver == null ? !!offer.driverId : !!includeDriver;
   const costs = estimateMissionCost(offer, vehicle, withDriver);

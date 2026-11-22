@@ -328,6 +328,27 @@ export function pointOnRoute(route, km) {
   ];
 }
 
+/* Point de l'itinéraire le plus proche d'un lieu (station, garage). */
+export function nearestRoutePoint(route, coords) {
+  if (!route || !Array.isArray(route.coords) || !route.coords.length || !coords) return null;
+  const cumulative = route.cumulative || cumulativeFrom(route.coords);
+  let bestIndex = 0;
+  let bestDistance = Infinity;
+  for (let index = 0; index < route.coords.length; index += 1) {
+    const km = haversine(route.coords[index], coords);
+    if (km < bestDistance) {
+      bestDistance = km;
+      bestIndex = index;
+    }
+  }
+  return {
+    index: bestIndex,
+    km: cumulative[bestIndex] || 0,
+    distanceKm: bestDistance,
+    point: route.coords[bestIndex]
+  };
+}
+
 export function routeProgressKm(route, ratio) {
   if (!route || !route.cumulative || !route.cumulative.length) return 0;
   const total = route.cumulative[route.cumulative.length - 1] || 0;

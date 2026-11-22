@@ -16,7 +16,12 @@ import {
   zoneRateBonus
 } from './network.js';
 import { haversine, loadRoute } from './routing.js';
-import { addTransaction, estimateMissionCost, missionNet } from './finance.js';
+import {
+  advanceMissionProgress, cancelPendingStop, ensureMissionProgress,
+  startStop, stopPlanForSite
+} from './mission-stops.js';
+import { addTransaction, estimateMissionCost, maintenanceCost, missionNet } from './finance.js';
+import { ensureSites, siteById, stationFuelPrice } from './sites.js';
 import { notify, toast, openModal } from './feedback.js';
 import { clamp, formatDuration, formatMoney, formatSignedMoney, pick, uid, weightedPick, escapeHtml as esc } from './utils.js';
 import { formatGameDateTime } from './clock.js';
@@ -321,6 +326,143 @@ export function offersForTruck(truckId) {
 
 export function missionForTruck(truckId) {
   return (S.missions || []).find(mission => mission.truckId === truckId) || null;
+}
+
+/* ─────────────── Arrêts en cours de mission ─────────────── */
+
+export function availableMissionStops(mission = playerMission()) {
+  if (!mission || !mission.route || mission.stop) return [];
+  ensureSites();
+  const now = S.gameMinutes;
+  ensureMissionProgress(mission, now);
+  const truck = (S.fleet || []).find(item => item.id === mission.truckId);
+  const needsFuel = !truck || Number(truck.fuelL) < Number(truck.tankL) * 0.98;
+  const plans = [];
+  for (const site of S.sites || []) {
+    const plan = stopPlanForSite(mission, site, now);
+    if (plan && (plan.kind !== 'station' || needsFuel)) plans.push(plan);
+  }
+  return plans.sort((a, b) => a.km - b.km).slice(0, 10);
+}
+
+export function scheduleMissionStop(missionId, siteId) {
+  const mission = (S.missions || []).find(item => item.id === missionId);
+  if (!mission) return false;
+  if (mission.phase !== 'driving') {
+    toast('Le camion doit déjà rouler pour prévoir un arrêt.', { icon: 'route', tone: 'amber' });
+    return false;
+  }
+  if (mission.stop) {
+    toast('Un arrêt est déjà prévu sur cette mission.', { icon: 'clock', tone: 'amber' });
+    return false;
+  }
+  ensureSites();
+  const site = siteById(siteId);
+  if (!site) return false;
+  const plan = stopPlanForSite(mission, site, S.gameMinutes);
+  if (!plan) {
+    toast('Cette station ou ce garage n’est plus devant le camion.', {
+      icon: 'map', tone: 'amber'
+    });
+    return false;
+  }
+  const truck = (S.fleet || []).find(item => item.id === mission.truckId);
+  if (plan.kind === 'station' && truck
+    && Number(truck.fuelL) >= Number(truck.tankL) * 0.98) {
+    toast('Le réservoir est déjà plein : arrêt inutile.', { icon: 'fuel', tone: 'amber' });
+    return false;
+  }
+
+  startStop(mission, plan, S.gameMinutes);
+  notify(
+    'Arrêt programmé',
+    `${truck ? `${truck.brand} ${truck.model}` : 'Le camion'} s’arrêtera à ${plan.siteName} (${plan.city}) dans ${Math.round(plan.kmAhead)} km.`,
+    'mission'
+  );
+  toast(
+    `Arrêt prévu à ${plan.siteName} · ${Math.round(plan.kmAhead)} km · reprise au même point`,
+    { icon: plan.kind === 'garage' ? 'wrench' : 'fuel', tone: 'blue' }
+  );
+  if (typeof S.onChange === 'function') S.onChange();
+  return true;
+}
+
+export function cancelMissionStop(missionId) {
+  const mission = (S.missions || []).find(item => item.id === missionId);
+  if (!mission) return false;
+  if (!cancelPendingStop(mission, S.gameMinutes)) return false;
+  notify('Arrêt annulé', 'Le camion poursuit sa mission sans s’arrêter.', 'mission');
+  toast('Arrêt annulé · la mission continue.', { icon: 'route', tone: 'amber' });
+  if (typeof S.onChange === 'function') S.onChange();
+  return true;
+}
+
+function applyMissionStopService(mission, stop) {
+  const truck = (S.fleet || []).find(item => item.id === mission.truckId);
+  const site = siteById(stop.siteId);
+  if (!truck) return;
+  if (!site) {
+    stop.result = 'Site introuvable';
+    return;
+  }
+
+  if (site.kind === 'garage') {
+    const cost = maintenanceCost(truck);
+    if ((Number(S.money) || 0) >= cost) {
+      addTransaction(`Entretien en route · ${site.name}`, -cost, { icon: 'wrench' });
+      truck.wear = 0;
+      truck.lastServiceKm = truck.odoKm;
+      stop.cost = cost;
+      stop.result = `Révision · ${formatMoney(cost)}`;
+      notify(
+        'Garage en route',
+        `${truck.brand} ${truck.model} révisé à ${site.city} · ${formatMoney(cost)}. La mission reprend au point d’arrêt.`,
+        'fleet'
+      );
+    } else {
+      stop.cost = 0;
+      stop.result = 'Révision non financée';
+      notify(
+        'Garage en route',
+        `${truck.brand} ${truck.model} n’a pas été révisé à ${site.city} : trésorerie insuffisante.`,
+        'fleet'
+      );
+    }
+    return;
+  }
+
+  const tank = Number(truck.tankL) || 0;
+  const missing = Math.max(0, tank - (Number(truck.fuelL) || 0));
+  if (missing < 0.5) {
+    stop.cost = 0;
+    stop.result = 'Réservoir déjà plein';
+    return;
+  }
+  const electric = truck.energy === 'electric';
+  const unit = electric ? 'kWh' : 'L';
+  const price = electric ? (Number(truck.energyPrice) || 0.28) : stationFuelPrice(site);
+  const fullCost = missing * price;
+  const available = Math.max(0, Number(S.money) || 0);
+  const liters = available >= fullCost ? missing : Math.min(missing, available / price);
+  if (liters < 0.5) {
+    stop.cost = 0;
+    stop.result = 'Plein impossible : fonds insuffisants';
+    notify('Station en route', `${truck.brand} ${truck.model} n’a pas pu faire le plein à ${site.city}.`, 'fleet');
+    return;
+  }
+  const cost = Math.max(1, Math.round(liters * price));
+  addTransaction(`${electric ? 'Recharge' : 'Plein'} en route · ${site.name}`, -cost, {
+    icon: electric ? 'battery-charging' : 'fuel'
+  });
+  truck.fuelL = clamp((Number(truck.fuelL) || 0) + liters, 0, tank);
+  mission.fuelPrepaid = (Number(mission.fuelPrepaid) || 0) + cost;
+  stop.cost = cost;
+  stop.result = `${electric ? 'Recharge' : 'Plein'} · ${Math.round(liters)} ${unit} · ${formatMoney(cost)}`;
+  notify(
+    'Station en route',
+    `${truck.brand} ${truck.model} a ${electric ? 'rechargé' : 'fait le plein'} à ${site.city} · ${formatMoney(cost)}. La mission reprend au point d’arrêt.`,
+    'fleet'
+  );
 }
 
 export function playerMission() {
@@ -727,7 +869,15 @@ export async function acceptOffer(offerId) {
     arriveAt: S.gameMinutes + ECONOMY.loadingMinutes + travelMin + incidentDelay,
     incidentDelay,
     phase: 'loading',
-    startedAt: S.gameMinutes
+    startedAt: S.gameMinutes,
+    routeKm: 0,
+    lastUpdateAt: S.gameMinutes,
+    baseTravelMin: travelMin + incidentDelay,
+    speedKmh: speed,
+    delayMinutes: 0,
+    fuelPrepaid: 0,
+    stop: null,
+    stops: []
   };
   S.missions.push(mission);
   S.missionSelectedId = mission.id;
@@ -752,18 +902,20 @@ export async function acceptOffer(offerId) {
   return true;
 }
 
-export function tickMissions() {
+export function tickMissions(silent = false) {
   if (!S.missions.length) return null;
-  const arriving = S.missions.filter(mission =>
-    mission.phase === 'driving' && S.gameMinutes >= mission.arriveAt
-  );
+  const completed = [];
   let result = null;
+  let changed = false;
+
   for (const mission of [...S.missions]) {
     const truck = (S.fleet || []).find(item => item.id === mission.truckId);
     const driver = mission.driverId ? (S.drivers || []).find(item => item.id === mission.driverId) : null;
     const trailer = (S.trailers || []).find(item => item.id === mission.trailerId);
+
     if (mission.phase === 'loading' && S.gameMinutes >= mission.departAt) {
       mission.phase = 'driving';
+      mission.lastUpdateAt = S.gameMinutes;
       if (truck) truck.status = 'driving';
       if (driver) driver.status = 'driving';
       if (trailer) trailer.status = 'driving';
@@ -773,13 +925,39 @@ export function tickMissions() {
         'truck'
       );
       result = 'departed';
+      changed = true;
     }
-    if (mission.phase === 'driving' && S.gameMinutes >= mission.arriveAt) {
-      completeMission(mission.id, arriving.length === 1);
+
+    if (mission.phase !== 'driving') continue;
+    const advance = advanceMissionProgress(mission, S.gameMinutes, applyMissionStopService);
+    if (advance.changed) {
+      changed = true;
+      result = result || 'stop';
+      advance.events.forEach(event => {
+        if (event.type === 'stop-start') {
+          notify(
+            'Arrêt sur la route',
+            `${truck ? `${truck.brand} ${truck.model}` : 'Le camion'} quitte l’itinéraire pour ${event.stop.siteName} (${event.stop.city}).`,
+            'mission'
+          );
+        } else if (event.type === 'stop-end') {
+          notify(
+            'Reprise de la route',
+            `${truck ? `${truck.brand} ${truck.model}` : 'Le camion'} reprend sa mission au point d’arrêt, sans revenir en arrière.`,
+            'mission'
+          );
+        }
+      });
+    }
+    if (advance.completed) {
+      completed.push(mission.id);
       result = 'arrived';
+      changed = true;
     }
   }
-  if (result) {
+
+  for (const id of completed) completeMission(id, !silent && completed.length === 1);
+  if (changed) {
     drawMissionRoute();
     refreshTruckMarker();
     if (typeof S.onChange === 'function') S.onChange();
@@ -805,6 +983,9 @@ export function completeMission(missionId = null, showSummary = true) {
   const penaltyRatio = Math.min(ECONOMY.maxLatePenalty, (lateMinutes / 60) * ECONOMY.latePenaltyPerHour);
   const penalty = Math.round(offer.price * penaltyRatio);
   const costs = estimateMissionCost(offer, truck, !!driver);
+  /* Le carburant acheté en route est déjà payé : on ne le facture pas deux fois. */
+  const fuelPrepaid = Math.max(0, Number(mission.fuelPrepaid) || 0);
+  if (fuelPrepaid > 0) costs.fuel = Math.max(0, costs.fuel - fuelPrepaid);
 
   addTransaction(`Fret · ${offer.fromName} → ${offer.toName}`, offer.price, { icon: 'package' });
   if (penalty > 0) addTransaction('Pénalité de retard', -penalty, { icon: 'clock-alert' });
@@ -871,6 +1052,8 @@ export function completeMission(missionId = null, showSummary = true) {
     price: offer.price,
     penalty,
     net,
+    fuelCost: costs.fuel,
+    fuelPrepaid,
     lateMinutes,
     reputationBefore,
     reputationDelta,
@@ -911,6 +1094,7 @@ function showDeliverySummary(record, offer, truck, driver = null) {
     : '';
   const image = productImage(offer.productName);
   const costs = estimateMissionCost(offer, truck, !!driver);
+  const fuelCost = Number.isFinite(Number(record.fuelCost)) ? Number(record.fuelCost) : costs.fuel;
 
   openModal({
     title: 'Livraison effectuée',
@@ -937,7 +1121,8 @@ function showDeliverySummary(record, offer, truck, driver = null) {
         <div class="kv"><dt>Zone</dt><dd>${esc(record.zoneLabel || 'Marché national')}</dd></div>
         <div class="kv"><dt>Distance</dt><dd>${record.distanceKm.toLocaleString('fr-FR')} km</dd></div>
         ${reputationLine}
-        <div class="kv"><dt>${truck.energy === 'electric' ? 'Recharge' : 'Carburant'}</dt><dd class="neg">−${formatMoney(costs.fuel)}</dd></div>
+        <div class="kv"><dt>${truck.energy === 'electric' ? 'Recharge' : 'Carburant'}</dt><dd class="neg">−${formatMoney(fuelCost)}</dd></div>
+        ${Number(record.fuelPrepaid) > 0 ? `<div class="kv"><dt>Carburant payé en route</dt><dd class="text-slate-600">${formatMoney(record.fuelPrepaid)}</dd></div>` : ''}
         <div class="kv"><dt>Péages + chauffeur</dt><dd class="neg">−${formatMoney(costs.tolls + costs.driver)}</dd></div>
         <div class="kv"><dt>Trésorerie</dt><dd>${formatMoney(S.money)}</dd></div>
       </dl>
@@ -949,8 +1134,9 @@ function showDeliverySummary(record, offer, truck, driver = null) {
 }
 
 export function missionProgress(mission = playerMission()) {
-  if (!mission) return 0;
-  return clamp((S.gameMinutes - mission.departAt) / Math.max(1, mission.arriveAt - mission.departAt), 0, 1);
+  if (!mission || !mission.route) return 0;
+  const total = Math.max(1, Number(mission.route.distanceKm) || 1);
+  return clamp((Number(mission.routeKm) || 0) / total, 0, 1);
 }
 
 export function missionNetEstimate(offer, truck = null) {

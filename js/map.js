@@ -12,6 +12,7 @@ import { pointOnRoute } from './routing.js';
 import { createCachedTileLayer, prefetchTilesAround, preloadRegionTiles } from './map-tiles.js';
 import { createVectorMapLayer, createVectorBackgroundLayer } from './map-vector.js';
 import { ensureSites, siteById, stationFuelPrice } from './sites.js';
+import { stopPlanForSite } from './mission-stops.js';
 import { escapeHtml as esc } from './utils.js';
 
 const TILE_URL = 'https://tile.openstreetmap.de/{z}/{x}/{y}.png';
@@ -137,6 +138,18 @@ function sitePopup(site) {
   const here = trucks.filter(truck => truck.city === site.city);
   const away = trucks.filter(truck => truck.city !== site.city);
   const price = stationFuelPrice(site);
+  const missionStops = (S.missions || [])
+    .map(mission => {
+      if (mission.phase !== 'driving' || mission.stop) return null;
+      const plan = stopPlanForSite(mission, site, S.gameMinutes);
+      if (!plan) return null;
+      const truck = (S.fleet || []).find(item => item.id === mission.truckId);
+      if (!truck) return null;
+      if (site.kind === 'station' && Number(truck.fuelL) >= Number(truck.tankL) * 0.98) return null;
+      return { mission, plan, truck };
+    })
+    .filter(Boolean)
+    .slice(0, 4);
 
   const truckButton = (truck, local) => {
     const base = city && S.continent.cities.find(item => item.name === truck.city);
@@ -162,10 +175,22 @@ function sitePopup(site) {
            <p class="site-popup__hint">Le plein est facturé au prix de la station à l’arrivée.</p>`
         : `<div class="city-popup__row"><span>Révision</span><b>complète sur place</b></div>
            <p class="site-popup__hint">Le camion est révisé dès son arrivée. Le coût dépend de son usure.</p>`}
+      ${missionStops.length ? `
+        <p class="site-popup__label">Camions en mission</p>
+        <div class="site-actions">
+          ${missionStops.map(({ mission, plan, truck }) => `
+            <button type="button" class="site-action site-action--local" data-action="mission-stop-add" data-id="${mission.id}" data-site="${site.id}">
+              <span class="min-w-0 flex-1 text-left">
+                <b class="block text-[10px] font-semibold text-slate-900 truncate">${esc(truck.plate || `${truck.brand} ${truck.model}`)}</b>
+                <span class="block text-[8.5px] text-slate-500">${esc(mission.offer.fromName)} → ${esc(mission.offer.toName)} · arrêt à ${Math.round(plan.kmAhead)} km</span>
+              </span>
+              <span class="site-action__cta">Programmer</span>
+            </button>`).join('')}
+        </div>` : ''}
       <p class="site-popup__label">Camions libres</p>
       ${here.length ? `<div class="site-actions">${here.slice(0, 4).map(truck => truckButton(truck, true)).join('')}</div>` : ''}
       ${away.length ? `<div class="site-actions">${away.slice(0, 6).map(truck => truckButton(truck, false)).join('')}</div>` : ''}
-      ${!here.length && !away.length ? '<p class="site-popup__hint">Aucun camion libre pour le moment.</p>' : ''}
+      ${!here.length && !away.length && !missionStops.length ? '<p class="site-popup__hint">Aucun camion libre pour le moment.</p>' : ''}
     </div>`;
 }
 
@@ -174,12 +199,14 @@ export function renderSiteMarkers() {
   S.layers.sites.clearLayers();
   const sites = ensureSites();
   for (const site of sites) {
-    L.marker(site.coords, {
+    const marker = L.marker(site.coords, {
       icon: siteIcon(site),
       zIndexOffset: 900,
       riseOnHover: true,
       title: site.name
-    })
+    });
+    marker._siteId = site.id;
+    marker
       .bindPopup(() => sitePopup(site))
       .bindTooltip(`${site.name} · ${site.city}`, {
         direction: 'top', offset: [0, -14], className: 'site-tooltip', opacity: 1
@@ -499,7 +526,8 @@ export function refreshTruckMarker() {
   for (const truck of fleet) {
     const mission = missionOfTruck(truck);
     const transferring = !!truck.transfer && S.gameMinutes < Number(truck.transfer.arriveAt);
-    const moving = !!((mission && mission.phase === 'driving') || transferring);
+    const servicing = !!(mission && mission.stop && mission.stop.state === 'service');
+    const moving = !!((mission && mission.phase === 'driving' && !servicing) || transferring);
     const active = truck.id === S.activeVehicleId;
     let marker = S.vehicleMarkers.get(truck.id);
     if (!marker) {
@@ -514,6 +542,9 @@ export function refreshTruckMarker() {
         () => {
           if (truck.transfer) return `${truck.plate || ''} · convoyage vers ${truck.transfer.toCity}`;
           const current = missionOfTruck(truck);
+          if (current && current.stop) {
+            return `${truck.plate || ''} · arrêt ${current.stop.siteName}`;
+          }
           return current
             ? `${truck.plate || ''} · vers ${current.offer.toName}`
             : `${truck.plate || ''} · ${truck.city || '—'}`;
@@ -543,6 +574,43 @@ export function updateTruckPosition() {
   }
 }
 
+function missionPosition(mission) {
+  if (!mission || !mission.route) return null;
+  const stop = mission.stop;
+  if (stop && Number(stop.startedAt)) {
+    const routePoint = pointOnRoute(mission.route, Number(stop.km) || 0);
+    const site = siteById(stop.siteId);
+    if (routePoint && site) {
+      if (stop.state === 'detour') {
+        const ratio = Math.max(0, Math.min(1,
+          (S.gameMinutes - Number(stop.startedAt))
+          / Math.max(1, Number(stop.detourEnd) - Number(stop.startedAt))
+        ));
+        return [
+          routePoint[0] + (site.coords[0] - routePoint[0]) * ratio,
+          routePoint[1] + (site.coords[1] - routePoint[1]) * ratio
+        ];
+      }
+      if (stop.state === 'service') return site.coords;
+      if (stop.state === 'return') {
+        const ratio = Math.max(0, Math.min(1,
+          (S.gameMinutes - Number(stop.serviceEnd))
+          / Math.max(1, Number(stop.returnEnd) - Number(stop.serviceEnd))
+        ));
+        return [
+          site.coords[0] + (routePoint[0] - site.coords[0]) * ratio,
+          site.coords[1] + (routePoint[1] - site.coords[1]) * ratio
+        ];
+      }
+    }
+  }
+  if (mission.phase === 'driving') {
+    return pointOnRoute(mission.route, Number(mission.routeKm) || 0);
+  }
+  if (mission.phase === 'loading') return mission.route.coords[0];
+  return null;
+}
+
 function vehiclePosition(truck) {
   const transfer = truck.transfer;
   if (transfer) {
@@ -560,25 +628,16 @@ function vehiclePosition(truck) {
     }
   }
   const mission = missionOfTruck(truck);
-  if (mission && mission.route && mission.phase === 'driving') {
-    const ratio = missionRatio(mission);
-    const point = pointOnRoute(mission.route, mission.route.distanceKm * ratio);
-    if (point) return point;
-  }
-  if (mission && mission.route && mission.phase === 'loading') {
-    return mission.route.coords[0];
-  }
+  const missionPoint = missionPosition(mission);
+  if (missionPoint) return missionPoint;
   const city = S.continent && S.continent.cities.find(item => item.name === (truck && truck.city));
   return city ? city.coords : [46.6, 2.4];
 }
 
 export function missionRatio(mission = primaryMission()) {
-  if (!mission) return 0;
-  const start = mission.departAt;
-  const end = mission.arriveAt;
-  if (S.gameMinutes <= start) return 0;
-  if (S.gameMinutes >= end) return 1;
-  return (S.gameMinutes - start) / Math.max(1, end - start);
+  if (!mission || !mission.route) return 0;
+  const total = Math.max(1, Number(mission.route.distanceKm) || 1);
+  return Math.max(0, Math.min(1, (Number(mission.routeKm) || 0) / total));
 }
 
 function truckPopup(truck) {
@@ -598,6 +657,7 @@ function truckPopup(truck) {
       ` : mission ? `
         <div class="city-popup__row"><span>Mission</span><b>${mission.offer.fromName} → ${mission.offer.toName}</b></div>
         <div class="city-popup__row"><span>Chauffeur</span><b>${driver ? driver.name : 'Sans chauffeur'}</b></div>
+        ${mission.stop ? `<div class="city-popup__row"><span>Arrêt</span><b>${esc(mission.stop.siteName)} · ${mission.stop.state === 'pending' ? 'prévu' : mission.stop.state === 'detour' ? 'détour' : mission.stop.state === 'service' ? 'service' : 'reprise'}</b></div>` : ''}
         <div class="city-popup__row"><span>Progression</span><b>${Math.round(missionRatio(mission) * 100)} %</b></div>
         <div class="city-popup__row"><span>Arrivée estimée</span><b>${formatGameDateTime(mission.arriveAt)}</b></div>
       ` : `<div class="city-popup__row"><span>Statut</span><b>${truck.status === 'maintenance' ? 'À l’atelier' : 'Disponible'}</b></div>`}
@@ -630,6 +690,19 @@ export function drawMissionRoute() {
     L.circleMarker(end, {
       radius: 4, color, weight: 1.5, fillColor: '#ffffff', fillOpacity: 1, interactive: false
     }).addTo(S.layers.route);
+
+    if (mission.stop && Number(mission.stop.startedAt)) {
+      const stopPoint = pointOnRoute(mission.route, Number(mission.stop.km) || 0);
+      const site = siteById(mission.stop.siteId);
+      if (stopPoint && site) {
+        L.polyline([stopPoint, site.coords], {
+          color: '#f59e0b', weight: 1.6, opacity: 0.9, dashArray: '3 5', interactive: false
+        }).addTo(S.layers.route);
+        L.circleMarker(site.coords, {
+          radius: 4, color: '#d97706', weight: 1.5, fillColor: '#fef3c7', fillOpacity: 1, interactive: false
+        }).addTo(S.layers.route);
+      }
+    }
   });
 
   refreshTruckMarker();

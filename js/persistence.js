@@ -6,8 +6,9 @@
 import { S } from './store.js';
 import { settings } from './settings.js';
 import { citiesOf, continentById } from './continents.js';
+import { PERMIT_CLASS_BY_FAMILY } from './data.js';
 import { catchUpOffline, formatGameTime } from './clock.js';
-import { completeMission, ensureRequests, tickMissions } from './missions.js';
+import { ensureRequests, tickMissions } from './missions.js';
 import { toast } from './feedback.js';
 import {
   classLevel, derivePermit, driverPermit, ensureCandidateFlow, requiredPermit
@@ -165,7 +166,7 @@ export function loadGame(slot = S.activeSaveSlot) {
     if (!vehicle.brandId) vehicle.brandId = 'auvray';
     if (!vehicle.family) vehicle.family = 'camionnette';
     if (!vehicle.country) vehicle.country = '—';
-    if (!vehicle.class) vehicle.class = 'B';
+    vehicle.class = PERMIT_CLASS_BY_FAMILY[vehicle.family] || vehicle.class || 'D';
     if (!vehicle.years) vehicle.years = '—';
     if (!vehicle.lengthM) vehicle.lengthM = 6;
     if (!vehicle.rangeKm) vehicle.rangeKm = Math.round((vehicle.tankL / Math.max(1, vehicle.lPer100)) * 100);
@@ -190,7 +191,7 @@ export function loadGame(slot = S.activeSaveSlot) {
     if (!trailer.family) trailer.family = 'remorque';
     if (!trailer.brandId) trailer.brandId = 'aerotrail';
     if (!trailer.country) trailer.country = '—';
-    if (!trailer.class) trailer.class = 'B';
+    trailer.class = PERMIT_CLASS_BY_FAMILY[trailer.family] || trailer.class || 'A';
     if (!trailer.years) trailer.years = '—';
     if (!trailer.lengthM) trailer.lengthM = 10;
     if (!trailer.energy) trailer.energy = 'diesel-frigo';
@@ -339,10 +340,7 @@ export function loadGame(slot = S.activeSaveSlot) {
   S.lastRealMs = Date.now();
   S.lastSaveMs = Date.now();
 
-  for (const mission of [...S.missions]) {
-    if (S.gameMinutes >= mission.arriveAt) completeMission(mission.id, false);
-  }
-  if (S.missions.length) tickMissions();
+  if (S.missions.length) tickMissions(true);
   ensureRequests();
 
   return true;

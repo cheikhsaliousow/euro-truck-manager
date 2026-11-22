@@ -2010,6 +2010,23 @@ export function vehiclesByFamily(family) {
 export const TRUCK_MODEL = VEHICLES[0];
 
 /* ── Marchandises ── */
+/* ── Catégories de permis ──
+   Les lettres de classe suivent les permis :
+   D camionnettes, C fourgons, B bennes/frigorifiques, A tracteurs.
+   Une remorque est towée par un tracteur : elle porte la classe A. */
+export const PERMIT_CLASS_BY_FAMILY = {
+  camionnette: 'D',
+  fourgon: 'C',
+  benne: 'B',
+  frigorifique: 'B',
+  tracteur: 'A',
+  remorque: 'A'
+};
+for (const vehicle of VEHICLES) {
+  const permitClass = PERMIT_CLASS_BY_FAMILY[vehicle.family];
+  if (permitClass) vehicle.class = permitClass;
+}
+
 export const CARGO_TYPES = [
   {
     id: 'general', label: 'Marchandises générales', icon: 'package',

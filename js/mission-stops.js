@@ -1,0 +1,237 @@
+/* ============================================================
+   Arrêts en cours de mission.
+   Le camion avance sur son itinéraire, s'arrête au point prévu,
+   rejoint la station ou le garage, fait le plein ou la révision,
+   puis reprend exactement au point d'arrêt — jamais en arrière.
+   ============================================================ */
+
+import { nearestRoutePoint } from './routing.js';
+
+export const MAX_STOP_DETOUR_KM = 60;
+export const STATION_SERVICE_MINUTES = 10;
+export const GARAGE_SERVICE_MINUTES = 90;
+
+function clamp(value, min, max) {
+  return Math.max(min, Math.min(max, Number(value) || 0));
+}
+
+function routeTotal(mission) {
+  return Math.max(1, Number(mission && mission.route && mission.route.distanceKm) || 1);
+}
+
+/* Prépare les champs de progression, y compris pour les anciennes
+   sauvegardes qui ne les avaient pas encore. */
+export function ensureMissionProgress(mission, now = 0) {
+  if (!mission || !mission.route) return mission;
+  const total = routeTotal(mission);
+  if (!Number.isFinite(Number(mission.routeKm))) {
+    const depart = Number.isFinite(Number(mission.departAt)) ? Number(mission.departAt) : now;
+    const arrive = Number.isFinite(Number(mission.arriveAt)) ? Number(mission.arriveAt) : now;
+    const ratio = clamp((now - depart) / Math.max(1, arrive - depart), 0, 1);
+    mission.routeKm = total * ratio;
+  }
+  mission.routeKm = clamp(mission.routeKm, 0, total);
+  if (!Number.isFinite(Number(mission.lastUpdateAt))) mission.lastUpdateAt = Number(now) || 0;
+  if (!Number.isFinite(Number(mission.baseTravelMin))) {
+    mission.baseTravelMin = Math.max(1, (Number(mission.arriveAt) || now) - (Number(mission.departAt) || now));
+  }
+  if (!Number.isFinite(Number(mission.speedKmh)) || Number(mission.speedKmh) <= 0) {
+    mission.speedKmh = total / Math.max(1, Number(mission.baseTravelMin) / 60);
+  }
+  if (!Number.isFinite(Number(mission.delayMinutes))) mission.delayMinutes = 0;
+  if (!Number.isFinite(Number(mission.fuelPrepaid))) mission.fuelPrepaid = 0;
+  if (!Array.isArray(mission.stops)) mission.stops = [];
+  if (mission.stop && !['pending', 'detour', 'service', 'return'].includes(mission.stop.state)) {
+    mission.stop = null;
+  }
+  return mission;
+}
+
+/* Construit un projet d'arrêt pour un site. Renvoie null si le site
+   est derrière le camion, trop loin de l'itinéraire ou déjà dépassé. */
+export function stopPlanForSite(mission, site, now = 0) {
+  if (!mission || !mission.route || !site) return null;
+  ensureMissionProgress(mission, now);
+  if (mission.stop) return null;
+  const total = routeTotal(mission);
+  const currentKm = Number(mission.routeKm) || 0;
+  const near = nearestRoutePoint(mission.route, site.coords);
+  if (!near) return null;
+  if (near.km <= currentKm + 1) return null;
+  if (near.km >= total - 1) return null;
+  if (near.distanceKm > MAX_STOP_DETOUR_KM) return null;
+
+  const speed = Math.max(30, Number(mission.speedKmh) || 60);
+  const detourKm = near.distanceKm * 1.2;
+  const detourMinutes = Math.max(1, Math.round((detourKm / speed) * 60) + 2);
+  const serviceMinutes = site.kind === 'garage' ? GARAGE_SERVICE_MINUTES : STATION_SERVICE_MINUTES;
+  return {
+    siteId: site.id,
+    siteName: site.name,
+    city: site.city,
+    kind: site.kind,
+    km: near.km,
+    detourKm,
+    detourMinutes,
+    serviceMinutes,
+    totalMinutes: detourMinutes * 2 + serviceMinutes,
+    kmAhead: near.km - currentKm
+  };
+}
+
+export function startStop(mission, plan, now = 0) {
+  if (!mission || !plan) return null;
+  ensureMissionProgress(mission, now);
+  if (mission.stop) return null;
+  mission.stop = {
+    ...plan,
+    state: 'pending',
+    scheduledAt: Number(now) || 0,
+    startedAt: 0,
+    detourEnd: 0,
+    serviceEnd: 0,
+    returnEnd: 0,
+    cost: 0,
+    result: ''
+  };
+  mission.arriveAt = missionEta(mission, now);
+  return mission.stop;
+}
+
+export function cancelPendingStop(mission, now = 0) {
+  if (!mission || !mission.stop || mission.stop.state !== 'pending') return false;
+  mission.stop = null;
+  mission.arriveAt = missionEta(mission, now);
+  return true;
+}
+
+/* Heure d'arrivée estimée, arrêt éventuel inclus. */
+export function missionEta(mission, now = 0) {
+  if (!mission || !mission.route) return Number(now) || 0;
+  ensureMissionProgress(mission, now);
+  const total = routeTotal(mission);
+  const kmLeft = Math.max(0, total - (Number(mission.routeKm) || 0));
+  const speed = Math.max(30, Number(mission.speedKmh) || 60);
+  const driveMinutes = (kmLeft / speed) * 60;
+  if (mission.phase === 'loading') {
+    return Math.max(now, Number(mission.departAt) || now) + driveMinutes
+      + (mission.stop ? Number(mission.stop.totalMinutes) || 0 : 0);
+  }
+  if (!mission.stop) return now + driveMinutes;
+  if (mission.stop.state === 'pending') {
+    return now + driveMinutes + (Number(mission.stop.totalMinutes) || 0);
+  }
+  /* Détour, service et retour font partie du même arrêt : l'ETA
+     reste calée sur la fin du retour, puis la route reprend. */
+  const until = Number(mission.stop.returnEnd);
+  return Math.max(now, until || now) + driveMinutes;
+}
+
+/* Fait avancer la mission jusqu'à `now`. `onService` est appelé une
+   seule fois, au moment où le plein ou la révision doit être appliqué. */
+export function advanceMissionProgress(mission, now, onService = null) {
+  const result = { changed: false, completed: false, serviced: false, events: [] };
+  if (!mission || !mission.route) return result;
+  ensureMissionProgress(mission, now);
+  if (mission.phase !== 'driving') {
+    mission.arriveAt = missionEta(mission, now);
+    return result;
+  }
+
+  const total = routeTotal(mission);
+  const speed = Math.max(30, Number(mission.speedKmh) || 60);
+  const from = Number.isFinite(Number(mission.lastUpdateAt)) ? Number(mission.lastUpdateAt) : now;
+  let remaining = Math.max(0, now - from);
+  if (remaining <= 0.0001) {
+    mission.arriveAt = missionEta(mission, now);
+    return result;
+  }
+
+  let cursor = from;
+  let guard = 0;
+  while (remaining > 0.0001 && guard < 80) {
+    guard += 1;
+
+    if (mission.stop) {
+      const stop = mission.stop;
+      if (stop.state === 'pending') {
+        const kmToStop = Math.max(0, Number(stop.km) - mission.routeKm);
+        const minutesToStop = (kmToStop / speed) * 60;
+        if (minutesToStop > remaining) {
+          mission.routeKm = Math.min(total, mission.routeKm + (remaining * speed) / 60);
+          remaining = 0;
+          break;
+        }
+        mission.routeKm = Math.min(total, Number(stop.km));
+        cursor += minutesToStop;
+        remaining -= minutesToStop;
+        const startAt = cursor;
+        stop.state = 'detour';
+        stop.startedAt = startAt;
+        stop.detourEnd = startAt + Number(stop.detourMinutes || 0);
+        stop.serviceEnd = stop.detourEnd + Number(stop.serviceMinutes || 0);
+        stop.returnEnd = stop.serviceEnd + Number(stop.detourMinutes || 0);
+        result.changed = true;
+        result.events.push({ type: 'stop-start', stop: { ...stop } });
+        continue;
+      }
+
+      const until = stop.state === 'detour'
+        ? Number(stop.detourEnd)
+        : stop.state === 'service'
+          ? Number(stop.serviceEnd)
+          : Number(stop.returnEnd);
+      if (now < until) {
+        remaining = 0;
+        break;
+      }
+
+      const phaseMinutes = Math.max(0, until - cursor);
+      cursor = until;
+      remaining -= phaseMinutes;
+
+      if (stop.state === 'detour') {
+        stop.state = 'service';
+        result.changed = true;
+        result.events.push({ type: 'stop-arrive', stop: { ...stop } });
+        continue;
+      }
+      if (stop.state === 'service') {
+        if (typeof onService === 'function') onService(mission, stop, until);
+        stop.state = 'return';
+        result.serviced = true;
+        result.changed = true;
+        result.events.push({ type: 'stop-serviced', stop: { ...stop } });
+        continue;
+      }
+      if (stop.state === 'return') {
+        const finished = { ...stop, finishedAt: until };
+        mission.stops.push(finished);
+        mission.stop = null;
+        result.changed = true;
+        result.events.push({ type: 'stop-end', stop: finished });
+        continue;
+      }
+    }
+
+    const kmLeft = Math.max(0, total - mission.routeKm);
+    const minutesLeft = (kmLeft / speed) * 60;
+    if (minutesLeft > remaining) {
+      mission.routeKm = Math.min(total, mission.routeKm + (remaining * speed) / 60);
+      remaining = 0;
+      break;
+    }
+    mission.routeKm = total;
+    cursor += minutesLeft;
+    remaining = 0;
+  }
+
+  if (!mission.stop && mission.routeKm >= total - 1e-6) {
+    mission.routeKm = total;
+    result.completed = true;
+  }
+
+  mission.lastUpdateAt = now;
+  mission.arriveAt = missionEta(mission, now);
+  return result;
+}

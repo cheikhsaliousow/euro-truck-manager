@@ -1399,3 +1399,15 @@ body[data-background="mail"] #appBackground::after {
   color: #ffffff;
 }
 .site-action--local .site-action__cta { background: #047857; }
+
+/* Arrêts en cours de mission */
+.site-marker-inline {
+  width: 24px;
+  height: 24px;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+.site-marker-inline--station { color: #047857; background: #ecfdf5; border: 1px solid #a7f3d0; }
+.site-marker-inline--garage { color: #1d4ed8; background: #eff6ff; border: 1px solid #bfdbfe; }

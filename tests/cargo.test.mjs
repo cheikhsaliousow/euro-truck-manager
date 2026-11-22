@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { PRODUCTS } from '../js/data-products.js';
+import { VEHICLES as VEHICLE_MODELS } from '../js/data.js';
 import {
   productFitsVehicle, productTransportClasses, vehicleCapabilities
 } from '../js/cargo-rules.js';
@@ -68,6 +69,20 @@ test('les colis légers ne sont pas envoyés en benne ou en citerne', () => {
     assert.ok(vehicles.includes('camionnette') || vehicles.includes('fourgon'), name);
     assert.ok(!vehicles.includes('benne'), name);
     assert.ok(!vehicles.includes('citerne'), name);
+  }
+});
+
+test('les classes de véhicules suivent les catégories de permis', () => {
+  const expected = {
+    camionnette: 'D',
+    fourgon: 'C',
+    benne: 'B',
+    frigorifique: 'B',
+    tracteur: 'A',
+    remorque: 'A'
+  };
+  for (const vehicle of VEHICLE_MODELS) {
+    assert.equal(vehicle.class, expected[vehicle.family], `${vehicle.id} (${vehicle.family})`);
   }
 });
 
