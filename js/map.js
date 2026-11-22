@@ -8,7 +8,7 @@ import { ALL_WORLD_CITIES, CONTINENTS, continentById } from './continents.js';
 import { countryName } from './data.js';
 import { countryFlagSVG } from './country-flags.js';
 import { formatGameDateTime } from './clock.js';
-import { bearingOnRoute, pointOnRoute } from './routing.js';
+import { pointOnRoute } from './routing.js';
 import { createCachedTileLayer, prefetchTilesAround, preloadRegionTiles } from './map-tiles.js';
 import { createVectorMapLayer, createVectorBackgroundLayer } from './map-vector.js';
 
@@ -29,24 +29,14 @@ const VECTOR_MAPS = {
 const WORLD_VECTOR_URL = 'assets/maps/world.pmtiles';
 const WORLD_BOUNDS = L.latLngBounds([[-58, -180], [82, 180]]);
 
-/* Camion vu de dessus : le cab est en haut, la remorque derrière.
-   Le bloc est pivoté selon le cap réel de l'itinéraire. */
-const TRUCK_SVG = `<svg viewBox="0 0 40 40" fill="none" aria-hidden="true">
-  <path d="M11 4h18v12.5H11z" fill="currentColor"/>
-  <rect x="14" y="6.8" width="12" height="4.4" rx="1.4" fill="#0f172a" opacity=".28"/>
-  <rect x="11" y="17.5" width="18" height="18" rx="3.2" fill="currentColor"/>
-  <rect x="14.3" y="20.5" width="11.4" height="11.5" rx="1.6" fill="#0f172a" opacity=".14"/>
-  <rect x="7.6" y="5" width="2.8" height="6.2" rx="1.2" fill="#0f172a" opacity=".72"/>
-  <rect x="29.6" y="5" width="2.8" height="6.2" rx="1.2" fill="#0f172a" opacity=".72"/>
-  <rect x="7.6" y="26.5" width="2.8" height="6.8" rx="1.2" fill="#0f172a" opacity=".78"/>
-  <rect x="29.6" y="26.5" width="2.8" height="6.8" rx="1.2" fill="#0f172a" opacity=".78"/>
-  <clipPath id="truckTrailer"><rect x="11" y="17.5" width="18" height="18" rx="3.2"/></clipPath>
-  <g clip-path="url(#truckTrailer)" opacity=".18">
-    <rect x="17" y="17.5" width="2" height="18" fill="#0f172a"/>
-    <rect x="23" y="17.5" width="2" height="18" fill="#0f172a"/>
-  </g>
-  <circle cx="13.2" cy="5.4" r="1.15" fill="#fde68a"/>
-  <circle cx="26.8" cy="5.4" r="1.15" fill="#fde68a"/>
+/* Camion de profil, dans un badge rond comme le bus d'Euro Coach. */
+const TRUCK_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <rect x="2.4" y="6.3" width="10.8" height="8.6" rx="1.5"/>
+  <path d="M13.2 9h3.4l3.2 3.1v2.8h-6.6z"/>
+  <path d="M15.2 10.4h1.5l1.7 1.7h-3.2z" fill="currentColor" stroke="none" opacity=".5"/>
+  <circle cx="6.6" cy="16.9" r="1.8"/>
+  <circle cx="17.4" cy="16.9" r="1.8"/>
+  <path d="M8.6 16.9h6.6" opacity=".55"/>
 </svg>`;
 
 function cityTier(city) {
@@ -172,26 +162,18 @@ export function createCityMarker(city) {
   });
 }
 
-function truckIcon(moving, bearing = 0) {
+function truckIcon(moving) {
   return L.divIcon({
     className: '',
     html: `<div class="truck-marker ${moving ? 'truck-marker--moving' : 'truck-marker--idle'}" title="Votre camion">
       <span class="truck-marker__pulse"></span>
-      <span class="truck-marker__disc">
-        <span class="truck-marker__vehicle" style="transform:rotate(${Math.round(bearing)}deg)">${TRUCK_SVG}</span>
-      </span>
+      <span class="truck-marker__disc">${TRUCK_SVG}</span>
       <span class="truck-marker__status"></span>
     </div>`,
-    iconSize: [46, 46],
-    iconAnchor: [23, 23],
-    popupAnchor: [0, -27]
+    iconSize: [42, 42],
+    iconAnchor: [21, 21],
+    popupAnchor: [0, -24]
   });
-}
-
-function truckBearing() {
-  const mission = S.mission;
-  if (!mission || !mission.route || mission.phase !== 'driving') return 0;
-  return bearingOnRoute(mission.route, mission.route.distanceKm * missionRatio());
 }
 
 export function initMap() {
@@ -405,7 +387,7 @@ export function refreshTruckMarker() {
 
   if (!S.truckMarker) {
     S.truckMarker = L.marker(positionOfTruck(), {
-      icon: truckIcon(moving, truckBearing()),
+      icon: truckIcon(moving),
       zIndexOffset: 2000,
       riseOnHover: true,
       title: 'Votre camion'
@@ -416,7 +398,7 @@ export function refreshTruckMarker() {
       { direction: 'top', offset: [0, -29], className: 'truck-marker-tooltip', opacity: 1 }
     );
   } else {
-    S.truckMarker.setIcon(truckIcon(moving, truckBearing()));
+    S.truckMarker.setIcon(truckIcon(moving));
     S.truckMarker.setLatLng(positionOfTruck());
   }
 }
@@ -424,9 +406,6 @@ export function refreshTruckMarker() {
 export function updateTruckPosition() {
   if (!S.map || !S.truckMarker) return;
   S.truckMarker.setLatLng(positionOfTruck());
-  const element = S.truckMarker.getElement();
-  const vehicle = element && element.querySelector('.truck-marker__vehicle');
-  if (vehicle) vehicle.style.transform = `rotate(${Math.round(truckBearing())}deg)`;
 }
 
 function positionOfTruck() {

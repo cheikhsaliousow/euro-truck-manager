@@ -328,30 +328,6 @@ export function pointOnRoute(route, km) {
   ];
 }
 
-/* Cap du camion (0° = nord, 90° = est) sur le segment courant. */
-export function bearingOnRoute(route, km) {
-  if (!route || !route.coords || route.coords.length < 2 || !route.cumulative) return 0;
-  const cumulative = route.cumulative;
-  const total = cumulative[cumulative.length - 1] || 0;
-  if (total <= 0) return 0;
-  const target = Math.max(0, Math.min(total, km));
-
-  let low = 0;
-  let high = cumulative.length - 1;
-  while (low < high) {
-    const mid = Math.floor((low + high) / 2);
-    if (cumulative[mid] < target) low = mid + 1;
-    else high = mid;
-  }
-  const index = Math.max(1, low);
-  const before = route.coords[index - 1];
-  const after = route.coords[index];
-  const dy = after[0] - before[0];
-  const dx = (after[1] - before[1]) * Math.cos((before[0] * Math.PI) / 180);
-  if (Math.abs(dx) < 1e-9 && Math.abs(dy) < 1e-9) return 0;
-  return (Math.atan2(dx, dy) * 180 / Math.PI + 360) % 360;
-}
-
 export function routeProgressKm(route, ratio) {
   if (!route || !route.cumulative || !route.cumulative.length) return 0;
   const total = route.cumulative[route.cumulative.length - 1] || 0;

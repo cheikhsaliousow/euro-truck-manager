@@ -220,7 +220,7 @@ function renderRequestDetail() {
   if (app) app.classList.add('mail-reading');
   const net = missionNetEstimate(offer);
   const margin = offer.price > 0 ? Math.round((net.net / offer.price) * 100) : 0;
-  const marginWidth = Math.max(0, Math.min(100, margin));
+  const totalCost = net.fuel + net.tolls + net.driver;
   const minutes = Math.max(1, Math.round((Number(offer.expiresAt) || S.gameMinutes) - S.gameMinutes));
   const canAccept = !!S.truck && !S.mission && (S.truck.family !== 'tracteur' || !!S.activeTrailerId);
   detail.innerHTML = `
@@ -258,29 +258,39 @@ function renderRequestDetail() {
         </div>
       </div>
 
-      <div class="profit-card ${net.net >= 0 ? '' : 'is-negative'}">
-        <div class="profit-card__head">
-          <div class="profit-card__id">
-            <span class="profit-card__icon">${icon(net.net >= 0 ? 'trending-up' : 'trending-down', 'w-4 h-4')}</span>
-            <div class="min-w-0">
-              <p class="profit-card__label">Revenu net estimé</p>
-              <p class="profit-card__sub">Après carburant, péages et chauffeur</p>
-            </div>
-          </div>
-          <div class="profit-card__amount">
-            <p class="profit-card__value">${formatSignedMoney(net.net)}</p>
-            <span class="profit-card__badge">
-              ${icon(net.net >= 0 ? 'sparkles' : 'alert-triangle', 'w-2.5 h-2.5')}
-              ${net.net >= 0 ? `Marge ${margin} %` : 'Non rentable'}
-            </span>
-          </div>
+      <div class="offer-economics">
+        <div class="offer-economics__head">
+          <span>Analyse économique de la mission</span>
+          <span class="offer-economics__ref">${esc(offer.cargoLabel || 'Fret')} · ${formatKm(offer.distanceKm)}</span>
         </div>
-        <div class="profit-card__bar"><span style="width:${marginWidth}%"></span></div>
-        <div class="profit-card__costs">
-          <span>${icon('fuel')} Carburant <b>${formatMoney(net.fuel)}</b></span>
-          <span>${icon('route')} Péages <b>${formatMoney(net.tolls)}</b></span>
-          <span>${icon('user-round')} Chauffeur <b>${formatMoney(net.driver)}</b></span>
+        <div class="offer-economics__row">
+          <span class="offer-economics__label">${icon('package')} Prix proposé par le client</span>
+          <b class="offer-economics__value is-positive">+ ${formatMoney(offer.price)}</b>
         </div>
+        <div class="offer-economics__row">
+          <span class="offer-economics__label">${icon('fuel')} Carburant estimé</span>
+          <b class="offer-economics__value">− ${formatMoney(net.fuel)}</b>
+        </div>
+        <div class="offer-economics__row">
+          <span class="offer-economics__label">${icon('route')} Péages</span>
+          <b class="offer-economics__value">− ${formatMoney(net.tolls)}</b>
+        </div>
+        <div class="offer-economics__row">
+          <span class="offer-economics__label">${icon('user-round')} Chauffeur</span>
+          <b class="offer-economics__value">− ${formatMoney(net.driver)}</b>
+        </div>
+        <div class="offer-economics__row is-total">
+          <span>Coût prévisionnel total</span>
+          <b>− ${formatMoney(totalCost)}</b>
+        </div>
+        <div class="offer-economics__verdict ${net.net >= 0 ? 'is-profit' : 'is-loss'}">
+          <span>${net.net >= 0 ? 'Bénéfice prévisionnel' : 'Perte prévisionnelle'}</span>
+          <span class="offer-economics__result">
+            <b>${formatSignedMoney(net.net)}</b>
+            <em>marge ${margin} %</em>
+          </span>
+        </div>
+        <p class="offer-economics__note">Estimation après carburant, péages et chauffeur. Hors charges générales et fiscalité.</p>
       </div>
 
       <div class="flex flex-wrap gap-2 mt-4">
