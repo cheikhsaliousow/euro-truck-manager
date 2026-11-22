@@ -1021,125 +1021,49 @@ body[data-background="mail"] #appBackground::after {
 .vehicle-pick-list .vehicle-pick-photo { width: 44px; height: 34px; }
 .vehicle-pick-list .vehicle-pick-check { width: 18px; height: 18px; }
 
-/* Revenu net : carte sombre avec anneau de marge */
-.payout-card {
-  position: relative;
-  overflow: hidden;
-  margin-top: 14px;
-  padding: 13px 14px 11px;
-  border-radius: 14px;
-  border: 1px solid rgba(148, 163, 184, .26);
-  background:
-    radial-gradient(130% 150% at 100% 0%, rgba(56, 189, 248, .17) 0%, transparent 56%),
-    linear-gradient(140deg, #0f172a 0%, #1e293b 100%);
-  color: #f8fafc;
-  box-shadow: 0 18px 36px -26px rgba(15, 23, 42, .92);
-}
-.payout-card.is-loss {
-  border-color: rgba(251, 113, 133, .3);
-  background:
-    radial-gradient(130% 150% at 100% 0%, rgba(251, 113, 133, .16) 0%, transparent 56%),
-    linear-gradient(140deg, #1f1220 0%, #2a1822 100%);
-}
-.payout-card__top {
+/* Revenu net : ligne discrète, sans carte */
+.net-line {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+  padding: 7px 2px;
+  border-top: 1px solid #e8edf3;
+  border-bottom: 1px solid #e8edf3;
 }
-.payout-card__label {
+.net-line__label {
   font-size: 8px;
-  font-weight: 800;
-  letter-spacing: .16em;
+  font-weight: 700;
+  letter-spacing: .12em;
   text-transform: uppercase;
   color: #94a3b8;
 }
-.payout-card__value {
-  margin-top: 3px;
-  font-size: 26px;
-  line-height: 1;
-  font-weight: 900;
-  letter-spacing: -.03em;
-  color: #ffffff;
+.net-line__value {
+  margin-left: auto;
+  font-size: 17px;
+  font-weight: 800;
+  letter-spacing: -.02em;
+  color: #047857;
   font-variant-numeric: tabular-nums;
 }
-.payout-card.is-loss .payout-card__value { color: #fecdd3; }
-.payout-card__hint {
-  margin-top: 4px;
-  font-size: 8.5px;
-  color: #64748b;
-}
-.payout-ring {
-  width: 50px; height: 50px; flex: none;
-  border-radius: 50%;
-  background: conic-gradient(#38bdf8 var(--p), rgba(148, 163, 184, .18) 0);
-  display: grid;
-  place-items: center;
-  position: relative;
-  box-shadow: 0 0 18px -6px rgba(56, 189, 248, .45);
-}
-.payout-ring::before {
-  content: '';
-  position: absolute;
-  inset: 5px;
-  border-radius: 50%;
-  background: #111c31;
-}
-.payout-ring__inner {
-  position: relative;
-  z-index: 1;
-  text-align: center;
-  line-height: 1;
-}
-.payout-ring__inner b {
-  display: block;
-  font-size: 11px;
-  font-weight: 900;
-  color: #7dd3fc;
-  font-variant-numeric: tabular-nums;
-}
-.payout-ring__inner span {
-  display: block;
-  margin-top: 1px;
-  font-size: 6px;
+.net-line.is-loss .net-line__value { color: #be123c; }
+.net-line__margin {
+  padding: 2px 6px;
+  border-radius: 999px;
+  border: 1px solid #d1fae5;
+  background: #f0fdf4;
+  color: #047857;
+  font-size: 8px;
   font-weight: 700;
-  letter-spacing: .08em;
-  text-transform: uppercase;
-  color: #64748b;
+  white-space: nowrap;
 }
-.payout-card.is-loss .payout-ring {
-  background: conic-gradient(#fb7185 var(--p), rgba(148, 163, 184, .18) 0);
-  box-shadow: 0 0 18px -6px rgba(251, 113, 133, .45);
+.net-line.is-loss .net-line__margin {
+  border-color: #fecdd3;
+  background: #fff1f2;
+  color: #be123c;
 }
-.payout-card.is-loss .payout-ring::before { background: #251520; }
-.payout-card.is-loss .payout-ring__inner b { color: #fda4af; }
-.payout-card__costs {
-  display: flex;
-  gap: 8px;
-  margin-top: 11px;
-  padding-top: 9px;
-  border-top: 1px solid rgba(148, 163, 184, .16);
-}
-.payout-card__costs span {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  font-size: 7.5px;
-  font-weight: 700;
-  letter-spacing: .06em;
-  text-transform: uppercase;
-  color: #64748b;
-}
-.payout-card__costs b {
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0;
-  text-transform: none;
-  color: #cbd5e1;
-  font-variant-numeric: tabular-nums;
-}
-@media (prefers-reduced-motion: reduce) {
-  .payout-card { transition: none; }
+@media (max-width: 420px) {
+  .net-line__value { font-size: 15px; }
+  .net-line__margin { font-size: 7.5px; }
 }

@@ -257,25 +257,10 @@ function renderRequestDetail() {
         </div>
       </div>
 
-      <div class="payout-card ${net.net >= 0 ? '' : 'is-loss'}">
-        <div class="payout-card__top">
-          <div class="min-w-0">
-            <p class="payout-card__label">Revenu net estimé</p>
-            <p class="payout-card__value">${formatSignedMoney(net.net)}</p>
-            <p class="payout-card__hint">Après carburant, péages et chauffeur</p>
-          </div>
-          <div class="payout-ring" style="--p:${Math.max(0, Math.min(100, margin))}%">
-            <div class="payout-ring__inner">
-              <b>${margin}%</b>
-              <span>marge</span>
-            </div>
-          </div>
-        </div>
-        <div class="payout-card__costs">
-          <span>Carburant <b>${formatMoney(net.fuel)}</b></span>
-          <span>Péages <b>${formatMoney(net.tolls)}</b></span>
-          <span>Chauffeur <b>${formatMoney(net.driver)}</b></span>
-        </div>
+      <div class="net-line ${net.net >= 0 ? '' : 'is-loss'}" title="Carburant ${formatMoney(net.fuel)} · Péages ${formatMoney(net.tolls)} · Chauffeur ${formatMoney(net.driver)}">
+        <span class="net-line__label">Revenu net estimé</span>
+        <span class="net-line__value">${formatSignedMoney(net.net)}</span>
+        <span class="net-line__margin">${net.net >= 0 ? `marge ${margin} %` : 'non rentable'}</span>
       </div>
 
       <div class="flex flex-wrap gap-2 mt-4">
