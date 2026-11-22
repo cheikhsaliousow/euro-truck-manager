@@ -187,10 +187,11 @@ export function driverPermit(driver) {
   return 'D';
 }
 
+/* La remorque n'a pas de catégorie de permis : seul le véhicule tracteur
+   (ou le véhicule rigide) détermine la classe requise. */
 export function requiredPermit(vehicle, trailer) {
   if (!vehicle) return 'A';
-  const level = Math.max(classLevel(vehicle.class), trailer ? classLevel(trailer.class) : 0);
-  return permitFromLevel(level);
+  return permitFromLevel(classLevel(vehicle.class));
 }
 
 export function ensembleCompatible(driver, vehicle, trailer) {

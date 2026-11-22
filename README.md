@@ -92,7 +92,9 @@ python -m http.server 8080
   compétence et salaire journalier. Le **permis** (A, B, C ou D) est déduit de
   l'expérience. Un chauffeur peut conduire **seul** une camionnette, un fourgon,
   une benne ou un frigorifique, ou un **tracteur avec sa remorque** ; dans les
-  deux cas son permis doit couvrir la classe du véhicule (et de la remorque).
+  deux cas son permis doit couvrir la classe du véhicule. Les remorques n'ont
+  pas de catégorie de permis : dès que le tracteur est autorisé, toutes les
+  remorques conviennent.
   Le dossier **Chauffeurs** et la page **Exploitation** permettent de confier
   ou retirer le véhicule, de licencier et de suivre le salaire et la tournée.
   L'affectation tient en une fenêtre : on choisit un **véhicule** (tous types
@@ -109,8 +111,10 @@ python -m http.server 8080
   années, longueur, charge, capacité, batterie/réservoir, consommation,
   autonomie, recharge, puissance, entretien, prix). Un **tracteur routier
   sans remorque ne peut pas accepter de fret** : on attelle une remorque
-  libre, dans la même ville, depuis sa fiche. Une remorque confiée à un
-  chauffeur n'est plus disponible pour le joueur. Un bloc **Premiers pas**
+  libre, dans la même ville, depuis sa fiche. Une remorque ou un véhicule
+  confié à un chauffeur n'est plus disponible pour le joueur : c'est le
+  chauffeur qui le gère jusqu'à ce qu'on retire l'assignation depuis la
+  fiche ou la Flotte. Un bloc **Premiers pas**
   guide la mise en route en 5 étapes (tracteur, remorque, attelage,
   chauffeur, ensemble) et disparaît une fois l'ensemble en service. Il peut
   être masqué (croix) et reste réduit à un bouton « Premiers pas x/5 »,

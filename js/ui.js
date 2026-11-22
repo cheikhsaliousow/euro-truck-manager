@@ -1382,7 +1382,7 @@ export function renderFleet() {
           <div class="rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-2">
             <p class="text-[8px] font-bold uppercase tracking-wider text-emerald-800">Confié à un chauffeur</p>
             <p class="text-[11px] font-semibold text-slate-900 mt-0.5">${driverOfTractor.name}</p>
-            <p class="text-[9px] text-slate-600">${driverOfTractor.trailerId ? 'Ensemble complet' : 'Remorque manquante'}</p>
+            <p class="text-[9px] text-slate-600">${driverOfTractor.trailerId ? 'Ensemble complet' : (vehicle.family === 'tracteur' ? 'Remorque manquante' : 'Véhicule seul')}</p>
           </div>` : ''}
         ${isOwnedTrailers && driverUsing ? `
           <div class="rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-2">
@@ -1441,6 +1441,14 @@ export function renderFleet() {
           </div>
           <button type="button" class="text-[10px] font-semibold text-rose-600 hover:text-rose-700 transition" data-action="fleet-sell-trailer" data-id="${vehicle.id}">Vendre</button>
         </div>`}
+      </div>`;
+  } else if (driverOfTractor) {
+    actions = `
+      <div class="mt-4">
+        <button type="button" class="btn-light w-full" data-action="driver-unassign" data-id="${driverOfTractor.id}">
+          ${icon('unlink', 'w-4 h-4')} Retirer ${driverOfTractor.trailerId ? "l'ensemble" : 'le véhicule'} à ${esc(driverOfTractor.name)}
+        </button>
+        <p class="text-[9px] text-slate-500 mt-1 text-center">Tant qu'il est confié, le chauffeur gère ce véhicule.</p>
       </div>`;
   } else {
     actions = `

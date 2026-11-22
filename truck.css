@@ -983,3 +983,19 @@ body[data-background="mail"] #appBackground::after {
   border-radius: 12px;
   padding: 10px 12px;
 }
+
+/* Liste de véhicules compacte : deux colonnes et défilement interne */
+.vehicle-pick-list {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 6px;
+  max-height: 230px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+@media (min-width: 640px) {
+  .vehicle-pick-list { grid-template-columns: 1fr 1fr; }
+}
+.vehicle-pick-list .vehicle-pick-card { padding: 6px; gap: 8px; }
+.vehicle-pick-list .vehicle-pick-photo { width: 44px; height: 34px; }
+.vehicle-pick-list .vehicle-pick-check { width: 18px; height: 18px; }
