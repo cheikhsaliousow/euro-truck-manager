@@ -87,20 +87,25 @@ python -m http.server 8080
   Le menu **Missions** sert au suivi : **En cours** (journal de mission :
   départ, chargement, route, livraison) et **Historique** (filtrable par
   période et statut).
-- **Chauffeurs** recrutés comme dans Euro Coach : les candidatures arrivent
-  dans le Mail (dossier **Candidatures**), avec expérience, note, compétence et
-  salaire journalier. On recrute ou on refuse depuis la fiche ; les profils
-  non traités expirent au bout de 45 minutes et de nouveaux arrivent
-  régulièrement. Le dossier **Chauffeurs** permet d'affecter un chauffeur à un
-  camion (hors véhicule du joueur), de le licencier et de suivre son salaire.
-  Le salaire est prélevé chaque jour de jeu ; un chauffeur affecté réalise une
-  tournée simulée qui rapporte du fret.
+- **Chauffeurs et ensembles** comme dans Euro Coach : les candidatures
+  arrivent dans le Mail (dossier **Candidatures**), avec expérience, note,
+  compétence et salaire journalier. Le **permis** (A, B, C ou D) est déduit de
+  l'expérience. Un chauffeur ne conduit pas un camion seul : il lui faut un
+  **ensemble tracteur + remorque** compatible (permis ≥ classe de l'ensemble).
+  Le dossier **Chauffeurs** et la page **Exploitation** permettent de confier
+  ou retirer l'ensemble, de licencier et de suivre le salaire et la tournée.
+  Le salaire est prélevé chaque jour ; seul un ensemble complet effectue une
+  tournée et rapporte du fret (recette liée à la capacité de la remorque, usure
+  du tracteur et de la remorque).
 - **Flotte** organisée comme Euro Coach Manager : onglets **Mes véhicules**,
   **Acheter un véhicule** et **Acheter remorque**, interrupteur
   **Camions / Remorques** dans le parc, carrousel avec compteur, grande
   vitrine photo, fiche technique complète (catégorie, marque, pays, classe,
   années, longueur, charge, capacité, batterie/réservoir, consommation,
-  autonomie, recharge, puissance, entretien, prix). La boutique
+  autonomie, recharge, puissance, entretien, prix). Un **tracteur routier
+  sans remorque ne peut pas accepter de fret** : on attelle une remorque
+  libre, dans la même ville, depuis sa fiche. Une remorque confiée à un
+  chauffeur n'est plus disponible pour le joueur. La boutique
   « Acheter un véhicule » mélange tous les véhicules (hors remorques) dans une
   seule liste, du moins cher au plus cher, avec la même transition fondu/zoom
   que dans Euro Coach Manager. Les remorques restent séparées : elles ont leur

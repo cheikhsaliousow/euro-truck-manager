@@ -19,6 +19,10 @@ import { objectives, objectivesSummary } from './objectives.js';
 import { settings } from './settings.js';
 import { countryFlagSVG, countryCodeFromName } from './country-flags.js';
 import { missionNetEstimate } from './missions.js';
+import {
+  driverPermit, requiredPermit, ensembleCompatible, driverEnsemble,
+  freeTractors, freeTrailers, ensembleTourNet
+} from './drivers.js';
 
 const icon = (name, cls = 'w-4 h-4') => `<i data-lucide="${name}" class="${cls}"></i>`;
 
@@ -193,7 +197,11 @@ function candidateRow(candidate) {
 
 function driverRow(driver) {
   const active = S.mailDriverId === driver.id;
-  const truck = (S.fleet || []).find(vehicle => vehicle.id === driver.truckId);
+  const { tractor, trailer, complete } = driverEnsemble(driver);
+  const label = complete
+    ? `${tractor.brand} ${tractor.model} + ${trailer.brand} ${trailer.model}`
+    : tractor ? 'Tracteur sans remorque' : 'Sans ensemble';
+  const chip = complete ? 'chip--green' : 'chip--amber';
   return `
     <button type="button" class="mail-row ${active ? 'active' : ''}" data-action="driver-select" data-id="${driver.id}">
       <span class="flex items-start gap-2.5">
@@ -203,10 +211,10 @@ function driverRow(driver) {
             <span class="mail-row-title text-[11px] font-semibold text-slate-800 truncate">${esc(driver.name)}</span>
             <span class="text-[8px] text-slate-500 shrink-0">${driver.salary} €/j</span>
           </span>
-          <span class="block text-[10px] text-slate-600 truncate mt-0.5">${truck ? `${esc(truck.brand)} ${esc(truck.model)}` : 'Disponible'}</span>
+          <span class="block text-[10px] text-slate-600 truncate mt-0.5">${esc(label)}</span>
           <span class="flex items-center gap-1.5 mt-1 min-w-0">
-            <span class="chip ${truck ? 'chip--green' : 'chip--amber'} chip--date">${truck ? 'Affecté' : 'Sans véhicule'}</span>
-            <span class="text-[8px] text-slate-500 truncate">${driver.experience} ans · ${driver.rating}/5</span>
+            <span class="chip ${chip} chip--date">${complete ? 'En exploitation' : 'Ensemble incomplet'}</span>
+            <span class="text-[8px] text-slate-500 truncate">${driver.experience} ans · permis ${driverPermit(driver)}</span>
           </span>
         </span>
       </span>
@@ -266,7 +274,7 @@ function renderRequestDetail() {
   if (app) app.classList.add('mail-reading');
   const net = missionNetEstimate(offer);
   const minutes = Math.max(1, Math.round((Number(offer.expiresAt) || S.gameMinutes) - S.gameMinutes));
-  const canAccept = !!S.truck && !S.mission;
+  const canAccept = !!S.truck && !S.mission && (S.truck.family !== 'tracteur' || !!S.activeTrailerId);
   detail.innerHTML = `
     ${mailBackBar('Demandes')}
     <div class="p-4 sm:p-6">
@@ -317,7 +325,13 @@ function renderRequestDetail() {
         <button type="button" class="btn-light" data-action="request-map" data-id="${offer.id}">${icon('map', 'w-4 h-4')} Carte</button>
       </div>
       <p class="text-[9px] text-slate-400 mt-2">
-        ${!S.truck ? 'Achetez un véhicule dans Flotte pour accepter cette demande.' : S.mission ? 'Une mission est déjà en cours.' : 'Chargement 30 min, puis trajet calculé sur le réseau routier.'}
+        ${!S.truck
+          ? 'Achetez un véhicule dans Flotte pour accepter cette demande.'
+          : S.mission
+            ? 'Une mission est déjà en cours.'
+            : S.truck.family === 'tracteur' && !S.activeTrailerId
+              ? 'Attachez une remorque à votre tracteur pour accepter ce fret.'
+              : 'Chargement 30 min, puis trajet calculé sur le réseau routier.'}
       </p>
     </div>`;
 }
@@ -415,11 +429,36 @@ function renderDriverDetail() {
     return;
   }
   if (app) app.classList.add('mail-reading');
-  const assigned = (S.fleet || []).find(vehicle => vehicle.id === driver.truckId);
-  const options = (S.fleet || []).map(vehicle => `
-    <option value="${vehicle.id}" ${driver.truckId === vehicle.id ? 'selected' : ''} ${vehicle.id === S.activeVehicleId ? 'disabled' : ''}>
-      ${esc(vehicle.brand)} ${esc(vehicle.model)} · ${esc(vehicle.plate)}${vehicle.id === S.activeVehicleId ? ' (vous)' : ''}
+  const permit = driverPermit(driver);
+  const current = driverEnsemble(driver);
+  const draft = S.driverDraft && S.driverDraft.driverId === driver.id
+    ? S.driverDraft
+    : { tractorId: driver.tractorId || '', trailerId: driver.trailerId || '' };
+  const tractors = freeTractors(driver.id);
+  const trailers = freeTrailers(driver.id);
+  const selectedTractor = tractors.find(vehicle => vehicle.id === draft.tractorId)
+    || (S.fleet || []).find(vehicle => vehicle.id === draft.tractorId)
+    || null;
+  const selectedTrailer = trailers.find(trailer => trailer.id === draft.trailerId)
+    || (S.trailers || []).find(trailer => trailer.id === draft.trailerId)
+    || null;
+  const compatible = ensembleCompatible(driver, selectedTractor, selectedTrailer);
+  const needed = requiredPermit(selectedTractor, selectedTrailer);
+  const estimate = selectedTractor && selectedTrailer && compatible
+    ? ensembleTourNet(selectedTractor, selectedTrailer, 220)
+    : 0;
+  const tractorOptions = tractors.map(vehicle => `
+    <option value="${vehicle.id}" ${draft.tractorId === vehicle.id ? 'selected' : ''}>
+      ${esc(vehicle.brand)} ${esc(vehicle.model)} · ${esc(vehicle.plate)} · classe ${esc(vehicle.class)} · ${esc(vehicle.city || '')}
     </option>`).join('');
+  const trailerOptions = trailers.map(trailer => `
+    <option value="${trailer.id}" ${draft.trailerId === trailer.id ? 'selected' : ''}>
+      ${esc(trailer.brand)} ${esc(trailer.model)} · ${esc(trailer.type)} · classe ${esc(trailer.class)} · ${esc(trailer.city || '')}
+    </option>`).join('');
+  const assignment = current.complete
+    ? `${esc(current.tractor.brand)} ${esc(current.tractor.model)} + ${esc(current.trailer.brand)} ${esc(current.trailer.model)}`
+    : 'Aucun ensemble complet';
+
   detail.innerHTML = `
     ${mailBackBar('Chauffeurs')}
     <div class="p-4 sm:p-6">
@@ -427,7 +466,7 @@ function renderDriverDetail() {
         ${mailAvatar(driver, 46)}
         <div class="min-w-0 flex-1">
           <p class="text-[15px] font-semibold text-slate-900 leading-snug">${esc(driver.name)}</p>
-          <p class="text-[10px] text-slate-500 mt-0.5">Embauché le ${formatGameDate(driver.hiredAt || 0)}</p>
+          <p class="text-[10px] text-slate-500 mt-0.5">Embauché le ${formatGameDate(driver.hiredAt || 0)} · permis ${permit}</p>
         </div>
       </div>
 
@@ -447,16 +486,36 @@ function renderDriverDetail() {
       </div>
 
       <div class="mt-3 rounded-xl border border-slate-200 p-3">
-        <p class="text-[9px] font-bold uppercase tracking-wider text-slate-500">Véhicule affecté</p>
-        <select data-action="driver-assign" data-action-on="change" data-id="${driver.id}" class="w-full mt-1.5 bg-white border border-slate-200 rounded-lg px-2.5 py-2 text-[11px] text-slate-700 outline-none focus:border-slate-400">
-          <option value="" ${!driver.truckId ? 'selected' : ''}>Aucun véhicule</option>
-          ${options}
+        <div class="flex items-center justify-between gap-2">
+          <p class="text-[9px] font-bold uppercase tracking-wider text-slate-500">Ensemble tracteur + remorque</p>
+          <span class="chip ${compatible ? 'chip--green' : 'chip--amber'} chip--date">${selectedTractor && selectedTrailer ? (compatible ? 'Compatible' : `Permis ${needed} requis`) : 'À compléter'}</span>
+        </div>
+        <p class="text-[10px] text-slate-600 mt-1">${current.complete ? `En service : ${assignment}` : assignment}</p>
+
+        <label class="text-[8px] font-semibold uppercase tracking-wider text-slate-500 block mt-2">Tracteur</label>
+        <select id="driver-tractor" data-action="driver-draft" data-action-on="change" data-field="tractor" data-id="${driver.id}" class="w-full mt-1 bg-white border border-slate-200 rounded-lg px-2.5 py-2 text-[11px] text-slate-700 outline-none focus:border-slate-400">
+          <option value="">— Choisir un tracteur —</option>
+          ${tractorOptions}
         </select>
-        <p class="text-[9px] text-slate-500 mt-1">${assigned ? `Affecté au ${esc(assigned.brand)} ${esc(assigned.model)} (${esc(assigned.plate)}).` : 'Le chauffeur est disponible.'}</p>
+
+        <label class="text-[8px] font-semibold uppercase tracking-wider text-slate-500 block mt-2">Remorque</label>
+        <select id="driver-trailer" data-action="driver-draft" data-action-on="change" data-field="trailer" data-id="${driver.id}" class="w-full mt-1 bg-white border border-slate-200 rounded-lg px-2.5 py-2 text-[11px] text-slate-700 outline-none focus:border-slate-400">
+          <option value="">— Choisir une remorque —</option>
+          ${trailerOptions}
+        </select>
+
+        ${selectedTractor && selectedTrailer && !compatible ? `<p class="text-[9px] font-semibold text-rose-600 mt-1.5">Permis ${needed} requis, ce chauffeur a le permis ${permit}.</p>` : ''}
+        ${estimate ? `<p class="text-[9px] font-semibold text-emerald-700 mt-1.5">Tournée estimée : +${formatMoney(estimate)} / jour (220 km).</p>` : ''}
+
+        <div class="flex flex-wrap gap-2 mt-2.5">
+          <button type="button" class="btn-dark flex-1" data-action="driver-ensemble" data-id="${driver.id}"
+            ${(!selectedTractor || !selectedTrailer || !compatible) ? 'disabled' : ''}>Confier l'ensemble</button>
+          ${(driver.tractorId || driver.trailerId) ? `<button type="button" class="btn-light" data-action="driver-unassign" data-id="${driver.id}">Retirer</button>` : ''}
+        </div>
       </div>
 
       <button type="button" class="btn-danger w-full mt-4" data-action="driver-fire" data-id="${driver.id}">Licencier ce chauffeur</button>
-      <p class="text-[9px] text-slate-400 mt-2">Salaire prélevé chaque jour de jeu, avec ou sans affectation.</p>
+      <p class="text-[9px] text-slate-400 mt-2">Un ensemble complet (tracteur + remorque) effectue une tournée par jour. Le salaire est prélevé chaque jour, même sans ensemble.</p>
     </div>`;
 }
 
@@ -970,6 +1029,64 @@ export function renderShop() {
           class="mt-3 w-full rounded-lg py-2 text-[11px] font-semibold transition ${disabled ? 'cursor-not-allowed bg-slate-100 text-slate-400' : 'bg-slate-900 text-white hover:bg-slate-800'}">
           ${blocked ? 'Aucun véhicule' : affordable ? 'Échanger' : 'Pièces insuffisantes'}
         </button>
+      </div>`;
+  }).join('');
+}
+
+/* ────────────────────────── Exploitation ────────────────────────── */
+
+export function renderOperations() {
+  const host = document.getElementById('operations-list');
+  const summary = document.getElementById('operations-summary');
+  if (!host) return;
+  const drivers = S.drivers || [];
+  const assigned = drivers.filter(driver => driverEnsemble(driver).complete).length;
+
+  if (summary) {
+    summary.innerHTML = `
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <p class="text-[13px] font-semibold text-slate-900">${drivers.length} chauffeur${drivers.length > 1 ? 's' : ''}</p>
+          <p class="text-[11px] text-slate-500 mt-0.5">${assigned} ensemble${assigned > 1 ? 's' : ''} en service · salaires ${formatMoney(drivers.reduce((sum, d) => sum + (Number(d.salary) || 0), 0))} / jour</p>
+        </div>
+        <span class="chip chip--green">${assigned}/${drivers.length || 0} en exploitation</span>
+      </div>`;
+  }
+
+  if (!drivers.length) {
+    host.innerHTML = `${emptyState('users', 'Aucun chauffeur embauché. Recrutez dans le Mail.')}
+      <div class="p-4 pt-0 text-center">
+        <button type="button" data-action="open-drivers" class="btn-dark">Ouvrir les chauffeurs</button>
+      </div>`;
+    return;
+  }
+
+  host.innerHTML = drivers.map(driver => {
+    const { tractor, trailer, complete } = driverEnsemble(driver);
+    const permit = driverPermit(driver);
+    const estimate = complete ? ensembleTourNet(tractor, trailer, 220) : 0;
+    return `
+      <div class="fleet-maintenance-row">
+        <div class="mail-row-icon" style="background:${driver.color || '#0f172a'};color:#fff;font-size:10px;font-weight:700">${esc(driver.initials || '')}</div>
+        <div class="min-w-0 flex-1">
+          <p class="text-[12px] font-bold text-slate-900 truncate">${esc(driver.name)}
+            <span class="ml-1 text-[9px] font-semibold text-slate-500">permis ${permit}</span>
+          </p>
+          <p class="text-[10px] text-slate-600 truncate mt-0.5">${complete
+            ? `${esc(tractor.brand)} ${esc(tractor.model)} + ${esc(trailer.brand)} ${esc(trailer.model)}`
+            : tractor ? 'Tracteur sans remorque' : 'Sans ensemble'}</p>
+          <span class="chip ${complete ? 'chip--green' : 'chip--amber'} chip--date mt-1">${complete ? 'En exploitation' : 'Incomplet'}</span>
+        </div>
+        <div class="text-right shrink-0">
+          <p class="text-[9px] text-slate-500">Salaire</p>
+          <p class="text-[11px] font-semibold text-rose-700 tabular-nums">−${formatMoney(driver.salary)}</p>
+          <p class="text-[9px] text-slate-500 mt-1">Tournée</p>
+          <p class="text-[11px] font-semibold ${estimate ? 'text-emerald-700' : 'text-slate-400'} tabular-nums">${estimate ? `+${formatMoney(estimate)}` : '—'}</p>
+        </div>
+        <div class="flex flex-col gap-1 shrink-0">
+          <button type="button" class="btn-light" data-action="open-driver" data-id="${driver.id}">Gérer</button>
+          ${complete ? `<button type="button" class="text-[9px] font-semibold text-rose-600 hover:text-rose-700" data-action="driver-unassign" data-id="${driver.id}">Retirer</button>` : ''}
+        </div>
       </div>`;
   }).join('');
 }

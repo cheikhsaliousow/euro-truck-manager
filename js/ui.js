@@ -15,7 +15,7 @@ import {
 } from './missions.js';
 import {
   formatDuration, formatKm, formatMoney, formatSignedMoney, formatTonnes, formatVolume,
-  round
+  round, escapeHtml as esc
 } from './utils.js';
 import { focusCity, focusMission, invalidateMap, updateTruckPosition } from './map.js';
 import { loadRoute } from './routing.js';
@@ -24,11 +24,11 @@ import { buyVehicle, selectVehicle, sellVehicle, saleValue, maintenanceCost, mai
 import { saveNow, resetGame, loadGame } from './persistence.js';
 import { settings, setSetting, resetSettings } from './settings.js';
 import { BANKS, takeLoan, repayLoan, quote } from './bank.js';
-import { hireCandidate, refuseCandidate, fireDriver, assignDriver } from './drivers.js';
+import { hireCandidate, refuseCandidate, fireDriver, assignEnsemble, unassignEnsemble } from './drivers.js';
 import { objectivesSummary } from './objectives.js';
 import {
   renderMail, renderBank, renderBankSimulator, renderStats, renderObjectivesPage,
-  renderAccount, renderRanking, renderMarket, renderSettingsPage, renderShop, COIN_PACKS
+  renderAccount, renderRanking, renderMarket, renderSettingsPage, renderShop, renderOperations, COIN_PACKS
 } from './pages.js';
 import { addTransaction } from './finance.js';
 
@@ -157,13 +157,14 @@ const VIEW_META = {
   objectifs: ['Objectifs', 'Vos défis de carrière'],
   compte: ['Compte', 'Profil, entreprise et achats'],
   classement: ['Classement', 'Saison 1 des transporteurs'],
+  exploitation: ['Exploitation', 'Chauffeurs, tracteurs et remorques'],
   boutique: ['Boutique', 'Échangez vos pièces'],
   marche: ['Marché', 'Carburant et cours du fret'],
   parametres: ['Paramètres', 'Sauvegarde, affichage et préférences']
 };
 
 /* Les écrans accessibles depuis le hub « Plus » gardent son onglet actif. */
-const PLUS_SPACE = ['plus', 'banque', 'statistiques', 'objectifs', 'compte', 'classement', 'boutique', 'marche', 'parametres'];
+const PLUS_SPACE = ['plus', 'banque', 'statistiques', 'objectifs', 'exploitation', 'compte', 'classement', 'boutique', 'marche', 'parametres'];
 
 const icon = (name, cls = 'w-4 h-4') => `<i data-lucide="${name}" class="${cls}"></i>`;
 
@@ -1063,16 +1064,33 @@ export function renderFleet() {
   if (classBadge) classBadge.textContent = `Classe ${vehicle.class}`;
   if (counter) counter.textContent = `${index + 1} / ${list.length}`;
 
+  const driverUsing = (S.drivers || []).find(driver => driver.trailerId === vehicle.id) || null;
+  const driverOfTractor = (S.drivers || []).find(driver => driver.tractorId === vehicle.id) || null;
+
   if (status) {
     let label = 'Neuf';
     let tone = 'hub-chip--open';
     if (isBuying) {
       label = 'Neuf';
     } else if (isOwnedTrailers) {
-      label = isAttached ? 'Attelée' : 'Disponible';
-      if (isAttached) tone = 'hub-chip--busy';
+      if (driverUsing) {
+        label = 'En exploitation';
+        tone = 'hub-chip--open';
+      } else if (isAttached) {
+        label = 'Attelée';
+        tone = 'hub-chip--busy';
+      } else {
+        label = 'Libre';
+        tone = 'hub-chip--busy';
+      }
+    } else if (driverOfTractor) {
+      label = 'Confié à un chauffeur';
+      tone = 'hub-chip--open';
     } else {
-      if (isActive && S.mission) {
+      if (isActive && S.truck.family === 'tracteur' && !S.activeTrailerId) {
+        label = 'Sans remorque';
+        tone = 'hub-chip--busy';
+      } else if (isActive && S.mission) {
         label = S.mission.phase === 'loading' ? 'Chargement' : 'En route';
         tone = 'hub-chip--busy';
       } else if (isActive) {
@@ -1107,7 +1125,7 @@ export function renderFleet() {
   const wearPct = Math.round(vehicle.wear);
   const energyName = vehicle.energy === 'electric' ? 'Batterie' : vehicle.energy === 'diesel-frigo' ? 'Réservoir frigo' : 'Carburant';
   const attached = (S.trailers || []).find(trailer => trailer.id === S.activeTrailerId) || null;
-  const showAttached = (isActive || isOwnedTrailers) && S.truck && S.truck.family === 'tracteur';
+  const showAttached = isActive && S.truck && S.truck.family === 'tracteur';
 
   const conditionBlock = isBuying
     ? ''
@@ -1122,11 +1140,33 @@ export function renderFleet() {
             <p class="text-[11px] font-semibold text-slate-900 mt-0.5">${S.mission.offer.fromName} → ${S.mission.offer.toName}</p>
             <p class="text-[9px] text-slate-600">${formatMoney(S.mission.offer.price)} · arrive ${formatGameDateTime(S.mission.arriveAt)}</p>
           </div>` : ''}
-        ${showAttached ? `
-          <div class="rounded-lg border ${attached ? 'border-sky-200 bg-sky-50' : 'border-slate-200 bg-slate-50'} px-2.5 py-2">
-            <p class="text-[8px] font-bold uppercase tracking-wider ${attached ? 'text-sky-800' : 'text-slate-500'}">Remorque attelée</p>
-            <p class="text-[11px] font-semibold text-slate-900 mt-0.5">${attached ? `${attached.brand} ${attached.model} · ${formatTonnes(attached.payloadKg)}` : 'Aucune'}</p>
-            ${attached ? `<p class="text-[9px] text-slate-600">${attached.type}</p>` : ''}
+        ${showAttached && attached ? `
+          <div class="rounded-lg border border-sky-200 bg-sky-50 px-2.5 py-2">
+            <p class="text-[8px] font-bold uppercase tracking-wider text-sky-800">Remorque attelée</p>
+            <p class="text-[11px] font-semibold text-slate-900 mt-0.5">${attached.brand} ${attached.model} · ${formatTonnes(attached.payloadKg)}</p>
+            <p class="text-[9px] text-slate-600">${attached.type}</p>
+          </div>` : ''}
+        ${isActive && S.truck && S.truck.family === 'tracteur' && !S.activeTrailerId ? `
+          <div class="rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-2">
+            <p class="text-[8px] font-bold uppercase tracking-wider text-amber-800">Tracteur sans remorque</p>
+            <p class="text-[10px] text-slate-700 mt-0.5">Attachez une remorque pour accepter du fret.</p>
+          </div>` : ''}
+        ${driverOfTractor ? `
+          <div class="rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-2">
+            <p class="text-[8px] font-bold uppercase tracking-wider text-emerald-800">Confié à un chauffeur</p>
+            <p class="text-[11px] font-semibold text-slate-900 mt-0.5">${driverOfTractor.name}</p>
+            <p class="text-[9px] text-slate-600">${driverOfTractor.trailerId ? 'Ensemble complet' : 'Remorque manquante'}</p>
+          </div>` : ''}
+        ${isOwnedTrailers && driverUsing ? `
+          <div class="rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-2">
+            <p class="text-[8px] font-bold uppercase tracking-wider text-emerald-800">Confiée à un chauffeur</p>
+            <p class="text-[11px] font-semibold text-slate-900 mt-0.5">${driverUsing.name}</p>
+            <p class="text-[9px] text-slate-600">Retirez l'ensemble pour l'utiliser.</p>
+          </div>` : ''}
+        ${isOwnedTrailers && !driverUsing && isAttached ? `
+          <div class="rounded-lg border border-sky-200 bg-sky-50 px-2.5 py-2">
+            <p class="text-[8px] font-bold uppercase tracking-wider text-sky-800">Attelée à votre tracteur</p>
+            <p class="text-[11px] font-semibold text-slate-900 mt-0.5">${S.truck ? `${S.truck.brand} ${S.truck.model}` : '—'}</p>
           </div>` : ''}
         <div class="grid grid-cols-2 gap-3">
           <div>
@@ -1155,20 +1195,25 @@ export function renderFleet() {
       </div>`;
   } else if (isOwnedTrailers) {
     const canTow = !!S.truck && S.truck.family === 'tracteur';
+    const sameCity = !S.truck || !vehicle.city || S.truck.city === vehicle.city;
+    const canAttach = canTow && sameCity && !driverUsing;
     actions = `
       <div class="mt-4 flex flex-col gap-2">
-        ${isAttached
-          ? `<button type="button" class="btn-dark w-full" data-action="fleet-detach">${icon('unlink', 'w-4 h-4')} Dételer la remorque</button>`
-          : `<button type="button" class="btn-dark w-full" data-action="fleet-attach" data-id="${vehicle.id}" ${canTow ? '' : 'disabled'}>${icon('link', 'w-4 h-4')} Atteler au tracteur</button>`}
-        ${canTow ? '' : `<p class="text-[9px] font-semibold text-amber-700 text-center">Sélectionnez d'abord un tracteur routier comme véhicule actif.</p>`}
+        ${driverUsing
+          ? `<button type="button" class="btn-light w-full" data-action="driver-unassign" data-id="${driverUsing.id}">${icon('unlink', 'w-4 h-4')} Retirer l'ensemble à ${esc(driverUsing.name)}</button>`
+          : isAttached
+            ? `<button type="button" class="btn-dark w-full" data-action="fleet-detach">${icon('unlink', 'w-4 h-4')} Dételer la remorque</button>`
+            : `<button type="button" class="btn-dark w-full" data-action="fleet-attach" data-id="${vehicle.id}" ${canAttach ? '' : 'disabled'}>${icon('link', 'w-4 h-4')} Atteler au tracteur</button>`}
+        ${!driverUsing && !isAttached && !canTow ? `<p class="text-[9px] font-semibold text-amber-700 text-center">Sélectionnez d'abord un tracteur routier comme véhicule actif.</p>` : ''}
+        ${!driverUsing && !isAttached && canTow && !sameCity ? `<p class="text-[9px] font-semibold text-amber-700 text-center">La remorque est à ${esc(vehicle.city || '—')}, le tracteur à ${esc(S.truck.city || '—')}.</p>` : ''}
         <button type="button" class="btn-light w-full" data-fleet-tab="trailers">${icon('plus', 'w-4 h-4')} Acheter une remorque</button>
-        <div class="flex items-center justify-between gap-2 rounded-lg border border-slate-200 px-3 py-2">
+        ${driverUsing || isAttached ? '' : `<div class="flex items-center justify-between gap-2 rounded-lg border border-slate-200 px-3 py-2">
           <div>
             <p class="text-[8px] font-semibold uppercase tracking-wider text-slate-500">Valeur de revente</p>
             <p class="text-[11px] font-bold text-slate-900">${formatMoney(saleValue(vehicle))}</p>
           </div>
           <button type="button" class="text-[10px] font-semibold text-rose-600 hover:text-rose-700 transition" data-action="fleet-sell-trailer" data-id="${vehicle.id}">Vendre</button>
-        </div>
+        </div>`}
       </div>`;
   } else {
     actions = `
@@ -1208,6 +1253,7 @@ export function renderPlus() {
   if (S.view === 'banque') renderBank();
   if (S.view === 'statistiques') renderStats();
   if (S.view === 'objectifs') renderObjectivesPage();
+  if (S.view === 'exploitation') renderOperations();
   if (S.view === 'compte') renderAccount();
   if (S.view === 'classement') renderRanking();
   if (S.view === 'marche') renderMarket();
@@ -1538,11 +1584,50 @@ const ACTIONS = {
     renderMail();
     renderIcons();
   },
-  'driver-assign': (el) => {
-    assignDriver(el.dataset.id, el.value || null);
-    /* On réaffiche dans tous les cas pour remettre le sélecteur d'aplomb. */
+  'driver-draft': (el) => {
+    const driverId = el.dataset.id;
+    if (!S.driverDraft || S.driverDraft.driverId !== driverId) {
+      S.driverDraft = { driverId, tractorId: '', trailerId: '' };
+      const driver = (S.drivers || []).find(item => item.id === driverId);
+      if (driver) {
+        S.driverDraft.tractorId = driver.tractorId || '';
+        S.driverDraft.trailerId = driver.trailerId || '';
+      }
+    }
+    if (el.dataset.field === 'tractor') S.driverDraft.tractorId = el.value;
+    else S.driverDraft.trailerId = el.value;
     renderMail();
     renderIcons();
+  },
+  'driver-ensemble': (el) => {
+    const driverId = el.dataset.id;
+    const tractor = document.getElementById('driver-tractor');
+    const trailer = document.getElementById('driver-trailer');
+    if (!tractor || !trailer) return;
+    if (assignEnsemble(driverId, tractor.value, trailer.value)) {
+      S.driverDraft = null;
+      renderMail();
+      renderIcons();
+    }
+  },
+  'driver-unassign': (el) => {
+    if (unassignEnsemble(el.dataset.id)) {
+      S.driverDraft = null;
+      renderMail();
+      renderIcons();
+      if (S.view === 'exploitation') renderOperations();
+    }
+  },
+  'open-drivers': () => {
+    S.mailFolder = 'drivers';
+    S.mailDriverId = null;
+    showView('mail');
+  },
+  'open-driver': (el) => {
+    S.mailFolder = 'drivers';
+    S.mailDriverId = el.dataset.id;
+    S.mailSelectedId = null;
+    showView('mail');
   },
   'driver-fire': (el) => {
     const driver = (S.drivers || []).find(item => item.id === el.dataset.id);

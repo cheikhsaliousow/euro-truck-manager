@@ -40,6 +40,7 @@ export const S = {
   missionTab: 'active',
   fleetTab: 'mine',
   parkTab: 'trucks',
+  driverDraft: null,
   fleetIndex: 0,
   trailerIndex: 0,
   trailerShop: false,

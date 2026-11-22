@@ -10,6 +10,7 @@ import { uid } from './utils.js';
 import { addTransaction } from './finance.js';
 import { toast, notify } from './feedback.js';
 import { generateOffers, activeTrailer } from './missions.js';
+import { tractorInUse, trailerInUse } from './drivers.js';
 import { refreshTruckMarker, drawMissionRoute } from './map.js';
 
 export function nextPlate() {
@@ -64,7 +65,12 @@ export function buyVehicle(modelId) {
   if (spec.kind === 'trailer') {
     if (!Array.isArray(S.trailers)) S.trailers = [];
     S.trailers.push(vehicle);
-    if (!S.activeTrailerId && S.truck && S.truck.family === 'tracteur') S.activeTrailerId = vehicle.id;
+    if (!S.activeTrailerId && S.truck && S.truck.family === 'tracteur') {
+      S.activeTrailerId = vehicle.id;
+      S.offers = [];
+      S.selectedOfferId = null;
+      generateOffers(S.truck.city);
+    }
     S.fleetTab = 'mine';
     S.parkTab = 'trailers';
     S.trailerIndex = S.trailers.length - 1;
@@ -119,6 +125,18 @@ export function attachTrailer(id) {
     });
     return false;
   }
+  if (trailerInUse(id)) {
+    toast('Cette remorque est confiée à un chauffeur.', {
+      icon: 'alert-triangle', tone: 'amber'
+    });
+    return false;
+  }
+  if (S.truck.city && trailer.city && S.truck.city !== trailer.city) {
+    toast('La remorque doit se trouver dans la même ville que le tracteur.', {
+      icon: 'alert-triangle', tone: 'amber'
+    });
+    return false;
+  }
   S.activeTrailerId = id;
   S.offers = [];
   S.selectedOfferId = null;
@@ -158,11 +176,18 @@ export function selectVehicle(id) {
     return false;
   }
   if (S.truck && S.truck.id === target.id) return true;
+  if (tractorInUse(target.id)) {
+    toast('Ce tracteur est confié à un chauffeur.', {
+      icon: 'alert-triangle', tone: 'amber'
+    });
+    return false;
+  }
 
   S.truck = target;
   S.activeVehicleId = target.id;
   target.status = 'idle';
-  if (target.family !== 'tracteur') S.activeTrailerId = null;
+  /* Changer de tracteur impose de réatteler une remorque. */
+  S.activeTrailerId = null;
   S.offers = [];
   S.selectedOfferId = null;
   S.missionTab = 'active';
@@ -233,6 +258,12 @@ export function sellVehicle(id) {
     });
     return false;
   }
+  if (tractorInUse(id)) {
+    toast('Ce tracteur est confié à un chauffeur : retirez l’ensemble d’abord.', {
+      icon: 'alert-triangle', tone: 'amber'
+    });
+    return false;
+  }
 
   const vehicle = S.fleet[index];
   const value = saleValue(vehicle);
@@ -261,6 +292,18 @@ export function sellTrailer(id) {
   if (index < 0) return false;
   if (S.mission && S.activeTrailerId === id) {
     toast('Terminez la mission en cours avant de vendre cette remorque.', {
+      icon: 'alert-triangle', tone: 'amber'
+    });
+    return false;
+  }
+  if (S.activeTrailerId === id) {
+    toast('Détachez la remorque avant de la vendre.', {
+      icon: 'alert-triangle', tone: 'amber'
+    });
+    return false;
+  }
+  if (trailerInUse(id)) {
+    toast('Cette remorque est confiée à un chauffeur : retirez l’ensemble d’abord.', {
       icon: 'alert-triangle', tone: 'amber'
     });
     return false;

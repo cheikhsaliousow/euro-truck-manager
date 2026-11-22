@@ -358,6 +358,12 @@ export async function acceptOffer(offerId) {
     toast('Achetez d’abord un véhicule dans Flotte.', { icon: 'truck', tone: 'amber' });
     return;
   }
+  if (S.truck.family === 'tracteur' && !S.activeTrailerId) {
+    toast('Attachez une remorque à votre tracteur avant d’accepter un fret.', {
+      icon: 'truck', tone: 'amber'
+    });
+    return;
+  }
   if (S.mission) {
     toast('Une mission est déjà en cours.', { icon: 'alert-triangle', tone: 'red' });
     return;
