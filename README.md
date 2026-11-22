@@ -108,11 +108,14 @@ python -m http.server 8080
   arrivent dans le Mail (dossier **Candidatures**), avec expérience, note,
   compétence et salaire journalier. **Au moins 6 candidatures** restent
   disponibles en permanence. Le **permis** (A, B, C ou D) est déduit de
-  l'expérience. Un chauffeur peut conduire **seul** une camionnette, un fourgon,
-  une benne ou un frigorifique, ou un **tracteur avec sa remorque** ; dans les
-  deux cas son permis doit couvrir la classe du véhicule. Les remorques n'ont
-  pas de catégorie de permis : dès que le tracteur est autorisé, toutes les
-  remorques conviennent.
+  l'expérience et peut être amélioré par la formation :
+  **D → C → B → A**.
+  - **D** : camionnettes.
+  - **C** : fourgons.
+  - **B** : bennes et camions frigorifiques.
+  - **A** : tracteurs et semi-remorques.
+  Les remorques n'ont pas de catégorie de permis : dès que le tracteur est
+  autorisé, ses remorques conviennent.
   Le dossier **Chauffeurs** et la page **Exploitation** permettent de confier
   ou retirer le véhicule, de licencier et de suivre le salaire et la disponibilité.
   L'affectation tient en une fenêtre : on choisit un **véhicule** (tous types
@@ -154,14 +157,27 @@ python -m http.server 8080
   construction, grève portuaire, pic pharmaceutique, saison des fêtes…), offres
   de **retour vers un dépôt** (+8 %) pour éviter les trajets à vide,
   **négociation en deux rounds** avec demande au choix (+3, +6 ou +10 %),
-  chance affichée, refus possible et **contre-proposition** du client, puis
-  **fidélité client** jusqu’à +10 % après plusieurs livraisons.
+  **prix libre proposé par le joueur**, chance affichée en direct, refus
+  possible et **contre-proposition** du client, puis **fidélité client**
+  jusqu’à +10 % après plusieurs livraisons.
 - **Chauffeurs vivants** : fatigue, moral, incidents de route, repos et
   formation payante. Un chauffeur fatigué roule moins vite et risque davantage
-  un retard ; sa fiche affiche fatigue, moral, conduite, incidents et niveau de
-  formation. Le **repos** immobilise le chauffeur 8 h et remet la fatigue à
-  zéro. La **formation** coûte 2 500 €, immobilise 4 h et donne +5 de conduite,
-  ce qui augmente réellement sa vitesse et réduit les incidents.
+  un retard. La fiche reprend la présentation d’Euro Coach : identité, permis,
+  expérience, compétence, salaire, embauche, compatibilité du permis, véhicule
+  confié, performances, salaires versés et incidents.
+  Le **repos** dure de **1 h à 3 h** selon la fatigue et remet celle-ci à zéro.
+  La **formation** dure **2 h**, coûte de 2 500 à 7 000 € selon le grade,
+  donne **+5 de conduite** et fait monter le permis d’un grade. La conduite
+  augmente la vitesse réelle et réduit les incidents.
+- **Marchandises et véhicules adaptés** : chaque produit est filtré selon le
+  véhicule réellement attelé. Le sable, les graviers, les briques et les
+  matériaux en vrac exigent une **benne** ; le frais et le surgelé un
+  **frigorifique** ; les animaux une **bétaillère** ; les liquides en vrac une
+  **citerne** ; les grands éléments et le hors-gabarit une benne ou un convoi
+  exceptionnel. Les camionnettes et fourgons ne reçoivent que les colis et
+  marchandises conditionnées compatibles. Les offres incompatibles sont
+  retirées automatiquement après un changement de remorque ou de véhicule.
+  Règles contrôlées par `node --test tests/cargo.test.mjs`.
 - **Stations et garages sur la carte** : chaque pays possède une station-service
   et un garage visibles par une icône. Le popup liste les camions libres et
   permet de les **envoyer** sur place. Une station fait le plein au prix local ;
@@ -246,6 +262,7 @@ js/
   network.js          zones, réputation, autorisations et agences
   market.js           carburant, demande par pays et événements
   clients.js          fidélité des expéditeurs
+  cargo-rules.js      compatibilité produits ↔ véhicules
   sites.js            stations-service et garages générés
   shippers.js         entreprises, secteurs, familles et contrôle du catalogue
   data-cities.js      villes de France + cities-europe.js
@@ -272,6 +289,7 @@ tests/
   economy.test.mjs    marché, événements et fidélité client (node --test)
   network.test.mjs    zones, 38 pays, réputation et agences (node --test)
   shippers.test.mjs   cohérence produits ↔ entreprises (node --test)
+  cargo.test.mjs      compatibilité produits ↔ véhicules (node --test)
   sites.test.mjs      stations, garages et noms d’entreprises (node --test)
 ```
 

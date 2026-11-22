@@ -27,7 +27,8 @@ import {
   hubCountOutsideHome, reputationOf, reputationTier, zoneCountries
 } from './network.js';
 import {
-  driverPermit, driverEnsemble, driverCondition
+  PERMIT_LABELS, allowedCategories, driverCondition, driverEnsemble, driverPermit,
+  restQuote, trainingQuote
 } from './drivers.js';
 
 const icon = (name, cls = 'w-4 h-4') => `<i data-lucide="${name}" class="${cls}"></i>`;
@@ -333,6 +334,7 @@ function renderRequestDetail() {
           <p class="text-[10px] text-slate-500 mt-0.5">${esc(offer.subject || '')}</p>
           ${offer.zoneLabel ? `<p class="inline-flex items-center gap-1 mt-1 text-[9px] font-semibold text-sky-700">${icon('globe-2', 'w-3 h-3')} ${esc(offer.zoneLabel)}${offer.international ? ' · international' : ''}</p>` : ''}
           ${offer.returnLoad ? `<p class="inline-flex items-center gap-1 mt-1 text-[9px] font-semibold text-blue-700">${icon('undo-2', 'w-3 h-3')} Retour vers un dépôt · +8 %</p>` : ''}
+          ${offer.vehicleNeeds ? `<p class="inline-flex items-center gap-1 mt-1 text-[9px] font-semibold text-slate-600">${icon('truck', 'w-3 h-3')} Transport : ${esc(offer.vehicleNeeds)}</p>` : ''}
           ${offer.demandMultiplier && Math.abs(offer.demandMultiplier - 1) > 0.03 ? `<p class="text-[9px] font-semibold ${offer.demandMultiplier > 1 ? 'text-emerald-700' : 'text-amber-700'} mt-0.5">Demande du marché ${offer.demandMultiplier > 1 ? '+' : ''}${Math.round((offer.demandMultiplier - 1) * 100)} %</p>` : ''}
           ${offer.clientFidelity > 0 ? `<p class="text-[9px] font-semibold text-emerald-700 mt-0.5">Client fidèle · +${Math.round(offer.clientFidelity * 100)} %</p>` : ''}
           ${offer.counterPrice ? `<p class="text-[9px] font-semibold text-amber-700 mt-0.5">Contre-proposition : ${formatMoney(offer.counterPrice)} · +${offer.counterPercent} %</p>` : ''}
@@ -491,75 +493,148 @@ function renderDriverDetail() {
     return;
   }
   if (app) app.classList.add('mail-reading');
+
   const permit = driverPermit(driver);
   const current = driverEnsemble(driver);
   const driverMission = (S.missions || []).find(mission => mission.driverId === driver.id) || null;
   const condition = driverCondition(driver);
   const conditionUntil = condition === 'resting' ? Number(driver.restUntil) : Number(driver.trainingUntil);
-  const conditionLabel = driverMission
-    ? 'En mission'
-    : condition === 'resting' ? 'En repos'
-      : condition === 'training' ? 'En formation' : 'Disponible';
-  const conditionChip = driverMission ? 'chip--blue' : condition === 'ready' ? 'chip--green' : 'chip--amber';
   const fatigue = Math.round(clamp(Number(driver.fatigue) || 0, 0, 100));
   const mood = Math.round(clamp(Number(driver.mood) || 70, 0, 100));
   const skill = Math.round(clamp(Number(driver.skill) || 50, 0, 100));
   const speedFactor = clamp((0.88 + skill / 450) * (1 - fatigue / 300), 0.65, 1.15);
   const busy = condition !== 'ready' || !!driverMission;
-  const stateLine = driverMission
-    ? `En mission ${driverMission.offer.fromName} → ${driverMission.offer.toName} · arrivée ${formatGameDateTime(driverMission.arriveAt)}.`
+  const training = trainingQuote(driver);
+  const rest = restQuote(driver);
+  const allowed = allowedCategories(permit).map(code => PERMIT_LABELS[code]).join(' · ');
+  const statusLabel = driverMission
+    ? 'En mission'
+    : condition === 'resting' ? 'En repos'
+      : condition === 'training' ? 'En formation'
+        : current.complete ? 'Prêt à conduire' : 'Sans véhicule';
+  const statusTone = driverMission ? 'chip--blue' : condition !== 'ready' ? 'chip--amber' : current.complete ? 'chip--green' : 'chip--amber';
+  const conditionLine = driverMission
+    ? `Mission ${driverMission.offer.fromName} → ${driverMission.offer.toName} · arrivée ${formatGameDateTime(driverMission.arriveAt)}.`
     : condition === 'ready'
-      ? 'Le repos restaure toute la fatigue en 8 h. La formation donne +5 de conduite après 4 h.'
-      : `${conditionLabel} jusqu’à ${formatGameDateTime(conditionUntil)} · encore ${formatDuration(Math.max(0, conditionUntil - S.gameMinutes))}.`;
+      ? 'Disponible pour un contrat. Le repos récupère selon la fatigue ; la formation fait monter d’un grade de permis.'
+      : `${statusLabel} jusqu’à ${formatGameDateTime(conditionUntil)} · encore ${formatDuration(Math.max(0, conditionUntil - S.gameMinutes))}.`;
+
+  const stats = driver.stats || {};
+  const history = S.history || [];
+  const deliveries = Number(stats.deliveries) || history.filter(item => item.driverId === driver.id).length;
+  const km = Number(stats.km) || history.filter(item => item.driverId === driver.id)
+    .reduce((sum, item) => sum + (Number(item.distanceKm) || 0), 0);
+  const net = Number(stats.net) || history.filter(item => item.driverId === driver.id)
+    .reduce((sum, item) => sum + (Number(item.net) || 0), 0);
+  const late = Number(stats.late) || history.filter(item => item.driverId === driver.id && item.lateMinutes > 0).length;
+  const incidents = Number(stats.incidents) || history.filter(item => item.driverId === driver.id && item.incidentDelay > 0).length;
+  const salaryHistory = Array.isArray(driver.salaryHistory) ? driver.salaryHistory : [];
+  const paidTotal = Number(driver.salaryPaidTotal) || salaryHistory.reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
+  const recentIncidents = history
+    .filter(item => item.driverId === driver.id && (item.lateMinutes > 0 || item.incidentDelay > 0))
+    .slice(0, 5);
+
+  const paymentsHtml = salaryHistory.length
+    ? `<div class="divide-y divide-slate-100">${salaryHistory.slice(-8).reverse().map(item => `
+        <div class="flex items-center justify-between py-2 text-[11px]">
+          <span class="text-slate-500">${formatGameDate(Number(item.day) * 1440)}</span>
+          <span class="font-semibold text-slate-800">${formatMoney(item.amount)}</span>
+        </div>`).join('')}</div>`
+    : `<p class="text-[11px] text-slate-400 py-2">Aucun salaire versé pour le moment.</p>`;
+
+  const incidentsHtml = recentIncidents.length
+    ? `<div class="mt-4 rounded-xl border border-rose-100 bg-rose-50/60 p-3">
+        <h4 class="text-[10px] font-semibold uppercase tracking-wider text-rose-700 mb-2">Retards et incidents</h4>
+        ${recentIncidents.map(item => `
+          <div class="flex items-start justify-between gap-2 py-1 text-[10px]">
+            <span class="text-slate-600">${formatGameDate(item.arrivedAt)} · ${esc(item.fromName)} → ${esc(item.toName)}</span>
+            <span class="font-semibold text-rose-700">${item.lateMinutes > 0 ? `retard ${formatDuration(item.lateMinutes)}` : `incident +${formatDuration(item.incidentDelay)}`}</span>
+          </div>`).join('')}
+      </div>`
+    : '';
 
   detail.innerHTML = `
     ${mailBackBar('Chauffeurs')}
     <div class="p-4 sm:p-6">
-      <div class="flex items-start gap-3">
-        ${mailAvatar(driver, 46)}
-        <div class="min-w-0 flex-1">
-          <p class="text-[15px] font-semibold text-slate-900 leading-snug">${esc(driver.name)}</p>
-          <p class="text-[10px] text-slate-500 mt-0.5">Embauché le ${formatGameDate(driver.hiredAt || 0)} · permis ${permit}</p>
+      <div class="flex items-start justify-between gap-3 pb-4 border-b border-slate-100">
+        <div class="flex items-center gap-3 min-w-0">
+          ${mailAvatar(driver, 48)}
+          <div class="min-w-0">
+            <p class="text-[16px] font-semibold text-slate-900 truncate">${esc(driver.name)}</p>
+            <p class="text-[11px] text-slate-500 mt-0.5">Permis ${permit} · ${driver.experience} ans · ${driver.rating}/5</p>
+            <div class="flex flex-wrap gap-1.5 mt-1.5">
+              <span class="text-[9px] font-semibold px-2 py-0.5 rounded-full bg-slate-900 text-white">Permis ${permit}</span>
+              <span class="chip ${statusTone} chip--date">${statusLabel}</span>
+              <span class="text-[9px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">${driver.salary} €/jour</span>
+            </div>
+          </div>
         </div>
       </div>
 
-      <div class="grid grid-cols-3 gap-2 mt-4">
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 mt-4">
         <div class="rounded-xl border border-slate-200 p-3">
-          <p class="text-[8px] uppercase tracking-wider text-slate-500">Expérience</p>
-          <p class="text-[14px] font-semibold text-slate-900 mt-0.5">${driver.experience} ans</p>
+          <p class="text-[9px] uppercase tracking-wider text-slate-400">Expérience</p>
+          <p class="text-[15px] font-semibold text-slate-900 mt-0.5">${driver.experience} ans</p>
         </div>
         <div class="rounded-xl border border-slate-200 p-3">
-          <p class="text-[8px] uppercase tracking-wider text-slate-500">Note</p>
-          <p class="text-[14px] font-semibold text-slate-900 mt-0.5">${driver.rating}/5</p>
+          <p class="text-[9px] uppercase tracking-wider text-slate-400">Compétence</p>
+          <p class="text-[15px] font-semibold text-slate-900 mt-0.5">${skill}/100</p>
+          <p class="text-[9px] text-slate-400">${skill >= 80 ? 'Expert' : skill >= 60 ? 'Confirmé' : 'Débutant'}</p>
         </div>
         <div class="rounded-xl border border-slate-200 p-3">
-          <p class="text-[8px] uppercase tracking-wider text-slate-500">Salaire</p>
-          <p class="text-[14px] font-semibold text-slate-900 mt-0.5">${driver.salary} €<span class="text-[9px] text-slate-500"> /jour</span></p>
+          <p class="text-[9px] uppercase tracking-wider text-slate-400">Salaire</p>
+          <p class="text-[15px] font-semibold text-slate-900 mt-0.5">${formatMoney(driver.salary)}</p>
+          <p class="text-[9px] text-slate-400">par jour</p>
+        </div>
+        <div class="rounded-xl border border-slate-200 p-3">
+          <p class="text-[9px] uppercase tracking-wider text-slate-400">Embauché</p>
+          <p class="text-[15px] font-semibold text-slate-900 mt-0.5">${formatGameDate(driver.hiredAt || 0)}</p>
         </div>
       </div>
 
-      <div class="mt-3 rounded-xl border border-slate-200 p-3">
+      <div class="mt-4 rounded-xl border border-slate-200 p-3">
+        <h4 class="text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-2">Permis et compatibilité</h4>
+        <div class="flex flex-wrap items-center gap-2 text-[11px]">
+          <span class="font-semibold text-slate-900">Permis ${permit}</span>
+          <span class="text-slate-400">autorise</span>
+          <span class="font-semibold text-slate-700">${esc(allowed)}</span>
+        </div>
+        <p class="text-[10px] text-slate-500 mt-2">
+          ${training.next
+            ? `Prochain grade : <b class="text-slate-800">${training.next} · ${esc(training.nextLabel)}</b> via la formation.`
+            : 'Permis maximal atteint. La formation reste disponible pour perfectionner la conduite.'}
+        </p>
+      </div>
+
+      <div class="mt-4 rounded-xl border border-slate-200 p-3">
         <div class="flex items-center justify-between gap-2">
-          <p class="text-[9px] font-bold uppercase tracking-wider text-slate-500">État du chauffeur</p>
-          <span class="chip ${conditionChip} chip--date">${conditionLabel}${condition === 'ready' && fatigue > 70 ? ' · fatigué' : ''}</span>
+          <h4 class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">État et forme</h4>
+          <span class="chip ${statusTone} chip--date">${statusLabel}</span>
         </div>
-        <div class="mt-2 text-[10px] text-slate-600 flex items-center justify-between"><span>Fatigue</span><b>${fatigue} %</b></div>
+        <div class="mt-3 text-[10px] text-slate-600 flex items-center justify-between"><span>Fatigue</span><b>${fatigue} %</b></div>
         <div class="gauge mt-1"><span style="width:${fatigue}%"></span></div>
         <div class="mt-2 text-[10px] text-slate-600 flex items-center justify-between"><span>Moral</span><b>${mood} %</b></div>
         <div class="gauge gauge--green mt-1"><span style="width:${mood}%"></span></div>
         <div class="mt-2 text-[10px] text-slate-600 flex items-center justify-between"><span>Conduite</span><b>${skill}/100</b></div>
         <div class="gauge gauge--amber mt-1"><span style="width:${skill}%"></span></div>
-        <p class="text-[9px] text-slate-500 mt-2">${Number(driver.incidents) || 0} incident${Number(driver.incidents) > 1 ? 's' : ''} · formation ${Number(driver.trainingLevel) || 0} · vitesse estimée ${Math.round((78 * speedFactor))} km/h</p>
-        <p class="text-[9px] ${condition === 'ready' ? 'text-slate-500' : 'text-amber-700 font-semibold'} mt-1.5">${stateLine}</p>
+        <p class="text-[9px] text-slate-500 mt-2">${incidents} incident${incidents > 1 ? 's' : ''} · ${late} retard${late > 1 ? 's' : ''} · vitesse estimée ${Math.round(78 * speedFactor)} km/h</p>
+        <p class="text-[9px] ${condition === 'ready' ? 'text-slate-500' : 'text-amber-700 font-semibold'} mt-1.5">${conditionLine}</p>
         <div class="flex flex-wrap gap-2 mt-2.5">
-          <button type="button" class="btn-light flex-1" data-action="driver-rest" data-id="${driver.id}" ${busy ? 'disabled' : ''}>${icon('bed-double', 'w-3.5 h-3.5')} Repos · 8 h</button>
-          <button type="button" class="btn-light flex-1" data-action="driver-train" data-id="${driver.id}" ${busy || S.money < 2500 ? 'disabled' : ''}>${icon('graduation-cap', 'w-3.5 h-3.5')} Former · 2 500 €</button>
+          <button type="button" class="btn-light flex-1" data-action="driver-rest" data-id="${driver.id}" ${busy ? 'disabled' : ''}>
+            ${icon('bed-double', 'w-3.5 h-3.5')} Repos · ${formatDuration(rest.minutes)}
+          </button>
+          <button type="button" class="btn-light flex-1" data-action="driver-train" data-id="${driver.id}" ${busy || S.money < training.cost ? 'disabled' : ''}>
+            ${icon('graduation-cap', 'w-3.5 h-3.5')} Former · ${formatMoney(training.cost)}
+          </button>
         </div>
+        <p class="text-[9px] text-slate-400 mt-1.5">
+          ${training.next ? `Formation : ${formatDuration(training.minutes)} puis permis ${training.permit} → ${training.next} et +5 de conduite.` : `Formation : ${formatDuration(training.minutes)} puis +5 de conduite.`}
+        </p>
       </div>
 
-      <div class="mt-3 rounded-xl border border-slate-200 p-3">
+      <div class="mt-4 rounded-xl border border-slate-200 p-3">
         <div class="flex items-center justify-between gap-2">
-          <p class="text-[9px] font-bold uppercase tracking-wider text-slate-500">Véhicule confié</p>
+          <h4 class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Véhicule confié</h4>
           <span class="chip ${current.complete ? 'chip--green' : 'chip--amber'} chip--date">${current.complete ? (current.solo ? 'Véhicule seul' : 'Ensemble') : 'Aucun véhicule'}</span>
         </div>
 
@@ -578,7 +653,7 @@ function renderDriverDetail() {
             </span>
           </div>
         ` : `
-          <p class="text-[10px] text-slate-600 mt-1.5">Le chauffeur est disponible. Assignez-lui un véhicule : une camionnette, un fourgon… ou un tracteur avec sa remorque.</p>
+          <p class="text-[10px] text-slate-600 mt-1.5">Le chauffeur est disponible. Assignez-lui un véhicule compatible avec son permis.</p>
         `}
 
         <div class="flex flex-wrap gap-2 mt-2.5">
@@ -588,6 +663,26 @@ function renderDriverDetail() {
           ${current.complete ? `<button type="button" class="btn-light" data-action="driver-unassign" data-id="${driver.id}">Retirer</button>` : ''}
         </div>
       </div>
+
+      <div class="mt-4 rounded-xl border border-slate-200 p-3">
+        <h4 class="text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-2">Performances</h4>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
+          <div><p class="text-[13px] font-semibold text-slate-900">${deliveries}</p><p class="text-[9px] text-slate-400">Livraisons</p></div>
+          <div><p class="text-[13px] font-semibold text-slate-900">${formatKm(km)}</p><p class="text-[9px] text-slate-400">Distance</p></div>
+          <div><p class="text-[13px] font-semibold ${net >= 0 ? 'text-emerald-700' : 'text-rose-700'}">${formatSignedMoney(net)}</p><p class="text-[9px] text-slate-400">Revenu net</p></div>
+          <div><p class="text-[13px] font-semibold text-slate-900">${late}</p><p class="text-[9px] text-slate-400">Retards</p></div>
+        </div>
+      </div>
+
+      <div class="mt-4 rounded-xl border border-slate-200 p-3">
+        <div class="flex items-center justify-between mb-2">
+          <h4 class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Salaires versés</h4>
+          <span class="text-[10px] font-semibold text-slate-500">Total · ${formatMoney(paidTotal)}</span>
+        </div>
+        ${paymentsHtml}
+      </div>
+
+      ${incidentsHtml}
 
       <button type="button" class="btn-danger w-full mt-4" data-action="driver-fire" data-id="${driver.id}">Licencier ce chauffeur</button>
       <p class="text-[9px] text-slate-400 mt-2">Aucun chauffeur ne part tout seul : vous choisissez le contrat de chaque camion. Le salaire est prélevé chaque jour.</p>

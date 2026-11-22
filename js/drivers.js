@@ -74,6 +74,7 @@ export function makeCandidate() {
     experience,
     skill,
     rating: Math.min(5, rating),
+    permit: derivePermit(experience, rating),
     salary,
     message: pick(messages),
     arrivedAt: Date.now(),
@@ -141,7 +142,11 @@ export function hireCandidate(id) {
     experience: candidate.experience,
     skill: candidate.skill,
     rating: candidate.rating,
+    permit: candidate.permit || derivePermit(candidate.experience, candidate.rating),
     salary: candidate.salary,
+    salaryHistory: [],
+    salaryPaidTotal: 0,
+    stats: { deliveries: 0, km: 0, net: 0, late: 0, incidents: 0 },
     hiredAt: S.gameMinutes,
     tractorId: null,
     trailerId: null,
@@ -191,35 +196,98 @@ export function fireDriver(id) {
 
 /* ─────────────── Permis et ensembles ─────────────── */
 
+/* A est le permis le plus élevé. La formation fait monter d'un grade :
+   D → C → B → A. */
 const CLASS_LEVEL = { A: 4, B: 3, C: 2, D: 1 };
+export const PERMIT_ORDER = ['D', 'C', 'B', 'A'];
+export const PERMIT_LABELS = {
+  A: 'Tracteurs et semi-remorques',
+  B: 'Bennes et camions frigorifiques',
+  C: 'Fourgons',
+  D: 'Camionnettes'
+};
+const TRAINING_COSTS = { D: 2500, C: 4500, B: 7000, A: 2500 };
+export const TRAINING_MINUTES = 120;
+export const REST_MAX_MINUTES = 180;
 
 export function classLevel(value) {
-  return CLASS_LEVEL[String(value || 'D').toUpperCase()] || 1;
+  return CLASS_LEVEL[normalizePermit(value)] || 1;
+}
+
+export function normalizePermit(value) {
+  const permit = String(value || '').toUpperCase();
+  return CLASS_LEVEL[permit] ? permit : 'D';
 }
 
 export function permitFromLevel(level) {
   return ['D', 'C', 'B', 'A'][Math.max(1, Math.min(4, level)) - 1];
 }
 
-/* Permis déduit de l'expérience, comme dans Euro Coach. */
-export function driverPermit(driver) {
-  const years = Number(driver && driver.experience) || 0;
-  if (years >= 15) return 'A';
+export function nextPermit(value) {
+  const permit = normalizePermit(value);
+  const index = PERMIT_ORDER.indexOf(permit);
+  return index >= 0 && index < PERMIT_ORDER.length - 1 ? PERMIT_ORDER[index + 1] : null;
+}
+
+export function allowedCategories(permit) {
+  const level = classLevel(permit);
+  return ['A', 'B', 'C', 'D'].filter(code => classLevel(code) <= level);
+}
+
+/* Permis déduit de l'expérience pour les anciennes sauvegardes. */
+export function derivePermit(experience, rating = 3.5) {
+  const years = Number(experience) || 0;
+  const note = Number(rating) || 3.5;
+  if (years >= 15 && note >= 4.2) return 'A';
   if (years >= 10) return 'B';
   if (years >= 5) return 'C';
   return 'D';
 }
 
-/* La remorque n'a pas de catégorie de permis : seul le véhicule tracteur
-   (ou le véhicule rigide) détermine la classe requise. */
-export function requiredPermit(vehicle, trailer) {
+function explicitPermit(driver) {
+  const value = String((driver && driver.permit) || '').toUpperCase();
+  return CLASS_LEVEL[value] ? value : '';
+}
+
+export function driverPermit(driver) {
+  return explicitPermit(driver) || derivePermit(driver && driver.experience, driver && driver.rating);
+}
+
+/* La remorque n'a pas de catégorie de permis : la famille du véhicule
+   tracteur ou du véhicule rigide détermine le permis nécessaire. */
+export function requiredPermit(vehicle, trailer = null) {
   if (!vehicle) return 'A';
+  const family = vehicle.family || '';
+  if (family === 'tracteur') return 'A';
+  if (family === 'benne' || family === 'frigorifique') return 'B';
+  if (family === 'fourgon') return 'C';
+  if (family === 'camionnette') return 'D';
   return permitFromLevel(classLevel(vehicle.class));
 }
 
 export function ensembleCompatible(driver, vehicle, trailer) {
   if (!driver || !vehicle) return false;
   return classLevel(driverPermit(driver)) >= classLevel(requiredPermit(vehicle, trailer));
+}
+
+export function trainingQuote(driver) {
+  const permit = driverPermit(driver);
+  const next = nextPermit(permit);
+  return {
+    permit,
+    next,
+    max: !next,
+    cost: TRAINING_COSTS[permit] || 2500,
+    minutes: TRAINING_MINUTES,
+    permitLabel: PERMIT_LABELS[permit],
+    nextLabel: next ? PERMIT_LABELS[next] : ''
+  };
+}
+
+export function restQuote(driver) {
+  const fatigue = clamp(Number(driver && driver.fatigue) || 0, 0, 100);
+  const minutes = Math.max(60, Math.min(REST_MAX_MINUTES, Math.round(60 + fatigue * 1.2)));
+  return { minutes, fatigue };
 }
 
 /* Retourne le véhicule confié (tracteur ou véhicule rigide) et sa remorque. */
@@ -385,6 +453,7 @@ export function tickDriverPayroll() {
     guard += 1;
     const total = S.drivers.reduce((sum, driver) => sum + (Number(driver.salary) || 0), 0);
     if (total > 0) addTransaction('Salaires chauffeurs', -total, { icon: 'users' });
+    const day = Math.floor(S.gameMinutes / MINUTES_PER_DAY);
     S.drivers.forEach(driver => {
       const { vehicle } = driverEnsemble(driver);
       if (!vehicle) {
@@ -396,6 +465,11 @@ export function tickDriverPayroll() {
         driver.fatigue = Math.max(0, (Number(driver.fatigue) || 0) - 10);
         driver.mood = Math.max(0, Math.min(100, (Number(driver.mood) || 70) + (driver.fatigue < 30 ? 3 : -2)));
       }
+      if (!Array.isArray(driver.salaryHistory)) driver.salaryHistory = [];
+      const paid = Number(driver.salary) || 0;
+      driver.salaryHistory.push({ day, amount: paid, paidAt: Date.now() });
+      driver.salaryPaidTotal = (Number(driver.salaryPaidTotal) || 0) + paid;
+      if (driver.salaryHistory.length > 40) driver.salaryHistory.splice(0, driver.salaryHistory.length - 40);
     });
     S.driverPayrollAt = (Number(S.driverPayrollAt) || 0) + MINUTES_PER_DAY;
   }
@@ -416,7 +490,7 @@ function idleStatus(driver) {
   return driver.tractorId ? 'assigned' : 'available';
 }
 
-/* Repos volontaire : 8 h d'indisponibilité, puis fatigue remise à zéro. */
+/* Repos volontaire : durée proportionnelle à la fatigue (1 h à 3 h). */
 export function restDriver(driverId) {
   const driver = (S.drivers || []).find(item => item.id === driverId);
   if (!driver) return false;
@@ -428,14 +502,24 @@ export function restDriver(driverId) {
     toast('Ce chauffeur est déjà indisponible.', { icon: 'clock', tone: 'amber' });
     return false;
   }
-  driver.restUntil = S.gameMinutes + 480;
+  const quote = restQuote(driver);
+  driver.restUntil = S.gameMinutes + quote.minutes;
+  driver.restMinutes = quote.minutes;
   driver.status = 'resting';
-  toast(`${driver.name} part se reposer 8 heures.`, { icon: 'bed-double', tone: 'blue' });
+  toast(`${driver.name} se repose ${formatRestMinutes(quote.minutes)}.`, { icon: 'bed-double', tone: 'blue' });
   if (typeof S.onChange === 'function') S.onChange();
   return true;
 }
 
-/* Formation payante : +5 de conduite, mais 4 heures d’indisponibilité. */
+function formatRestMinutes(minutes) {
+  const value = Math.max(1, Math.round(Number(minutes) || 0));
+  const hours = Math.floor(value / 60);
+  const rest = value % 60;
+  if (!hours) return `${value} min`;
+  return rest ? `${hours} h ${String(rest).padStart(2, '0')}` : `${hours} h`;
+}
+
+/* Formation payante : +5 de conduite et un grade de permis en plus. */
 export function trainDriver(driverId) {
   const driver = (S.drivers || []).find(item => item.id === driverId);
   if (!driver) return false;
@@ -447,17 +531,22 @@ export function trainDriver(driverId) {
     toast('Ce chauffeur est déjà indisponible.', { icon: 'clock', tone: 'amber' });
     return false;
   }
-  const cost = 2500;
-  if (S.money < cost) {
-    toast(`Il manque ${(cost - S.money).toLocaleString('fr-FR')} € pour la formation.`, {
+  const quote = trainingQuote(driver);
+  if (S.money < quote.cost) {
+    toast(`Il manque ${(quote.cost - S.money).toLocaleString('fr-FR')} € pour la formation.`, {
       icon: 'alert-triangle', tone: 'red'
     });
     return false;
   }
-  addTransaction(`Formation · ${driver.name}`, -cost, { icon: 'graduation-cap' });
-  driver.trainingUntil = S.gameMinutes + 240;
+  addTransaction(`Formation · ${driver.name}`, -quote.cost, { icon: 'graduation-cap' });
+  driver.trainingUntil = S.gameMinutes + quote.minutes;
+  driver.trainingMinutes = quote.minutes;
+  driver.trainingTarget = quote.next;
+  driver.trainingCost = quote.cost;
   driver.status = 'training';
-  toast(`${driver.name} part en formation 4 heures.`, { icon: 'graduation-cap', tone: 'blue' });
+  toast(`${driver.name} part en formation ${formatRestMinutes(quote.minutes)}${quote.next ? ` · permis ${quote.permit} → ${quote.next}` : ''}.`, {
+    icon: 'graduation-cap', tone: 'blue'
+  });
   if (typeof S.onChange === 'function') S.onChange();
   return true;
 }
@@ -468,6 +557,7 @@ export function tickDriverCondition() {
   for (const driver of S.drivers || []) {
     if (Number(driver.restUntil) && S.gameMinutes >= Number(driver.restUntil)) {
       driver.restUntil = 0;
+      driver.restMinutes = 0;
       driver.fatigue = 0;
       driver.mood = Math.min(100, (Number(driver.mood) || 70) + 15);
       driver.status = idleStatus(driver);
@@ -475,12 +565,24 @@ export function tickDriverCondition() {
       changed = true;
     }
     if (Number(driver.trainingUntil) && S.gameMinutes >= Number(driver.trainingUntil)) {
+      const previousPermit = driverPermit(driver);
+      const next = nextPermit(previousPermit);
       driver.trainingUntil = 0;
       driver.skill = Math.min(100, (Number(driver.skill) || 50) + 5);
       driver.trainingLevel = (Number(driver.trainingLevel) || 0) + 1;
       driver.mood = Math.min(100, (Number(driver.mood) || 70) + 6);
+      if (next) driver.permit = next;
+      driver.trainingTarget = 0;
+      driver.trainingCost = 0;
+      driver.trainingMinutes = 0;
       driver.status = idleStatus(driver);
-      notify('Formation terminée', `${driver.name} gagne 5 points de conduite.`, 'fleet');
+      notify(
+        'Formation terminée',
+        next
+          ? `${driver.name} gagne 5 points de conduite et passe du permis ${previousPermit} au permis ${next} (${PERMIT_LABELS[next]}).`
+          : `${driver.name} gagne 5 points de conduite. Permis ${previousPermit} déjà au maximum.`,
+        'fleet'
+      );
       changed = true;
     }
   }

@@ -9,6 +9,7 @@ import { CARGO_TYPES, PRODUCTS, ECONOMY, VAN_DISTANCE_BANDS, FOURGON_DISTANCE_BA
 import { familyOf as productFamilyOf, pickShipperFor, sectorOf } from './shippers.js';
 import { fuelIndex, offerDemandMultiplier } from './market.js';
 import { clientFidelity, recordClientDelivery } from './clients.js';
+import { productFitsVehicle, vehicleRequirementLabel } from './cargo-rules.js';
 import {
   NATIONAL_ZONE, addReputation, availableCountries, countryOfCity, deliveryReputationDelta,
   hubBonus, reputationOf, reputationRateMultiplier, zoneBorderMinutes, zoneOfCountry,
@@ -25,6 +26,7 @@ import { drawMissionRoute, refreshTruckMarker, updateTruckPosition } from './map
 /* Demandes de fret reçues par mail : quelques offres par camion. */
 export const REQUEST_CAP = 120;
 export const OFFERS_PER_TRUCK = 8;
+const PRODUCTS_BY_NAME = new Map(PRODUCTS.map(product => [product.name, product]));
 const REQUEST_TTL_MIN = 8;
 const REQUEST_TTL_JITTER = 6;
 const REQUEST_INTERVAL_MIN = 0.3;
@@ -80,11 +82,6 @@ export function vehicleForTruck(truck) {
     trailerId: trailer.id,
     combo: true
   };
-}
-
-function allowedCategories(spec) {
-  const list = spec && spec.cargoCategories;
-  return list && list.length ? new Set(list) : null;
 }
 
 function chooseDestination(from, spec, used = new Set()) {
@@ -150,25 +147,21 @@ function chooseDestination(from, spec, used = new Set()) {
   return null;
 }
 
-/* Produits réellement transportables en citerne. */
-const LIQUID_PRODUCTS = new Set([
-  'Lait', 'Crème fraîche', 'Eau', 'Huile de tournesol', 'Jus d’orange',
-  'Jus de pomme', 'Jus de raisin', 'Sirop', 'Vin rouge', 'Vinaigre',
-  'Lait de corps'
-]);
+/* Un produit ne peut être proposé que si le véhicule attelé peut
+   réellement le transporter (benne pour le vrac, citerne pour les
+   liquides, bétaillère pour les animaux, frigo pour le frais…). */
+export function productAllowedForTruck(product, truck) {
+  const spec = vehicleForTruck(truck);
+  return !!spec && productFitsVehicle(product, spec);
+}
 
 function buildOffer(from, destination, index, truck, driver = null, trailer = null) {
   const spec = truck ? vehicleForTruck(truck) : null;
   if (!spec) return null;
-  const categories = allowedCategories(spec);
-  let catalogue = categories
-    ? PRODUCTS.filter(product => categories.has(product.category))
-    : PRODUCTS;
-  if ((spec.family || 'camionnette') === 'citerne') {
-    const liquids = PRODUCTS.filter(product => LIQUID_PRODUCTS.has(product.name));
-    if (liquids.length) catalogue = liquids;
-  }
-  const product = pick(catalogue) || PRODUCTS[0];
+  const catalogue = PRODUCTS.filter(product => productFitsVehicle(product, spec));
+  if (!catalogue.length) return null;
+  const product = pick(catalogue);
+  if (!product) return null;
   const cargo = CARGO_TYPES.find(type => type.id === product.category) || CARGO_TYPES[0];
 
   /* Le poids est borné par la charge utile ET par le volume disponible. */
@@ -291,6 +284,7 @@ function buildOffer(from, destination, index, truck, driver = null, trailer = nu
     read: false,
     productName: product.name,
     productDensity: product.density,
+    vehicleNeeds: vehicleRequirementLabel(spec),
     cargoId: cargo.id,
     cargoLabel: cargo.label,
     cargoIcon: cargo.icon,
@@ -305,6 +299,15 @@ function buildOffer(from, destination, index, truck, driver = null, trailer = nu
     createdAt: S.gameMinutes,
     expired: false
   };
+}
+
+/* Un contrat est valide tant que le véhicule attelé peut le transporter. */
+export function offerCompatibleWithTruck(offer, truck, knownSpec = null) {
+  if (!offer || !truck) return false;
+  const product = PRODUCTS_BY_NAME.get(offer.productName);
+  if (!product) return false;
+  const spec = knownSpec || vehicleForTruck(truck);
+  return !!spec && productFitsVehicle(product, spec);
 }
 
 function driverForTruck(truck) {
@@ -347,7 +350,9 @@ export function generateOffersForTruck(truck, count = OFFERS_PER_TRUCK) {
   const now = S.gameMinutes;
   const others = (S.offers || []).filter(offer => offer.truckId !== truck.id);
   let own = offersForTruck(truck.id).filter(offer =>
-    (Number(offer.expiresAt) || now + 1) > now && cleanMailText(offer)
+    (Number(offer.expiresAt) || now + 1) > now
+    && cleanMailText(offer)
+    && offerCompatibleWithTruck(offer, truck, spec)
   );
 
   /* Un tracteur sans remorque ne peut pas recevoir de contrat. */
@@ -434,7 +439,8 @@ export function ensureRequests() {
       && cleanMailText(offer)
       && offer.truckId
       && !busy.has(offer.truckId)
-      && (S.fleet || []).some(truck => truck.id === offer.truckId)
+      && offerCompatibleWithTruck(offer,
+        (S.fleet || []).find(truck => truck.id === offer.truckId))
     )
     : [];
   for (const truck of availableTrucks()) {
@@ -482,6 +488,8 @@ export function tickRequests() {
     (Number(offer.expiresAt) || now + 1) > now
     && cleanMailText(offer)
     && !busy.has(offer.truckId)
+    && offerCompatibleWithTruck(offer,
+      (S.fleet || []).find(truck => truck.id === offer.truckId))
   );
   let changed = S.offers.length !== before;
 
@@ -835,6 +843,14 @@ export function completeMission(missionId = null, showSummary = true) {
   }
 
   const net = offer.price - penalty - costs.fuel - costs.tolls - costs.driver;
+  if (driver) {
+    driver.stats = driver.stats || { deliveries: 0, km: 0, net: 0, late: 0, incidents: 0 };
+    driver.stats.deliveries = (Number(driver.stats.deliveries) || 0) + 1;
+    driver.stats.km = (Number(driver.stats.km) || 0) + offer.distanceKm;
+    driver.stats.net = (Number(driver.stats.net) || 0) + net;
+    if (lateMinutes > 0) driver.stats.late = (Number(driver.stats.late) || 0) + 1;
+    if (Number(mission.incidentDelay) > 0) driver.stats.incidents = (Number(driver.stats.incidents) || 0) + 1;
+  }
   const reputationBefore = reputationOf(S.company);
   const reputationDelta = deliveryReputationDelta(lateMinutes);
   const reputationAfter = addReputation(S.company, reputationDelta);

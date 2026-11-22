@@ -9,7 +9,9 @@ import { citiesOf, continentById } from './continents.js';
 import { catchUpOffline, formatGameTime } from './clock.js';
 import { completeMission, ensureRequests, tickMissions } from './missions.js';
 import { toast } from './feedback.js';
-import { ensureCandidateFlow } from './drivers.js';
+import {
+  classLevel, derivePermit, driverPermit, ensureCandidateFlow, requiredPermit
+} from './drivers.js';
 import { normalizeCompanyNetwork } from './network.js';
 import { normalizeMarket } from './market.js';
 import { normalizeClients } from './clients.js';
@@ -225,10 +227,34 @@ export function loadGame(slot = S.activeSaveSlot) {
     driver.mood = Math.max(0, Math.min(100, Number.isFinite(Number(driver.mood)) ? Number(driver.mood) : 70));
     driver.incidents = Math.max(0, Number(driver.incidents) || 0);
     driver.trainingLevel = Math.max(0, Number(driver.trainingLevel) || 0);
+    driver.permit = String(driver.permit || '').toUpperCase();
+    if (!['A', 'B', 'C', 'D'].includes(driver.permit)) {
+      driver.permit = derivePermit(driver.experience, driver.rating);
+    }
+    driver.salaryHistory = Array.isArray(driver.salaryHistory) ? driver.salaryHistory : [];
+    driver.salaryPaidTotal = Math.max(0, Number(driver.salaryPaidTotal) || 0);
+    driver.stats = driver.stats && typeof driver.stats === 'object'
+      ? {
+        deliveries: Math.max(0, Number(driver.stats.deliveries) || 0),
+        km: Math.max(0, Number(driver.stats.km) || 0),
+        net: Number(driver.stats.net) || 0,
+        late: Math.max(0, Number(driver.stats.late) || 0),
+        incidents: Math.max(0, Number(driver.stats.incidents) || 0)
+      }
+      : { deliveries: 0, km: 0, net: 0, late: 0, incidents: 0 };
     driver.restUntil = Math.max(0, Number(driver.restUntil) || 0);
     driver.trainingUntil = Math.max(0, Number(driver.trainingUntil) || 0);
+    driver.restMinutes = Math.max(0, Number(driver.restMinutes) || 0);
+    driver.trainingMinutes = Math.max(0, Number(driver.trainingMinutes) || 0);
     if (driver.restUntil && driver.restUntil <= S.gameMinutes) driver.restUntil = 0;
     if (driver.trainingUntil && driver.trainingUntil <= S.gameMinutes) driver.trainingUntil = 0;
+    /* Une ancienne affectation reste valide : le permis est aligné sur le véhicule. */
+    const assignedVehicle = S.fleet.find(vehicle => vehicle.id === driver.tractorId);
+    if (assignedVehicle) {
+      const assignedTrailer = S.trailers.find(trailer => trailer.id === driver.trailerId) || null;
+      const required = requiredPermit(assignedVehicle, assignedTrailer);
+      if (classLevel(driverPermit(driver)) < classLevel(required)) driver.permit = required;
+    }
     if (Number(driver.restUntil) > S.gameMinutes) driver.status = 'resting';
     else if (Number(driver.trainingUntil) > S.gameMinutes) driver.status = 'training';
     else if (driver.tractorId) driver.status = 'assigned';

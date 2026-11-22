@@ -26,7 +26,7 @@ import { buyVehicle, selectVehicle, sellVehicle, saleValue, maintenanceCost, mai
 import { saveNow, resetGame, loadGame } from './persistence.js';
 import { settings, setSetting, resetSettings } from './settings.js';
 import { BANKS, takeLoan, repayLoan, quote } from './bank.js';
-import { hireCandidate, refuseCandidate, fireDriver, assignEnsemble, unassignEnsemble, driverPermit, driverEnsemble, ensembleCompatible, freeVehicles, freeTrailers, trailerInUse, restDriver, trainDriver } from './drivers.js';
+import { hireCandidate, refuseCandidate, fireDriver, assignEnsemble, unassignEnsemble, driverPermit, driverEnsemble, ensembleCompatible, freeVehicles, freeTrailers, trailerInUse, restDriver, trainDriver, allowedCategories, PERMIT_LABELS, requiredPermit } from './drivers.js';
 import { objectivesSummary } from './objectives.js';
 import { NATIONAL_ZONE, ZONES, canOpenHub, canUnlockZone, reputationOf, zoneById } from './network.js';
 import {
@@ -36,6 +36,7 @@ import {
 } from './pages.js';
 import { addTransaction } from './finance.js';
 import { hasGarageIn } from './sites.js';
+import { TRANSPORT_CLASSES, vehicleCapabilities } from './cargo-rules.js';
 
 import { productImage } from './product-images.js';
 import { countryFlagSVG, countryCodeFromName } from './country-flags.js';
@@ -162,7 +163,7 @@ function openEnsemblePicker(driverId) {
 
   openModal({
     title: `Véhicule de ${driver.name}`,
-    sub: `Permis ${driverPermit(driver)} · véhicule seul ou tracteur + remorque`,
+    sub: `Permis ${driverPermit(driver)} · ${allowedCategories(driverPermit(driver)).map(code => PERMIT_LABELS[code]).join(' · ')}`,
     body,
     actions: [
       { label: 'Annuler', className: 'btn-light' },
@@ -1032,12 +1033,23 @@ function specSheet(vehicle, mode) {
   const capacityRow = vehicle.capacityValue
     ? [['Capacité', `${Number(vehicle.capacityValue).toLocaleString('fr-FR')} ${vehicle.capacityUnit || ''}`.trim()]]
     : [];
+  const capabilitySpec = vehicle.family === 'remorque'
+    ? { family: 'tracteur', trailerType: vehicle.type }
+    : vehicle;
+  const capabilities = vehicle.family === 'tracteur'
+    ? []
+    : vehicleCapabilities(capabilitySpec);
+  const cargoLabel = vehicle.family === 'tracteur'
+    ? 'Selon la remorque attelée'
+    : capabilities.map(code => TRANSPORT_CLASSES[code] || code).join(' · ');
   const rows = [
     ['Catégorie', (VEHICLE_FAMILIES[family] || VEHICLE_FAMILIES.camionnette).singular],
     ['Marque', vehicle.brand],
     ['Pays', `${flagOf(vehicle.country, 11)} ${vehicle.country}`],
     ['Modèle', vehicle.model],
     ['Classe', vehicle.class],
+    ['Permis requis', isTrailer ? '—' : `${requiredPermit(vehicle)} · ${PERMIT_LABELS[requiredPermit(vehicle)] || ''}`],
+    ['Marchandises', cargoLabel],
     ['Années', vehicle.years],
     ['Longueur', `${vehicle.lengthM.toLocaleString('fr-FR')} m`],
     [family === 'tracteur' ? 'Charge tractée' : 'Charge utile', formatTonnes(vehicle.payloadKg)],
@@ -1569,6 +1581,14 @@ function negotiationRow(offer, percent, disabled) {
     </button>`;
 }
 
+function customNegotiationPreview(offer, value) {
+  const current = Number(offer && offer.price) || 0;
+  const price = Math.max(current, Math.round(Number(value) || 0));
+  const percent = current > 0 ? Math.max(0, ((price / current) - 1) * 100) : 0;
+  const chance = Math.round(negotiationChance(offer, Math.min(30, percent)) * 100);
+  return { current, price, percent, chance };
+}
+
 function showNegotiationModal(offerId, result = null) {
   const offer = (S.offers || []).find(item => item.id === offerId);
   if (!offer) return;
@@ -1602,6 +1622,9 @@ function showNegotiationModal(offerId, result = null) {
       <p class="text-[9px] text-amber-700 mt-1">+${offer.counterPercent} % par rapport au prix actuel.</p>
     </div>` : '';
 
+  const customDefault = Math.round(((Number(offer.price) || 0) * 1.05) / 10) * 10;
+  const custom = customNegotiationPreview(offer, customDefault);
+
   const body = `
     <div class="detail-hero">
       <div class="flex items-center justify-between gap-3">
@@ -1631,6 +1654,19 @@ function showNegotiationModal(offerId, result = null) {
       ${negotiationRow(offer, 3, locked)}
       ${negotiationRow(offer, 6, locked)}
       ${negotiationRow(offer, 10, locked)}
+    </div>
+    <div class="mt-3 rounded-xl border border-slate-200 p-3">
+      <p class="text-[9px] font-bold uppercase tracking-wider text-slate-500">Proposer votre prix</p>
+      <div class="flex items-center gap-2 mt-1.5">
+        <input id="neg-custom-price" type="number" inputmode="numeric" min="${Number(offer.price) || 0}" step="10" value="${customDefault}"
+          data-action="neg-price-preview" data-action-on="input" data-id="${offer.id}"
+          class="w-full rounded-lg border border-slate-200 px-2.5 py-2 text-[12px] font-semibold text-slate-900 tabular-nums focus:outline-none focus:ring-2 focus:ring-slate-900/10">
+        <span class="text-[12px] font-semibold text-slate-500">€</span>
+        <button type="button" class="btn-dark shrink-0" data-action="neg-custom" data-id="${offer.id}" ${locked ? 'disabled' : ''}>Proposer</button>
+      </div>
+      <p id="neg-custom-hint" class="text-[9px] font-semibold ${custom.chance >= 55 ? 'text-emerald-700' : custom.chance >= 35 ? 'text-amber-700' : 'text-rose-700'} mt-1.5">
+        ${formatMoney(custom.price)} · +${Math.round(custom.percent)} % · ${custom.chance} % de réussite
+      </p>
     </div>
     ${counter}
     <p class="text-[9px] text-slate-400 mt-3">${locked
@@ -1718,6 +1754,36 @@ const ACTIONS = {
     renderMail();
     renderIcons();
     if (result.ok) showNegotiationModal(id, result);
+  },
+  'neg-price-preview': (el) => {
+    const offer = (S.offers || []).find(item => item.id === el.dataset.id);
+    const hint = document.getElementById('neg-custom-hint');
+    if (!offer || !hint) return;
+    const preview = customNegotiationPreview(offer, el.value);
+    hint.textContent = `${formatMoney(preview.price)} · +${Math.round(preview.percent)} % · ${preview.chance} % de réussite`;
+    hint.className = `text-[9px] font-semibold mt-1.5 ${preview.chance >= 55 ? 'text-emerald-700' : preview.chance >= 35 ? 'text-amber-700' : 'text-rose-700'}`;
+  },
+  'neg-custom': (el) => {
+    const id = el.dataset.id;
+    const offer = (S.offers || []).find(item => item.id === id);
+    const input = document.getElementById('neg-custom-price');
+    if (!offer || !input) return;
+    const current = Number(offer.price) || 0;
+    const price = Number(input.value);
+    if (!Number.isFinite(price) || price <= current) {
+      toast('Proposez un prix supérieur au prix actuel.', { icon: 'handshake', tone: 'amber' });
+      return;
+    }
+    const percent = ((price / current) - 1) * 100;
+    if (percent > 30) {
+      toast('Le client refuse d’écouter une demande au-delà de +30 %.', { icon: 'handshake', tone: 'amber' });
+      return;
+    }
+    const result = negotiateOffer(id, percent);
+    S.mailRequestId = id;
+    renderMail();
+    renderIcons();
+    showNegotiationModal(id, result);
   },
   'request-accept': (el) => {
     const id = el.dataset.id;
