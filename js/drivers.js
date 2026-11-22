@@ -136,6 +136,10 @@ export function hireCandidate(id) {
     hiredAt: S.gameMinutes,
     tractorId: null,
     trailerId: null,
+    fatigue: 0,
+    mood: 70,
+    incidents: 0,
+    trainingLevel: 0,
     status: 'available'
   });
   notify(
@@ -366,7 +370,51 @@ export function tickDriverPayroll() {
         driver.tractorId = null;
         driver.trailerId = null;
       }
+      const busy = vehicle && missionForTruck(vehicle.id);
+      if (!busy) {
+        driver.fatigue = Math.max(0, (Number(driver.fatigue) || 0) - 18);
+        driver.mood = Math.max(0, Math.min(100, (Number(driver.mood) || 70) + (driver.fatigue < 30 ? 3 : -2)));
+      }
     });
     S.driverPayrollAt = (Number(S.driverPayrollAt) || 0) + MINUTES_PER_DAY;
   }
+}
+
+/* Repos volontaire : le chauffeur récupère sans mission. */
+export function restDriver(driverId) {
+  const driver = (S.drivers || []).find(item => item.id === driverId);
+  if (!driver) return false;
+  if ((S.missions || []).some(mission => mission.driverId === driverId)) {
+    toast('Ce chauffeur est en mission.', { icon: 'alert-triangle', tone: 'amber' });
+    return false;
+  }
+  driver.fatigue = 0;
+  driver.mood = Math.min(100, (Number(driver.mood) || 70) + 12);
+  toast(`${driver.name} est reposé.`, { icon: 'bed-double', tone: 'green' });
+  if (typeof S.onChange === 'function') S.onChange();
+  return true;
+}
+
+/* Formation payante : améliore légèrement la conduite. */
+export function trainDriver(driverId) {
+  const driver = (S.drivers || []).find(item => item.id === driverId);
+  if (!driver) return false;
+  if ((S.missions || []).some(mission => mission.driverId === driverId)) {
+    toast('Ce chauffeur est en mission.', { icon: 'alert-triangle', tone: 'amber' });
+    return false;
+  }
+  const cost = 2500;
+  if (S.money < cost) {
+    toast(`Il manque ${(cost - S.money).toLocaleString('fr-FR')} € pour la formation.`, {
+      icon: 'alert-triangle', tone: 'red'
+    });
+    return false;
+  }
+  addTransaction(`Formation · ${driver.name}`, -cost, { icon: 'graduation-cap' });
+  driver.skill = Math.min(100, (Number(driver.skill) || 50) + 2);
+  driver.trainingLevel = (Number(driver.trainingLevel) || 0) + 1;
+  driver.mood = Math.min(100, (Number(driver.mood) || 70) + 6);
+  toast(`${driver.name} progresse en conduite.`, { icon: 'graduation-cap', tone: 'green' });
+  if (typeof S.onChange === 'function') S.onChange();
+  return true;
 }

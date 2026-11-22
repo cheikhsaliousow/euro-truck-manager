@@ -416,6 +416,14 @@
         <p class="text-[11px] text-slate-600 mt-1">Réputation, autorisations internationales et agences.</p>
         <p id="plus-network-next" class="hidden text-[10px] font-semibold text-sky-700 mt-1.5 truncate"></p>
       </button>
+      <button type="button" data-view="guide" class="plus-card group">
+        <div class="flex items-start justify-between gap-3">
+          <div class="w-11 h-11 rounded-xl bg-indigo-50 text-indigo-700 grid place-items-center"><i data-lucide="book-open" class="w-5 h-5"></i></div>
+          <i data-lucide="arrow-up-right" class="w-4 h-4 text-slate-300 group-hover:text-slate-600 transition"></i>
+        </div>
+        <h3 class="text-[14px] font-semibold text-slate-900 mt-4">Guide</h3>
+        <p class="text-[11px] text-slate-600 mt-1">La boucle de jeu, les règles et les conseils de gestion.</p>
+      </button>
       <button type="button" data-view="compte" class="plus-card group">
         <div class="flex items-start justify-between gap-3">
           <div class="w-11 h-11 rounded-xl bg-slate-100 text-slate-600 grid place-items-center"><i data-lucide="user-round" class="w-5 h-5"></i></div>
@@ -603,6 +611,58 @@
   </section>
 
   <!-- COMPTE -->
+  <!-- GUIDE -->
+  <section class="view hidden" data-view-name="guide">
+    <div class="page-bar">
+      <button type="button" data-view="plus" class="back-link">← Plus</button>
+      <span class="text-[10px] font-semibold text-slate-500">Boucle de jeu et conseils</span>
+    </div>
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
+      <div class="panel p-5">
+        <p class="text-[9px] font-bold uppercase tracking-[.14em] text-indigo-700">La boucle</p>
+        <h3 class="text-[15px] font-bold text-slate-900 mt-1">De la première camionnette au réseau européen</h3>
+        <ol class="mt-3 space-y-2 text-[11px] text-slate-600">
+          <li><b class="text-slate-900">1.</b> Achetez un camion dans <b>Flotte → Acheter un véhicule</b>.</li>
+          <li><b class="text-slate-900">2.</b> Recrutez un chauffeur dans <b>Mail → Candidatures</b>.</li>
+          <li><b class="text-slate-900">3.</b> Confiez-lui le camion depuis sa fiche ou <b>Exploitation</b>.</li>
+          <li><b class="text-slate-900">4.</b> Choisissez un contrat dans <b>Mail → Demandes de fret</b>, par pays.</li>
+          <li><b class="text-slate-900">5.</b> Livrez, gagnez de la réputation et débloquez les zones dans <b>Plus → Réseau</b>.</li>
+          <li><b class="text-slate-900">6.</b> Ouvrez des agences, puis répétez avec plusieurs camions.</li>
+        </ol>
+      </div>
+      <div class="panel p-5">
+        <p class="text-[9px] font-bold uppercase tracking-[.14em] text-emerald-700">Les règles</p>
+        <h3 class="text-[15px] font-bold text-slate-900 mt-1">Ce qui compte vraiment</h3>
+        <ul class="mt-3 space-y-2 text-[11px] text-slate-600">
+          <li><b class="text-slate-900">Chaque mission exige un chauffeur assigné.</b></li>
+          <li>Un camion ne peut avoir qu’une mission à la fois.</li>
+          <li>Plusieurs camions avec chauffeurs peuvent rouler en parallèle.</li>
+          <li>Le permis du chauffeur doit couvrir la classe du véhicule.</li>
+          <li>Un tracteur doit avoir une remorque pour accepter du fret.</li>
+          <li>Le salaire est prélevé chaque jour, même sans mission.</li>
+        </ul>
+      </div>
+      <div class="panel p-5">
+        <p class="text-[9px] font-bold uppercase tracking-[.14em] text-amber-700">Conseils</p>
+        <h3 class="text-[15px] font-bold text-slate-900 mt-1">Gagner plus sans rouler à vide</h3>
+        <ul class="mt-3 space-y-2 text-[11px] text-slate-600">
+          <li>Les offres <b>Retour dépôt</b> paient +8 % et évitent un trajet vide.</li>
+          <li>Négociez une offre : une seule tentative, avec une chance liée à la réputation.</li>
+          <li>La demande par pays et les événements font varier les prix.</li>
+          <li>Un client fidèle paie jusqu’à +10 % sur ses contrats suivants.</li>
+          <li>Surveillez la fatigue : un chauffeur fatigué roule moins vite et risque un incident.</li>
+          <li>Révisez les camions dans un dépôt ou une agence : l’atelier immobilise le véhicule.</li>
+        </ul>
+      </div>
+      <div class="panel p-5">
+        <p class="text-[9px] font-bold uppercase tracking-[.14em] text-sky-700">Progression</p>
+        <h3 class="text-[15px] font-bold text-slate-900 mt-1">Débloquer l’Europe</h3>
+        <p class="text-[11px] text-slate-600 mt-2 leading-relaxed">Les autorisations s’ouvrent dans l’ordre : national, voisinage ouest, Europe centrale, Balkans/Est, puis Russie et Turquie. Il faut des livraisons, de la réputation, des agences et de l’argent.</p>
+        <button type="button" data-view="reseau" class="btn-dark w-full mt-3">Ouvrir le réseau</button>
+      </div>
+    </div>
+  </section>
+
   <section class="view hidden" data-view-name="compte">
     <div class="page-bar">
       <button type="button" data-view="plus" class="back-link">← Plus</button>
@@ -668,6 +728,13 @@
         </div>
         <div id="market-products"></div>
       </div>
+    </div>
+    <div class="panel overflow-hidden mt-4">
+      <div class="panel-head">
+        <p class="panel-title">Événements & demande</p>
+        <p class="panel-sub">Indice carburant <span id="market-index">—</span> · demande par pays</p>
+      </div>
+      <div id="market-events"></div>
     </div>
   </section>
 

@@ -12,7 +12,7 @@ import {
 } from './clock.js';
 import {
   acceptOffer, cityByName, generateAllOffers, missionForTruck,
-  missionProgress, missionNetEstimate, refuseRequest
+  missionProgress, missionNetEstimate, negotiateOffer, refuseRequest
 } from './missions.js';
 import {
   formatDuration, formatKm, formatMoney, formatSignedMoney, formatTonnes, formatVolume,
@@ -25,7 +25,7 @@ import { buyVehicle, selectVehicle, sellVehicle, saleValue, maintenanceCost, mai
 import { saveNow, resetGame, loadGame } from './persistence.js';
 import { settings, setSetting, resetSettings } from './settings.js';
 import { BANKS, takeLoan, repayLoan, quote } from './bank.js';
-import { hireCandidate, refuseCandidate, fireDriver, assignEnsemble, unassignEnsemble, driverPermit, driverEnsemble, ensembleCompatible, freeVehicles, freeTrailers, trailerInUse } from './drivers.js';
+import { hireCandidate, refuseCandidate, fireDriver, assignEnsemble, unassignEnsemble, driverPermit, driverEnsemble, ensembleCompatible, freeVehicles, freeTrailers, trailerInUse, restDriver, trainDriver } from './drivers.js';
 import { objectivesSummary } from './objectives.js';
 import { NATIONAL_ZONE, ZONES, canOpenHub, canUnlockZone, reputationOf, zoneById } from './network.js';
 import {
@@ -305,13 +305,14 @@ const VIEW_META = {
   classement: ['Classement', 'Saison 1 des transporteurs'],
   exploitation: ['Exploitation', 'Chauffeurs, tracteurs et remorques'],
   reseau: ['Réseau', 'Autorisations, réputation et agences'],
+  guide: ['Guide', 'Boucle de jeu, règles et conseils'],
   boutique: ['Boutique', 'Échangez vos pièces'],
   marche: ['Marché', 'Carburant et cours du fret'],
   parametres: ['Paramètres', 'Sauvegarde, affichage et préférences']
 };
 
 /* Les écrans accessibles depuis le hub « Plus » gardent son onglet actif. */
-const PLUS_SPACE = ['plus', 'banque', 'statistiques', 'objectifs', 'exploitation', 'reseau', 'compte', 'classement', 'boutique', 'marche', 'parametres'];
+const PLUS_SPACE = ['plus', 'banque', 'statistiques', 'objectifs', 'exploitation', 'reseau', 'guide', 'compte', 'classement', 'boutique', 'marche', 'parametres'];
 
 const icon = (name, cls = 'w-4 h-4') => `<i data-lucide="${name}" class="${cls}"></i>`;
 
@@ -394,7 +395,7 @@ export function showView(name) {
   const heading = document.getElementById('pageHeading');
   if (heading) heading.classList.toggle('hidden', name === 'flotte');
   const pageDate = document.getElementById('pageDate');
-  const noDate = ['mail', 'plus', 'banque', 'statistiques', 'objectifs', 'reseau', 'compte', 'classement', 'boutique', 'marche', 'parametres'];
+  const noDate = ['mail', 'plus', 'banque', 'statistiques', 'objectifs', 'reseau', 'guide', 'compte', 'classement', 'boutique', 'marche', 'parametres'];
   if (pageDate) pageDate.classList.toggle('hidden', noDate.includes(name));
 
   if (name === 'carte') {
@@ -1251,6 +1252,9 @@ export function renderFleet() {
     let tone = 'hub-chip--open';
     if (isBuying) {
       label = 'Neuf';
+    } else if (vehicle.status === 'maintenance') {
+      label = 'En atelier';
+      tone = 'hub-chip--busy';
     } else if (isOwnedTrailers) {
       if (driverUsing) {
         label = 'Confiée à un chauffeur';
@@ -1313,6 +1317,12 @@ export function renderFleet() {
           <span class="text-slate-600">Position</span>
           <span class="font-medium text-slate-900">${city ? `${city.name}${city.country ? ` · ${countryName(city)}` : ''}` : `${vehicle.city}`}</span>
         </div>
+        ${vehicle.status === 'maintenance' ? `
+          <div class="rounded-lg border border-sky-200 bg-sky-50 px-2.5 py-2">
+            <p class="text-[8px] font-bold uppercase tracking-wider text-sky-800">Atelier</p>
+            <p class="text-[11px] font-semibold text-slate-900 mt-0.5">Révision en cours</p>
+            <p class="text-[9px] text-slate-600">Prêt à ${formatGameDateTime(vehicle.serviceUntil || S.gameMinutes)}</p>
+          </div>` : ''}
         ${vehicleMission ? `
           <div class="rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-2">
             <p class="text-[8px] font-bold uppercase tracking-wider text-amber-800">Mission en cours${driverOfTractor ? ` · ${esc(driverOfTractor.name)}` : ''}</p>
@@ -1576,6 +1586,12 @@ const ACTIONS = {
       renderMail();
       renderIcons();
     }
+  },
+  'request-negotiate': (el) => {
+    const result = negotiateOffer(el.dataset.id, 5);
+    if (result.ok) S.mailRequestId = el.dataset.id;
+    renderMail();
+    renderIcons();
   },
   'request-accept': (el) => {
     const id = el.dataset.id;
@@ -1869,6 +1885,20 @@ const ACTIONS = {
   'driver-unassign': (el) => {
     if (unassignEnsemble(el.dataset.id)) {
       S.driverDraft = null;
+      renderMail();
+      renderIcons();
+      if (S.view === 'exploitation') renderOperations();
+    }
+  },
+  'driver-rest': (el) => {
+    if (restDriver(el.dataset.id)) {
+      renderMail();
+      renderIcons();
+      if (S.view === 'exploitation') renderOperations();
+    }
+  },
+  'driver-train': (el) => {
+    if (trainDriver(el.dataset.id)) {
       renderMail();
       renderIcons();
       if (S.view === 'exploitation') renderOperations();

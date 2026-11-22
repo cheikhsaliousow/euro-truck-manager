@@ -10,7 +10,10 @@ import { advanceRealTime } from './clock.js';
 import { tickMissions, tickMarket, tickRequests } from './missions.js';
 import { tickLoan } from './bank.js';
 import { updateCandidates, tickDriverPayroll } from './drivers.js';
+import { advanceMarket } from './market.js';
+import { notify } from './feedback.js';
 import { invalidateMap, updateTruckPosition } from './map.js';
+import { tickFleetMaintenance } from './fleet.js';
 
 function boot() {
   initUI();
@@ -28,8 +31,17 @@ function boot() {
     tickMarket();
     tickRequests();
     tickLoan();
+    const marketTick = advanceMarket();
+    if (marketTick.changed) {
+      marketTick.newEvents.forEach(event => notify(
+        'Marché',
+        `${event.label} · effet ${event.multiplier > 1 ? '+' : ''}${Math.round((event.multiplier - 1) * 100)} %`,
+        'finance'
+      ));
+    }
     updateCandidates();
     tickDriverPayroll();
+    tickFleetMaintenance();
     updateLiveUI();
     if ((S.missions || []).some(mission => mission.phase === 'driving')) updateTruckPosition();
     autosave();

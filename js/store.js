@@ -62,6 +62,9 @@ export const S = {
   /* Banque */
   loan: null,
 
+  /* Marché */
+  market: null,
+
   /* Carte */
   map: null,
   mapReady: false,

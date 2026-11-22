@@ -122,6 +122,7 @@ python -m http.server 8080
   le joueur choisit chaque contrat, puis le chauffeur assigné conduit le camion.
   Chaque mission exige un chauffeur assigné ; plusieurs camions peuvent rouler
   en même temps, mais un camion ne peut avoir qu'une seule mission à la fois.
+  La fatigue, le moral et la formation influencent la vitesse et les incidents.
 - **Flotte** organisée comme Euro Coach Manager : onglets **Mes véhicules**,
   **Acheter un véhicule** et **Acheter remorque**, interrupteur
   **Camions / Remorques** dans le parc, carrousel avec compteur, grande
@@ -147,6 +148,20 @@ python -m http.server 8080
 - **Mission** : chargement → route → livraison. Les camions avancent sur la
   carte en fonction de l'heure de jeu, pas image par image.
 - **Économie** : prix du fret, carburant, péages, chauffeur, pénalité de retard.
+- **Marché vivant** : indice carburant qui évolue chaque jour, demande par pays,
+  événements (récolte, boom construction, grève portuaire, pic pharmaceutique,
+  saison des fêtes…), offres de **retour vers un dépôt** (+8 %) pour éviter les
+  trajets à vide, **négociation** unique par contrat et **fidélité client**
+  jusqu’à +10 % après plusieurs livraisons.
+- **Chauffeurs vivants** : fatigue, moral, incidents de route, repos et
+  formation payante. Un chauffeur fatigué roule moins vite et risque davantage
+  un retard ; sa fiche affiche fatigue, moral, incidents et niveau de formation.
+- **Ateliers** : chaque dépôt ou agence permet de réviser un camion. La révision
+  coûte de l’argent et immobilise le véhicule quelques heures de jeu ; les
+  offres du camion sont retirées pendant l’immobilisation.
+- **Guide intégré** : le menu **Plus → Guide** explique la boucle de jeu, les
+  règles des chauffeurs, les retours à vide, la négociation, la fatigue et la
+  progression des licences.
 - **Horloge réaliste fixe** : 1 heure réelle = 1 heure de jeu, comme Euro
   Coach Manager. Aucun mode accéléré, aucun réglage de vitesse.
 - **Expéditeurs cohérents** : chaque entreprise possède un **secteur** et ne
@@ -219,6 +234,8 @@ js/
   data-products.js    catalogue des 197 produits (généré)
   product-images.js   correspondance produit → icône
   network.js          zones, réputation, autorisations et agences
+  market.js           carburant, demande par pays et événements
+  clients.js          fidélité des expéditeurs
   shippers.js         entreprises, secteurs, familles et contrôle du catalogue
   data-cities.js      villes de France + cities-europe.js
   data-world.js       villes d'Amérique, d'Asie, d'Afrique, d'Océanie et de Russie
@@ -241,6 +258,7 @@ js/
   feedback.js         toast, notifications, modales
 serve.js              serveur statique sans dépendance
 tests/
+  economy.test.mjs    marché, événements et fidélité client (node --test)
   network.test.mjs    zones, 38 pays, réputation et agences (node --test)
   shippers.test.mjs   cohérence produits ↔ entreprises (node --test)
 ```

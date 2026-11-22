@@ -5,6 +5,7 @@
 
 import { S } from './store.js';
 import { ECONOMY, TRUCK_MODEL } from './data.js';
+import { fuelIndex } from './market.js';
 import { uid } from './utils.js';
 
 export function addTransaction(label, amount, options = {}) {
@@ -32,7 +33,8 @@ export function estimateMissionCost(offer, selectedVehicle = null, includeDriver
   const distance = Number(offer.distanceKm) || 0;
   const vehicle = selectedVehicle || S.truck || TRUCK_MODEL;
   const lPer100 = vehicle.lPer100 || TRUCK_MODEL.lPer100;
-  const energyPrice = vehicle.energyPrice || ECONOMY.fuelPrice;
+  const baseEnergyPrice = vehicle.energyPrice || ECONOMY.fuelPrice;
+  const energyPrice = vehicle.energy === 'electric' ? baseEnergyPrice : baseEnergyPrice * fuelIndex();
   const liters = (distance * lPer100) / 100;
   return {
     fuel: liters * energyPrice,

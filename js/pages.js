@@ -20,6 +20,7 @@ import { settings } from './settings.js';
 import { countryFlagSVG, countryCodeFromName } from './country-flags.js';
 import { canAcceptOffer, missionNetEstimate } from './missions.js';
 import { productImage } from './product-images.js';
+import { fuelIndex, fuelPriceFor, marketSummary } from './market.js';
 import {
   NATIONAL_ZONE, ZONES, availableCountries, canOpenHub, canUnlockZone, hubBonus, hubCost,
   hubCountOutsideHome, reputationOf, reputationTier, zoneCountries
@@ -166,7 +167,7 @@ function driverRow(driver) {
           <span class="block text-[10px] text-slate-600 truncate mt-0.5">${esc(label)}</span>
           <span class="flex items-center gap-1.5 mt-1 min-w-0">
             <span class="chip ${chip} chip--date">${mission ? `En mission · ${esc(mission.offer.toName)}` : complete ? 'Prêt à conduire' : 'Ensemble incomplet'}</span>
-            <span class="text-[8px] text-slate-500 truncate">${driver.experience} ans · permis ${driverPermit(driver)}</span>
+            <span class="text-[8px] text-slate-500 truncate">${driver.experience} ans · permis ${driverPermit(driver)} · fatigue ${Math.round(driver.fatigue || 0)} %</span>
           </span>
         </span>
       </span>
@@ -210,6 +211,7 @@ function requestRow(offer) {
           <span class="block text-[8px] text-sky-700 font-semibold truncate mt-0.5">${icon('truck', 'w-3 h-3 inline-block mr-0.5')} ${esc(truckInfo.label)} · ${esc(truckInfo.driverName)}</span>
           <span class="flex items-center gap-1.5 mt-1 min-w-0">
             ${unread ? '<span class="mail-unread-dot"></span>' : ''}
+            ${offer.returnLoad ? '<span class="chip chip--blue chip--date shrink-0">Retour dépôt</span>' : ''}
             <span class="text-[8px] font-semibold text-slate-600 truncate">${esc(offer.productName || offer.cargoLabel)}</span>
             <span class="text-[8px] font-semibold text-emerald-700">${formatMoney(offer.price)}</span>
             <span class="text-[8px] text-slate-500">· ${formatKm(offer.distanceKm)}</span>
@@ -319,6 +321,9 @@ function renderRequestDetail() {
           ${offer.shipperSector ? `<p class="text-[9px] font-semibold uppercase tracking-wider text-indigo-600 mt-0.5">${esc(offer.shipperSector)}</p>` : ''}
           <p class="text-[10px] text-slate-500 mt-0.5">${esc(offer.subject || '')}</p>
           ${offer.zoneLabel ? `<p class="inline-flex items-center gap-1 mt-1 text-[9px] font-semibold text-sky-700">${icon('globe-2', 'w-3 h-3')} ${esc(offer.zoneLabel)}${offer.international ? ' · international' : ''}</p>` : ''}
+          ${offer.returnLoad ? `<p class="inline-flex items-center gap-1 mt-1 text-[9px] font-semibold text-blue-700">${icon('undo-2', 'w-3 h-3')} Retour vers un dépôt · +8 %</p>` : ''}
+          ${offer.demandMultiplier && Math.abs(offer.demandMultiplier - 1) > 0.03 ? `<p class="text-[9px] font-semibold ${offer.demandMultiplier > 1 ? 'text-emerald-700' : 'text-amber-700'} mt-0.5">Demande du marché ${offer.demandMultiplier > 1 ? '+' : ''}${Math.round((offer.demandMultiplier - 1) * 100)} %</p>` : ''}
+          ${offer.clientFidelity > 0 ? `<p class="text-[9px] font-semibold text-emerald-700 mt-0.5">Client fidèle · +${Math.round(offer.clientFidelity * 100)} %</p>` : ''}
           <p class="inline-flex items-center gap-1 mt-1 text-[9px] font-semibold text-slate-600">${icon('truck', 'w-3 h-3')} ${esc(truckInfo.label)} · ${esc(truckInfo.driverName)}</p>
           <p class="text-[9px] text-slate-400 mt-1">Reçu à ${formatGameTime(offer.receivedAt || S.gameMinutes)} · expire dans ${minutes} min</p>
         </div>
@@ -367,6 +372,9 @@ function renderRequestDetail() {
       <div class="flex flex-wrap gap-2 mt-4">
         <button type="button" class="btn-dark flex-1" data-action="request-accept" data-id="${offer.id}" ${canAccept ? '' : 'disabled'}>
           ${icon('check', 'w-4 h-4')} Accepter la mission
+        </button>
+        <button type="button" class="btn-light" data-action="request-negotiate" data-id="${offer.id}" ${Number(offer.negotiationAttempts) >= 1 ? 'disabled' : ''}>
+          ${icon('handshake', 'w-4 h-4')} ${Number(offer.negotiationAttempts) >= 1 ? 'Déjà négocié' : 'Négocier +5 %'}
         </button>
         <button type="button" class="btn-danger" data-action="request-refuse" data-id="${offer.id}">Refuser</button>
         <button type="button" class="btn-light" data-action="request-map" data-id="${offer.id}">${icon('map', 'w-4 h-4')} Carte</button>
@@ -498,6 +506,22 @@ function renderDriverDetail() {
         <div class="rounded-xl border border-slate-200 p-3">
           <p class="text-[8px] uppercase tracking-wider text-slate-500">Salaire</p>
           <p class="text-[14px] font-semibold text-slate-900 mt-0.5">${driver.salary} €<span class="text-[9px] text-slate-500"> /jour</span></p>
+        </div>
+      </div>
+
+      <div class="mt-3 rounded-xl border border-slate-200 p-3">
+        <div class="flex items-center justify-between gap-2">
+          <p class="text-[9px] font-bold uppercase tracking-wider text-slate-500">État du chauffeur</p>
+          <span class="chip ${driver.fatigue > 70 ? 'chip--amber' : 'chip--green'} chip--date">${driver.fatigue > 70 ? 'Fatigué' : 'Disponible'}</span>
+        </div>
+        <div class="mt-2 text-[10px] text-slate-600 flex items-center justify-between"><span>Fatigue</span><b>${Math.round(driver.fatigue || 0)} %</b></div>
+        <div class="gauge mt-1"><span style="width:${Math.round(driver.fatigue || 0)}%"></span></div>
+        <div class="mt-2 text-[10px] text-slate-600 flex items-center justify-between"><span>Moral</span><b>${Math.round(driver.mood || 70)} %</b></div>
+        <div class="gauge gauge--green mt-1"><span style="width:${Math.round(driver.mood || 70)}%"></span></div>
+        <p class="text-[9px] text-slate-500 mt-2">${Number(driver.incidents) || 0} incident${Number(driver.incidents) > 1 ? 's' : ''} · formation ${Number(driver.trainingLevel) || 0}</p>
+        <div class="flex flex-wrap gap-2 mt-2.5">
+          <button type="button" class="btn-light flex-1" data-action="driver-rest" data-id="${driver.id}">${icon('bed-double', 'w-3.5 h-3.5')} Repos</button>
+          <button type="button" class="btn-light flex-1" data-action="driver-train" data-id="${driver.id}">${icon('graduation-cap', 'w-3.5 h-3.5')} Former · 2 500 €</button>
         </div>
       </div>
 
@@ -903,16 +927,8 @@ export function renderRanking() {
 
 /* ────────────────────────── Marché ────────────────────────── */
 
-function hash(text) {
-  let value = 0;
-  for (let i = 0; i < text.length; i += 1) value = (value * 31 + text.charCodeAt(i)) >>> 0;
-  return value;
-}
-
 export function fuelPrice(cityName) {
-  const base = Number(ECONOMY.fuelPrice) || 1.78;
-  const delta = ((hash(String(cityName)) % 241) - 120) / 1000;
-  return Math.round((base + delta) * 1000) / 1000;
+  return fuelPriceFor(cityName);
 }
 
 export function renderMarket() {
@@ -965,8 +981,48 @@ export function renderMarket() {
 
   const date = document.getElementById('market-date');
   if (date) date.textContent = `${formatGameDate()} · ${formatGameTime()}`;
+  const summary = marketSummary();
   const base = document.getElementById('market-base');
-  if (base) base.textContent = `${(Number(ECONOMY.fuelPrice) || 1.78).toFixed(2).replace('.', ',')} €/L`;
+  if (base) base.textContent = `${summary.fuelPrice.toFixed(2).replace('.', ',')} €/L`;
+  const indexEl = document.getElementById('market-index');
+  if (indexEl) indexEl.textContent = `${fuelIndex().toFixed(2).replace('.', ',')} ×`;
+
+  const eventsHost = document.getElementById('market-events');
+  if (eventsHost) {
+    const countries = Object.entries(summary.countries)
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 10);
+    const eventsHtml = summary.events.length
+      ? summary.events.map(event => {
+        const days = Math.max(1, Math.ceil((Number(event.endAt) - S.gameMinutes) / 1440));
+        return `<div class="market-row">
+          <span class="market-row-icon" style="background:#eff6ff;color:#1d4ed8">${icon(event.icon || 'activity', 'w-4 h-4')}</span>
+          <div class="min-w-0 flex-1">
+            <p class="text-[11px] font-semibold text-slate-900 truncate">${esc(event.label)}</p>
+            <p class="text-[9px] text-slate-500">${event.family ? `Famille ${esc(event.family)}` : event.type === 'fuel' ? 'Carburant' : 'Tous les frets'} · ${days} jour${days > 1 ? 's' : ''}</p>
+          </div>
+          <span class="text-[11px] font-bold ${event.multiplier >= 1 ? 'text-emerald-700' : 'text-rose-700'} tabular-nums">${event.multiplier >= 1 ? '+' : ''}${Math.round((event.multiplier - 1) * 100)} %</span>
+        </div>`;
+      }).join('')
+      : `<div class="market-row"><span class="market-row-icon" style="background:#f0fdf4;color:#047857">${icon('activity', 'w-4 h-4')}</span><div class="min-w-0 flex-1"><p class="text-[11px] font-semibold text-slate-900">Marché stable</p><p class="text-[9px] text-slate-500">Aucun événement en cours.</p></div></div>`;
+    const countriesHtml = countries.map(([code, value]) => `
+      <div class="market-row">
+        ${countryFlagSVG(code, 11)}
+        <div class="min-w-0 flex-1"><p class="text-[11px] font-semibold text-slate-900 truncate">${esc(networkCountryName(code))}</p><p class="text-[9px] text-slate-500">demande ${Math.round(value * 100)} %</p></div>
+        <span class="text-[11px] font-bold ${value > 1.04 ? 'text-emerald-700' : value < 0.97 ? 'text-rose-700' : 'text-slate-500'} tabular-nums">${value > 1 ? '+' : ''}${Math.round((value - 1) * 100)} %</span>
+      </div>`).join('');
+    eventsHost.innerHTML = `
+      <div class="market-events-grid">
+        <div>
+          <p class="market-section-label">Événements en cours</p>
+          ${eventsHtml}
+        </div>
+        <div>
+          <p class="market-section-label">Demande par pays</p>
+          ${countriesHtml}
+        </div>
+      </div>`;
+  }
 }
 
 /* ────────────────────────── Boutique ────────────────────────── */
@@ -1143,7 +1199,7 @@ function networkHubPanel() {
       <div class="flex items-start justify-between gap-3">
         <div>
           <h3 class="text-[13px] font-semibold text-slate-900">Agences & dépôts</h3>
-          <p class="text-[10px] text-slate-500 mt-0.5">Une agence ouverte dans une ville augmente les tarifs au départ de cette ville.</p>
+          <p class="text-[10px] text-slate-500 mt-0.5">Une agence augmente les tarifs au départ de sa ville et donne accès à un atelier pour l’entretien.</p>
         </div>
         <span class="chip chip--blue shrink-0">${hubs.length} site${hubs.length > 1 ? 's' : ''}</span>
       </div>

@@ -11,6 +11,8 @@ import { completeMission, ensureRequests, tickMissions } from './missions.js';
 import { toast } from './feedback.js';
 import { ensureCandidateFlow } from './drivers.js';
 import { normalizeCompanyNetwork } from './network.js';
+import { normalizeMarket } from './market.js';
+import { normalizeClients } from './clients.js';
 import { formatMoney } from './utils.js';
 
 const SAVE_PREFIX = 'etm.save.v1.slot';
@@ -88,6 +90,7 @@ function snapshot() {
     missionTab: S.missionTab,
     selectedOfferId: S.selectedOfferId,
     loan: S.loan || null,
+    market: S.market,
     candidates: S.candidates,
     drivers: S.drivers,
     nextCandidateAt: S.nextCandidateAt,
@@ -133,6 +136,7 @@ export function loadGame(slot = S.activeSaveSlot) {
     S.company.country = (home && home.country) || 'FR';
   }
   normalizeCompanyNetwork(S.company);
+  normalizeClients(S.company);
   S.gameMinutes = Number(saved.gameMinutes) || 0;
   S.money = Number(saved.money) || 0;
   S.coins = Number(saved.coins) || 0;
@@ -210,10 +214,17 @@ export function loadGame(slot = S.activeSaveSlot) {
   S.selectedOfferId = saved.selectedOfferId || null;
   S.candidates = Array.isArray(saved.candidates) ? saved.candidates : [];
   S.drivers = Array.isArray(saved.drivers) ? saved.drivers : [];
+  S.drivers.forEach(driver => {
+    driver.fatigue = Math.max(0, Math.min(100, Number(driver.fatigue) || 0));
+    driver.mood = Math.max(0, Math.min(100, Number.isFinite(Number(driver.mood)) ? Number(driver.mood) : 70));
+    driver.incidents = Math.max(0, Number(driver.incidents) || 0);
+    driver.trainingLevel = Math.max(0, Number(driver.trainingLevel) || 0);
+  });
   S.nextCandidateAt = Number(saved.nextCandidateAt) || 0;
   S.driverPayrollAt = Number(saved.driverPayrollAt) || 0;
   ensureCandidateFlow();
   S.loan = saved.loan || null;
+  S.market = normalizeMarket(saved.market);
   S.mailFolder = 'demandes';
   S.mailCountry = null;
   S.mailSearch = '';
@@ -237,11 +248,27 @@ export function loadGame(slot = S.activeSaveSlot) {
   const busyTrucks = new Set(S.missions.map(mission => mission.truckId));
   for (const vehicle of S.fleet) {
     if (!validNames.has(vehicle.city)) vehicle.city = continent.defaultCity;
-    if (busyTrucks.has(vehicle.id)) vehicle.status = S.gameMinutes >= (S.missions.find(m => m.truckId === vehicle.id)?.departAt || 0) ? 'driving' : 'loading';
-    else if (vehicle.status !== 'idle') vehicle.status = 'idle';
+    if (busyTrucks.has(vehicle.id)) {
+      vehicle.status = S.gameMinutes >= (S.missions.find(m => m.truckId === vehicle.id)?.departAt || 0) ? 'driving' : 'loading';
+    } else if (vehicle.status === 'maintenance' && Number(vehicle.serviceUntil) > S.gameMinutes) {
+      /* Révision en cours : on la conserve. */
+    } else if (vehicle.status === 'maintenance') {
+      vehicle.status = 'idle';
+      vehicle.wear = 0;
+      vehicle.lastServiceKm = vehicle.odoKm;
+      vehicle.serviceUntil = 0;
+    } else if (vehicle.status !== 'idle') {
+      vehicle.status = 'idle';
+    }
   }
   for (const trailer of S.trailers) {
     if (!validNames.has(trailer.city)) trailer.city = continent.defaultCity;
+    if (trailer.status === 'maintenance' && Number(trailer.serviceUntil) <= S.gameMinutes) {
+      trailer.status = 'idle';
+      trailer.wear = 0;
+      trailer.lastServiceKm = trailer.odoKm;
+      trailer.serviceUntil = 0;
+    }
   }
 
   /* Rattrapage du temps écoulé depuis la dernière sauvegarde. */

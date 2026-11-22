@@ -1,7 +1,7 @@
 /* ============================================================
-   Flotte : achat, vente et sélection du véhicule actif.
-   Un seul véhicule peut rouler à la fois ; les autres restent
-   garés dans leur ville.
+   Flotte : achat, vente, sélection et atelier.
+   Plusieurs camions peuvent rouler en même temps ; un camion
+   ne peut avoir qu'une mission à la fois.
    ============================================================ */
 
 import { S } from './store.js';
@@ -203,9 +203,20 @@ export function maintenanceDueKm(vehicle) {
 export function serviceVehicle(id) {
   const vehicle = [...(S.fleet || []), ...(S.trailers || [])].find(item => item.id === id);
   if (!vehicle) return false;
-  if (missionForTruck(id)) {
+  if (vehicle.status === 'maintenance') {
+    toast('Ce véhicule est déjà à l’atelier.', { icon: 'wrench', tone: 'amber' });
+    return false;
+  }
+  if (missionForTruck(id) || (S.missions || []).some(mission => mission.trailerId === id)) {
     toast('Terminez la mission en cours avant de réviser ce véhicule.', {
       icon: 'alert-triangle', tone: 'amber'
+    });
+    return false;
+  }
+  const hubs = (S.company && S.company.hubs) || [];
+  if (!hubs.includes(vehicle.city)) {
+    toast('Atelier disponible uniquement dans un dépôt ou une agence de la ville.', {
+      icon: 'building-2', tone: 'amber'
     });
     return false;
   }
@@ -217,13 +228,31 @@ export function serviceVehicle(id) {
     return false;
   }
   addTransaction(`Entretien · ${vehicle.brand} ${vehicle.model}`, -cost, { icon: 'wrench' });
-  vehicle.wear = 0;
-  vehicle.lastServiceKm = vehicle.odoKm;
-  toast(`${vehicle.brand} ${vehicle.model} révisé · ${cost.toLocaleString('fr-FR')} €`, {
+  vehicle.status = 'maintenance';
+  vehicle.serviceUntil = S.gameMinutes + (vehicle.family === 'remorque' ? 90 : 120);
+  S.offers = (S.offers || []).filter(offer => offer.truckId !== id);
+  toast(`${vehicle.brand} ${vehicle.model} entre à l’atelier · ${cost.toLocaleString('fr-FR')} €`, {
     icon: 'wrench', tone: 'green'
   });
   if (typeof S.onChange === 'function') S.onChange();
   return true;
+}
+
+export function tickFleetMaintenance() {
+  const all = [...(S.fleet || []), ...(S.trailers || [])];
+  let changed = false;
+  for (const vehicle of all) {
+    if (vehicle.status !== 'maintenance') continue;
+    if (S.gameMinutes < (Number(vehicle.serviceUntil) || 0)) continue;
+    vehicle.status = 'idle';
+    vehicle.wear = 0;
+    vehicle.lastServiceKm = vehicle.odoKm;
+    vehicle.serviceUntil = 0;
+    if ((S.fleet || []).some(item => item.id === vehicle.id)) generateOffersForTruck(vehicle);
+    notify('Atelier', `${vehicle.brand} ${vehicle.model} est prêt.`, 'fleet');
+    changed = true;
+  }
+  if (changed && typeof S.onChange === 'function') S.onChange();
 }
 
 export function sellVehicle(id) {

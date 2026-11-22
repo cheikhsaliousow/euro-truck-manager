@@ -21,6 +21,8 @@ import { countryFlagSVG } from './country-flags.js';
 import { ensureCandidateFlow } from './drivers.js';
 import { ensureRequests } from './missions.js';
 import { NATIONAL_ZONE, normalizeCompanyNetwork } from './network.js';
+import { createMarket } from './market.js';
+import { normalizeClients } from './clients.js';
 
 const form = {
   firstName: '',
@@ -425,9 +427,11 @@ function createCompany() {
     foundedAt: 0,
     reputation: 50,
     zones: [NATIONAL_ZONE],
-    hubs: [form.homeCity]
+    hubs: [form.homeCity],
+    clients: {}
   };
   normalizeCompanyNetwork(S.company);
+  normalizeClients(S.company);
   S.money = BASE_MONEY;
   S.gameMinutes = 0;
   S.transactions = [];
@@ -449,6 +453,7 @@ function createCompany() {
   S.selectedOfferId = null;
   S.missionTab = 'active';
   S.loan = null;
+  S.market = createMarket();
   S.coins = 10;
   S.coinsEarned = 0;
   S.drivers = [];
