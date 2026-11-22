@@ -89,9 +89,10 @@ python -m http.server 8080
   bloquée. Les offres sont adaptées à la charge, au volume et aux marchandises
   autorisées du véhicule ; **197 produits** répartis en 6 catégories, chacun
   avec sa vignette, son poids, son volume, son prix, son délai et sa pénalité.
-  Les citernes ne reçoivent que des produits liquides. La fiche d'une demande
-  affiche le **revenu net sur une ligne discrète** : montant, marge et détail
-  des coûts au survol.
+  Les citernes ne reçoivent que des produits liquides. Chaque demande affiche
+  l'**icône réelle du produit** dès la liste et dans la fiche détaillée. La
+  fiche affiche aussi le **revenu net sur une ligne discrète** : montant, marge
+  et détail des coûts au survol.
   Le **Mail** ne contient que les échanges utiles : **Demandes de fret**,
   **Candidatures** et **Chauffeurs**, groupés en Clients / Équipe. Les
   événements de partie (achats, prêts, livraisons) restent dans la cloche de

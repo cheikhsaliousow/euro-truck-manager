@@ -19,6 +19,7 @@ import { objectives, objectivesSummary } from './objectives.js';
 import { settings } from './settings.js';
 import { countryFlagSVG, countryCodeFromName } from './country-flags.js';
 import { canAcceptOffer, missionNetEstimate } from './missions.js';
+import { productImage } from './product-images.js';
 import {
   NATIONAL_ZONE, ZONES, availableCountries, canOpenHub, canUnlockZone, hubBonus, hubCost,
   hubCountOutsideHome, reputationOf, reputationTier, zoneCountries
@@ -172,6 +173,14 @@ function driverRow(driver) {
     </button>`;
 }
 
+function offerProductIcon(offer, size = 34, radius = 10) {
+  const src = productImage(offer && offer.productName);
+  if (src) {
+    return `<span class="mail-row-icon mail-product-icon" style="width:${size}px;height:${size}px;border-radius:${radius}px"><img src="${src}" alt="" loading="lazy" decoding="async"></span>`;
+  }
+  return `<span class="mail-row-icon" style="background:#eef2ff;color:#4338ca;width:${size}px;height:${size}px;border-radius:${radius}px">${icon('package', 'w-4 h-4')}</span>`;
+}
+
 function requestRow(offer) {
   const unread = offer.read !== true;
   const active = S.mailRequestId === offer.id;
@@ -179,7 +188,7 @@ function requestRow(offer) {
   return `
     <button type="button" class="mail-row ${active ? 'active' : ''} ${unread ? 'unread' : ''}" data-action="request-select" data-id="${offer.id}">
       <span class="flex items-start gap-2.5">
-        <span class="mail-row-icon" style="background:#eef2ff;color:#4338ca">${icon('package', 'w-4 h-4')}</span>
+        ${offerProductIcon(offer, 34, 10)}
         <span class="min-w-0 flex-1">
           <span class="flex items-center justify-between gap-2">
             <span class="mail-row-title text-[11px] font-semibold text-slate-800 truncate">${esc(offer.shipper || 'Client')}</span>
@@ -291,7 +300,7 @@ function renderRequestDetail() {
     ${mailBackBar('Demandes')}
     <div class="p-4 sm:p-6">
       <div class="flex items-start gap-3">
-        <span class="mail-row-icon" style="background:#eef2ff;color:#4338ca;width:42px;height:42px;border-radius:13px">${icon('package', 'w-5 h-5')}</span>
+        ${offerProductIcon(offer, 46, 13)}
         <div class="min-w-0 flex-1">
           <p class="text-[15px] font-semibold text-slate-900 leading-snug">${esc(offer.shipper || 'Client')}</p>
           ${offer.shipperSector ? `<p class="text-[9px] font-semibold uppercase tracking-wider text-indigo-600 mt-0.5">${esc(offer.shipperSector)}</p>` : ''}
@@ -304,6 +313,18 @@ function renderRequestDetail() {
       </div>
 
       <p class="mail-email-body">${esc(offer.message || '')}</p>
+
+      <div class="offer-product-strip">
+        ${productImage(offer.productName)
+          ? `<img class="offer-product-strip__img" src="${productImage(offer.productName)}" alt="" loading="lazy" decoding="async">`
+          : `<span class="offer-product-strip__img offer-product-strip__fallback">${icon('package', 'w-5 h-5')}</span>`}
+        <div class="min-w-0 flex-1">
+          <p class="text-[8px] font-bold uppercase tracking-wider text-slate-500">Marchandise</p>
+          <p class="text-[12px] font-semibold text-slate-900 truncate">${esc(offer.productName || offer.cargoLabel || 'Fret')}</p>
+          <p class="text-[9px] text-slate-500">${esc(offer.cargoLabel || '')} · ${formatTonnes(offer.weightKg)}</p>
+        </div>
+        <span class="chip chip--slate shrink-0">${esc(offer.cargoLabel || 'Fret')}</span>
+      </div>
 
       <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-4">
         <div class="rounded-xl border border-slate-200 p-3">
