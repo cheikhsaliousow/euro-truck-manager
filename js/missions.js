@@ -6,7 +6,7 @@
 import { S } from './store.js';
 import { citiesOf } from './continents.js';
 import { CARGO_TYPES, PRODUCTS, ECONOMY, VAN_DISTANCE_BANDS, FOURGON_DISTANCE_BANDS, TRACTOR_DISTANCE_BANDS, BENNE_DISTANCE_BANDS, FRIGO_DISTANCE_BANDS, BETAILLERE_DISTANCE_BANDS, CITERNE_DISTANCE_BANDS, TRUCK_MODEL } from './data.js';
-import { pickShipper } from './shippers.js';
+import { pickShipperFor, sectorOf } from './shippers.js';
 import { haversine, loadRoute } from './routing.js';
 import { addTransaction, estimateMissionCost, missionNet } from './finance.js';
 import { notify, toast, openModal } from './feedback.js';
@@ -130,7 +130,7 @@ function chooseDestination(from, used = new Set()) {
 
 /* Produits réellement transportables en citerne. */
 const LIQUID_PRODUCTS = new Set([
-  'Lait', 'Crème fraîche', 'Eau', 'Huile de tournesol', "Jus d'orange",
+  'Lait', 'Crème fraîche', 'Eau', 'Huile de tournesol', 'Jus d’orange',
   'Jus de pomme', 'Jus de raisin', 'Sirop', 'Vin rouge', 'Vinaigre',
   'Lait de corps'
 ]);
@@ -201,7 +201,9 @@ function buildOffer(from, destination, index) {
   else if (spec.family === 'fourgon') needs = spec.energy === 'electric' ? 'Fourgon électrique' : 'Fourgon';
   else needs = spec.energy === 'electric' ? 'Camionnette électrique' : 'Camionnette';
 
-  const shipper = pickShipper(product.name);
+  const shipper = pickShipperFor(product.name);
+  const shipperName = shipper ? shipper.name : 'Client';
+  const shipperSector = shipper ? sectorOf(shipper) : '';
   const companyName = (S.company && S.company.name) || 'notre entreprise';
   const weightLabel = weightKg >= 1000
     ? `${(weightKg / 1000).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} t`
@@ -209,13 +211,14 @@ function buildOffer(from, destination, index) {
   const productLabel = product.name.toLowerCase();
   const receivedAt = S.gameMinutes;
   const expiresAt = receivedAt + REQUEST_TTL_MIN + Math.random() * REQUEST_TTL_JITTER;
-  const message = `Bonjour ${companyName},\n\nNous souhaitons expédier ${weightLabel} de ${productLabel} de ${from.name} à ${destination.city.name}.\n\nEnlèvement souhaité avant ${formatGameDateTime(deadlineAt)}.\nNous vous proposons ${formatMoney(price)} pour ce transport.\n\nCordialement,\n${shipper}\nService logistique`;
+  const message = `Bonjour ${companyName},\n\nNous souhaitons expédier ${weightLabel} de ${productLabel} de ${from.name} à ${destination.city.name}.\n\nEnlèvement souhaité avant ${formatGameDateTime(deadlineAt)}.\nNous vous proposons ${formatMoney(price)} pour ce transport.\n\nCordialement,\n${shipperName}\nService expéditions`;
 
   return {
     id: uid(`offer${index}`),
     fromName: from.name,
     toName: destination.city.name,
-    shipper,
+    shipper: shipperName,
+    shipperSector,
     subject: `${weightLabel} de ${productLabel} — ${from.name} → ${destination.city.name}`,
     message,
     receivedAt,

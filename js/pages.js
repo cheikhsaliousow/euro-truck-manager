@@ -286,6 +286,7 @@ function renderRequestDetail() {
         <span class="mail-row-icon" style="background:#eef2ff;color:#4338ca;width:42px;height:42px;border-radius:13px">${icon('package', 'w-5 h-5')}</span>
         <div class="min-w-0 flex-1">
           <p class="text-[15px] font-semibold text-slate-900 leading-snug">${esc(offer.shipper || 'Client')}</p>
+          ${offer.shipperSector ? `<p class="text-[9px] font-semibold uppercase tracking-wider text-indigo-600 mt-0.5">${esc(offer.shipperSector)}</p>` : ''}
           <p class="text-[10px] text-slate-500 mt-0.5">${esc(offer.subject || '')}</p>
           <p class="text-[9px] text-slate-400 mt-1">Reçu à ${formatGameTime(offer.receivedAt || S.gameMinutes)} · expire dans ${minutes} min</p>
         </div>

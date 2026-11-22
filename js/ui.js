@@ -505,7 +505,7 @@ function renderMissionActive(host) {
         <div class="flex items-start gap-3 min-w-0">
           ${productThumb(offer, 'lg')}
           <div class="min-w-0">
-            <p class="text-[9px] font-bold uppercase tracking-wider text-slate-500">${offer.shipper}</p>
+            <p class="text-[9px] font-bold uppercase tracking-wider text-slate-500">${offer.shipper}${offer.shipperSector ? ` · ${offer.shipperSector}` : ''}</p>
             <p class="text-[16px] font-semibold text-slate-900 mt-0.5 inline-flex items-center gap-1.5 flex-wrap">${cityFlagByName(offer.fromName, 12)}<span>${offer.fromName}</span><span class="text-slate-400">→</span>${cityFlagByName(offer.toName, 12)}<span>${offer.toName}</span></p>
             <p class="text-[10px] text-slate-500 mt-0.5">${offer.productName || offer.cargoLabel} · ${formatTonnes(offer.weightKg)} · ${formatKm(offer.distanceKm)}</p>
           </div>
@@ -648,7 +648,7 @@ function activeMissionDetail() {
     </div>
 
     <dl class="mt-3">
-      <div class="kv"><dt>Expéditeur</dt><dd>${offer.shipper}</dd></div>
+      <div class="kv"><dt>Expéditeur</dt><dd>${offer.shipper}${offer.shipperSector ? `<span class="block text-[9px] font-normal text-slate-400">${offer.shipperSector}</span>` : ''}</dd></div>
       <div class="kv"><dt>Marchandise</dt><dd>${offer.productName || offer.cargoLabel} · ${offer.cargoLabel}</dd></div>
       <div class="kv"><dt>Distance</dt><dd>${formatKm(offer.distanceKm)}</dd></div>
       <div class="kv"><dt>Départ</dt><dd>${formatGameDateTime(mission.departAt)}</dd></div>

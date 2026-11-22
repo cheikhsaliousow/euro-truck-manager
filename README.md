@@ -122,7 +122,7 @@ python -m http.server 8080
   Le véhicule actif du joueur est sélectionnable comme les autres ; en le
   confiant, le joueur bascule automatiquement sur un autre véhicule libre (ou
   reste sans véhicule actif).
-  que dans Euro Coach Manager. Les remorques restent séparées : elles ont leur
+  Les remorques restent séparées : elles ont leur
   propre catalogue dans l'onglet « Remorques », affiché directement quand le
   parc est vide. Achat, vente, sélection du véhicule actif et attelage des
   remorques.
@@ -131,10 +131,21 @@ python -m http.server 8080
 - **Économie** : prix du fret, carburant, péages, chauffeur, pénalité de retard.
 - **Mode réaliste** : 1 heure réelle = 1 heure de jeu, comme Euro Coach
   Manager. Le réglage n'est plus exposé dans les menus.
-- **Expéditeurs cohérents** : chaque entreprise ne propose que les familles
-  de produits de son secteur (électronique, agroalimentaire, bâtiment, textile,
-  luxe, animaux, chimie…). Une société d’électronique ne propose jamais de
-  pommes de terre.
+- **Expéditeurs cohérents** : chaque entreprise possède un **secteur** et ne
+  propose que les familles de produits de son métier. Le catalogue compte
+  **71 entreprises** réparties en **44 secteurs** (primeur, laiterie,
+  boucherie, marée, pharmacie, brasserie, BTP, menuiserie, électronique,
+  mobilier, élevage, chimie, luxe…) et **197 produits** en **18 familles**.
+  Trois niveaux filtrent les contrats : la famille du produit, le secteur de
+  l'entreprise, puis des listes `only` / `exclude` pour les spécialités (une
+  fromagerie ne prend que fromage, beurre et crème ; une marée uniquement
+  poisson et coquillages). Une **pharmacie** n'expédie que des produits de
+  santé et d'hygiène — jamais de bananes ; une **brasserie** ne prend que de
+  la bière ; un **granulat** que du vrac de construction. Chaque produit
+  reste proposé par **au moins deux entreprises**, et les spécialistes sont
+  tirés plus souvent. Le secteur s'affiche sous le nom de l'expéditeur dans
+  le mail et la fiche de mission. Le catalogue est contrôlé par
+  `node --test tests/shippers.test.mjs`.
 - **Sauvegarde locale** automatique toutes les 10 s, avec rattrapage du temps
   écoulé hors ligne (plafonné à 7 jours).
 - **Historique** des livraisons et **journal des notifications**.
@@ -165,7 +176,7 @@ js/
   data.js             camion, catégories, économie, modes
   data-products.js    catalogue des 197 produits (généré)
   product-images.js   correspondance produit → icône
-  shippers.js         entreprises expéditrices et familles de produits
+  shippers.js         entreprises, secteurs, familles et contrôle du catalogue
   data-cities.js      villes de France + cities-europe.js
   data-world.js       villes d'Amérique, d'Asie, d'Afrique, d'Océanie et de Russie
   continents.js       continents, limites de carte et listes de villes
@@ -186,6 +197,8 @@ js/
   ui.js               rendu des écrans et navigation
   feedback.js         toast, notifications, modales
 serve.js              serveur statique sans dépendance
+tests/
+  shippers.test.mjs   cohérence produits ↔ entreprises (node --test)
 ```
 
 ## Règles et données
