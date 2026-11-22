@@ -27,6 +27,13 @@ function flagOf(country, height = 12) {
   return code ? countryFlagSVG(code, height) : '';
 }
 
+/* Drapeau d'une ville, pour les trajets des contrats. */
+function cityFlag(name, height = 11) {
+  const continent = S.company && S.company.continent;
+  const city = continent ? citiesOf(continent).find(item => item.name === name) : null;
+  return city ? flagOf(city.country, height) : '';
+}
+
 function emptyState(iconName, text) {
   return `<div class="empty-state">${icon(iconName, 'w-5 h-5 mx-auto mb-2')}<p>${text}</p></div>`;
 }
@@ -219,9 +226,10 @@ function requestRow(offer) {
             <span class="mail-row-title text-[11px] font-semibold text-slate-800 truncate">${esc(offer.shipper || 'Client')}</span>
             <span class="text-[8px] text-slate-500 shrink-0">${formatGameTime(offer.receivedAt || S.gameMinutes)}</span>
           </span>
-          <span class="block text-[10px] text-slate-600 truncate mt-0.5">${esc(offer.subject || `${offer.productName} · ${offer.fromName} → ${offer.toName}`)}</span>
+          <span class="block text-[10px] text-slate-600 truncate mt-0.5 inline-flex items-center gap-1">${cityFlag(offer.fromName)}<span class="truncate">${esc(offer.fromName)}</span><span class="text-slate-400">→</span>${cityFlag(offer.toName)}<span class="truncate">${esc(offer.toName)}</span></span>
           <span class="flex items-center gap-1.5 mt-1 min-w-0">
             ${unread ? '<span class="mail-unread-dot"></span>' : ''}
+            <span class="text-[8px] font-semibold text-slate-600 truncate">${esc(offer.productName || offer.cargoLabel)}</span>
             <span class="text-[8px] font-semibold text-emerald-700">${formatMoney(offer.price)}</span>
             <span class="text-[8px] text-slate-500">· ${formatKm(offer.distanceKm)}</span>
             <span class="text-[8px] ${minutes <= 3 ? 'text-rose-600 font-semibold' : 'text-slate-400'}">· expire dans ${minutes} min</span>
@@ -277,7 +285,7 @@ function renderRequestDetail() {
       <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-4">
         <div class="rounded-xl border border-slate-200 p-3">
           <p class="text-[8px] uppercase tracking-wider text-slate-500">Trajet</p>
-          <p class="text-[12px] font-semibold text-slate-900 mt-0.5">${esc(offer.fromName)} → ${esc(offer.toName)}</p>
+          <p class="text-[12px] font-semibold text-slate-900 mt-0.5 inline-flex items-center gap-1 flex-wrap">${cityFlag(offer.fromName, 12)}<span>${esc(offer.fromName)}</span><span class="text-slate-400">→</span>${cityFlag(offer.toName, 12)}<span>${esc(offer.toName)}</span></p>
         </div>
         <div class="rounded-xl border border-slate-200 p-3">
           <p class="text-[8px] uppercase tracking-wider text-slate-500">Charge</p>

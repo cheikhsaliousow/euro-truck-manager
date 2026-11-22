@@ -41,6 +41,15 @@ function flagOf(country, height = 12) {
   return code ? countryFlagSVG(code, height) : '';
 }
 
+/* Drapeau d'une ville pour les trajets (contrats, missions, historique). */
+function cityFlagByName(name, height = 11) {
+  const list = S.continent
+    ? S.continent.cities
+    : (S.company ? citiesOf(S.company.continent) : []);
+  const city = list.find(item => item.name === name);
+  return city ? flagOf(city.country, height) : '';
+}
+
 /* Préchargement raisonné : uniquement les photos voisines du véhicule
    affiché. Charger les 66 photos d'un coup saturait le décodeur d'images
    et rendait le menu Flotte saccadé. */
@@ -352,7 +361,7 @@ function renderMissionActive(host) {
           ${productThumb(offer, 'lg')}
           <div class="min-w-0">
             <p class="text-[9px] font-bold uppercase tracking-wider text-slate-500">${offer.shipper}</p>
-            <p class="text-[16px] font-semibold text-slate-900 mt-0.5">${offer.fromName} → ${offer.toName}</p>
+            <p class="text-[16px] font-semibold text-slate-900 mt-0.5 inline-flex items-center gap-1.5 flex-wrap">${cityFlagByName(offer.fromName, 12)}<span>${offer.fromName}</span><span class="text-slate-400">→</span>${cityFlagByName(offer.toName, 12)}<span>${offer.toName}</span></p>
             <p class="text-[10px] text-slate-500 mt-0.5">${offer.productName || offer.cargoLabel} · ${formatTonnes(offer.weightKg)} · ${formatKm(offer.distanceKm)}</p>
           </div>
         </div>
@@ -447,7 +456,7 @@ function renderMissionHistory(host) {
         ${records.map(record => `
           <button type="button" class="mission-table-row mission-table-row--history" data-action="history-open" data-id="${record.id}">
             <span class="mt-date">${formatGameDateCompact(record.arrivedAt)}<small>${formatGameTime(record.arrivedAt)}</small></span>
-            <span class="mt-route"><span class="mt-cities">${record.fromName} ${icon('arrow-right', 'w-3 h-3 inline-block')} ${record.toName}</span></span>
+            <span class="mt-route"><span class="mt-cities">${cityFlagByName(record.fromName)} <span>${record.fromName}</span> ${icon('arrow-right', 'w-3 h-3 inline-block')} ${cityFlagByName(record.toName)} <span>${record.toName}</span></span></span>
             <span class="mt-cargo">${cargoIconHtml(record)}<span class="cargo-name">${record.productName || record.cargoLabel}</span></span>
             <span class="mt-distance">${formatKm(record.distanceKm)}</span>
             <span class="mt-eta">${Number(record.lateMinutes) > 0 ? `<span class="chip chip--rose">${formatDuration(record.lateMinutes)}</span>` : '<span class="chip chip--green">À l’heure</span>'}</span>
@@ -479,9 +488,9 @@ function activeMissionDetail() {
       <div class="flex items-center gap-3 mt-2">
         ${productThumb(offer, 'lg')}
         <div class="detail-route">
-          <span class="detail-city">${offer.fromName}</span>
+          <span class="detail-city">${cityFlagByName(offer.fromName, 12)} ${offer.fromName}</span>
           <span class="detail-arrow">${icon('arrow-right', 'w-4 h-4')}</span>
-          <span class="detail-city">${offer.toName}</span>
+          <span class="detail-city">${cityFlagByName(offer.toName, 12)} ${offer.toName}</span>
         </div>
       </div>
       <div class="flex items-center justify-between mt-3 text-[10px] text-slate-500">
@@ -514,9 +523,9 @@ function historyDetail(record) {
       <div class="flex items-center gap-3 mt-1">
         ${productThumb(record, 'lg')}
         <div class="detail-route">
-          <span class="detail-city">${record.fromName}</span>
+          <span class="detail-city">${cityFlagByName(record.fromName, 12)} ${record.fromName}</span>
           <span class="detail-arrow">${icon('arrow-right', 'w-4 h-4')}</span>
-          <span class="detail-city">${record.toName}</span>
+          <span class="detail-city">${cityFlagByName(record.toName, 12)} ${record.toName}</span>
         </div>
       </div>
       <p class="text-[10px] text-slate-500 mt-1">${formatGameDate(record.arrivedAt)} · ${formatGameTime(record.arrivedAt)}</p>
