@@ -13,7 +13,7 @@ const OSRM_ENDPOINTS = [
   'https://routing.openstreetmap.de/routed-car/route/v1/driving/'
 ];
 const ROUTE_TIMEOUT_MS = 9000;
-const CACHE_KEY = 'etm.routes.v2';
+const CACHE_KEY = 'etm.routes.v3';
 const CACHE_LIMIT = 250;
 
 const GRAPH_URL = 'assets/routes/graph.json';
@@ -37,7 +37,10 @@ export function haversine(a, b) {
 function loadCache() {
   if (cacheLoaded) return;
   cacheLoaded = true;
-  try { localStorage.removeItem('etm.routes.v1'); } catch (error) { /* ignore */ }
+  try {
+    localStorage.removeItem('etm.routes.v1');
+    localStorage.removeItem('etm.routes.v2');
+  } catch (error) { /* ignore */ }
   try {
     const raw = localStorage.getItem(CACHE_KEY);
     if (!raw) return;
@@ -48,7 +51,11 @@ function loadCache() {
 
 function persistCache() {
   try {
-    const entries = Array.from(memoryCache.entries()).slice(-CACHE_LIMIT);
+    /* Une courbe de secours n'est jamais conservée : au prochain essai,
+       on retente OSRM puis le graphe routier local. */
+    const entries = Array.from(memoryCache.entries())
+      .filter(([, value]) => value && value.source !== 'direct')
+      .slice(-CACHE_LIMIT);
     const obj = {};
     entries.forEach(([key, value]) => { obj[key] = value; });
     localStorage.setItem(CACHE_KEY, JSON.stringify(obj));
@@ -263,7 +270,9 @@ export async function loadRoute(from, to, speedKmh = 80) {
   loadCache();
   const key = cacheKey(from, to);
   const cached = memoryCache.get(key);
-  if (cached) return cached;
+  if (cached && cached.source !== 'direct') return cached;
+  /* Ancien tracé direct : on retente une vraie route au lieu de le garder. */
+  if (cached) memoryCache.delete(key);
 
   /* En ligne : OSRM donne le tracé routier le plus fidèle. */
   for (const endpoint of (navigator.onLine === false ? [] : OSRM_ENDPOINTS)) {
@@ -317,6 +326,30 @@ export function pointOnRoute(route, km) {
     before[0] + (after[0] - before[0]) * t,
     before[1] + (after[1] - before[1]) * t
   ];
+}
+
+/* Cap du camion (0° = nord, 90° = est) sur le segment courant. */
+export function bearingOnRoute(route, km) {
+  if (!route || !route.coords || route.coords.length < 2 || !route.cumulative) return 0;
+  const cumulative = route.cumulative;
+  const total = cumulative[cumulative.length - 1] || 0;
+  if (total <= 0) return 0;
+  const target = Math.max(0, Math.min(total, km));
+
+  let low = 0;
+  let high = cumulative.length - 1;
+  while (low < high) {
+    const mid = Math.floor((low + high) / 2);
+    if (cumulative[mid] < target) low = mid + 1;
+    else high = mid;
+  }
+  const index = Math.max(1, low);
+  const before = route.coords[index - 1];
+  const after = route.coords[index];
+  const dy = after[0] - before[0];
+  const dx = (after[1] - before[1]) * Math.cos((before[0] * Math.PI) / 180);
+  if (Math.abs(dx) < 1e-9 && Math.abs(dy) < 1e-9) return 0;
+  return (Math.atan2(dx, dy) * 180 / Math.PI + 360) % 360;
 }
 
 export function routeProgressKm(route, ratio) {

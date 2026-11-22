@@ -192,8 +192,8 @@
                   <i data-lucide="search" class="w-3.5 h-3.5 text-slate-500 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
                   <input id="start-city-search" type="text" data-action="start-city-search" data-action-on="input" placeholder="Rechercher une ville…" class="w-full bg-white border border-slate-200 rounded-lg pl-8 pr-3 py-2 text-[11px] outline-none focus:border-slate-400">
                 </div>
-                <div id="start-city-list" class="grid grid-cols-2 sm:grid-cols-3 gap-1.5 max-h-72 overflow-y-auto pr-1"></div>
-                <p class="text-[9px] text-slate-500 mt-1.5">Vos premières missions partiront de cette ville. Votre premier véhicule s'achètera dans Flotte.</p>
+                <div id="start-city-list" class="grid grid-cols-2 sm:grid-cols-3 gap-1.5 max-h-80 overflow-y-auto pr-1"></div>
+                <p class="text-[9px] text-slate-500 mt-1.5">L'indice de demande indique le nombre de contrats reçus chaque jour. Votre première mission partira de cette ville.</p>
               </div>
             </div>
           </section>
@@ -469,18 +469,17 @@
       <aside class="mail-sidebar">
         <div class="mail-sidebar-head">
           <p class="text-[10px] font-semibold uppercase tracking-wider text-slate-500">Messagerie</p>
-          <p class="text-[9px] text-slate-500 mt-0.5">Partenaires et entreprise</p>
+          <p class="text-[9px] text-slate-500 mt-0.5">Clients et équipe</p>
         </div>
         <div id="mail-folders" class="mail-nav"></div>
-        <button type="button" data-action="mail-read-all" class="mail-mark-read">Tout marquer comme lu</button>
       </aside>
 
       <section class="mail-list-pane">
         <header class="px-4 py-3 border-b border-slate-200">
           <div class="flex items-start justify-between gap-2">
             <div class="min-w-0">
-              <h2 id="mail-category-title" class="text-[14px] font-semibold text-slate-900">Tous les messages</h2>
-              <p class="text-[10px] text-slate-500 mt-0.5">Livraisons, finances et flotte</p>
+              <h2 id="mail-category-title" class="text-[14px] font-semibold text-slate-900">Demandes de fret</h2>
+              <p class="text-[10px] text-slate-500 mt-0.5">Contrats, candidatures et chauffeurs</p>
             </div>
             <span id="mail-list-count" class="text-[9px] font-semibold text-slate-500 shrink-0"></span>
           </div>

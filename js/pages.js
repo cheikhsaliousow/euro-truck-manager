@@ -51,108 +51,50 @@ function dayLabel(minutes) {
 
 /* ────────────────────────── Mail ────────────────────────── */
 
+/* La messagerie ne contient que les vrais échanges de l'entreprise :
+   contrats de fret, candidatures et chauffeurs. Les événements de partie
+   restent dans la cloche de notifications, pas ici. */
 const MAIL_FOLDERS = [
-  { id: 'all', label: 'Tous les messages', icon: 'inbox' },
-  { id: 'unread', label: 'Non lus', icon: 'mail' },
-  { id: 'applicants', label: 'Candidatures', icon: 'user-plus' },
-  { id: 'demandes', label: 'Demandes de fret', icon: 'mail-open' },
-  { id: 'drivers', label: 'Chauffeurs', icon: 'users' },
-  { id: 'finance', label: 'Finance', icon: 'landmark' },
-  { id: 'fleet', label: 'Flotte', icon: 'truck' },
-  { id: 'transport', label: 'Transport', icon: 'package' },
-  { id: 'alerts', label: 'Alertes', icon: 'bell' }
+  { id: 'demandes', label: 'Demandes de fret', icon: 'mail-open', group: 'Clients' },
+  { id: 'applicants', label: 'Candidatures', icon: 'user-plus', group: 'Équipe' },
+  { id: 'drivers', label: 'Chauffeurs', icon: 'users', group: 'Équipe' }
 ];
 
-function mailCategory(item) {
-  if (item.type === 'finance') return 'finance';
-  if (item.type === 'fleet') return 'fleet';
-  if (item.type === 'mission' || item.type === 'transport') return 'transport';
-  return 'alerts';
-}
-
-function mailStyle(item) {
-  return {
-    finance: { bg: '#ecfdf5', color: '#047857', glyph: 'landmark' },
-    fleet: { bg: '#eff6ff', color: '#1d4ed8', glyph: 'truck' },
-    transport: { bg: '#eef2ff', color: '#4338ca', glyph: 'package' },
-    alerts: { bg: '#f8fafc', color: '#475569', glyph: 'bell' }
-  }[mailCategory(item)] || { bg: '#f8fafc', color: '#475569', glyph: 'bell' };
-}
-
-function mailItems() {
-  const folder = S.mailFolder || 'all';
-  const search = String(S.mailSearch || '').trim().toLowerCase();
-  return (S.notifications || []).filter(item => {
-    if (folder === 'unread' && item.read) return false;
-    if (folder !== 'all' && folder !== 'unread' && mailCategory(item) !== folder) return false;
-    if (search && !`${item.title} ${item.body}`.toLowerCase().includes(search)) return false;
-    return true;
-  });
+function normalizeMailFolder(value) {
+  return MAIL_FOLDERS.some(folder => folder.id === value) ? value : 'demandes';
 }
 
 export function renderMail() {
+  const folder = normalizeMailFolder(S.mailFolder);
+  S.mailFolder = folder;
+
   const folders = document.getElementById('mail-folders');
   if (folders) {
     const counts = {
-      all: (S.notifications || []).length,
-      unread: (S.notifications || []).filter(item => !item.read).length,
+      demandes: (S.offers || []).length,
       applicants: (S.candidates || []).length,
-      drivers: (S.drivers || []).length,
-      demandes: (S.offers || []).length
+      drivers: (S.drivers || []).length
     };
-    MAIL_FOLDERS.forEach(folder => {
-      if (!(folder.id in counts)) counts[folder.id] = (S.notifications || []).filter(item => mailCategory(item) === folder.id).length;
-    });
-    folders.innerHTML = MAIL_FOLDERS.map(folder => {
-      const active = (S.mailFolder || 'all') === folder.id;
-      const count = counts[folder.id] || 0;
-      return `
-        <button type="button" class="mail-folder ${active ? 'active' : ''}" data-action="mail-folder" data-folder="${folder.id}">
-          <i data-lucide="${folder.icon}" class="mail-folder-icon"></i>
-          <span>${folder.label}</span>
-          <span class="mail-folder-count ${folder.id === 'unread' && count ? 'is-unread' : ''}">${count}</span>
-        </button>`;
-    }).join('');
+    const groups = [...new Set(MAIL_FOLDERS.map(item => item.group))];
+    folders.innerHTML = groups.map(group => `
+      <div class="mail-nav-group">
+        <p class="mail-nav-label">${group}</p>
+        ${MAIL_FOLDERS.filter(item => item.group === group).map(item => {
+          const active = folder === item.id;
+          const count = counts[item.id] || 0;
+          return `
+            <button type="button" class="mail-folder ${active ? 'active' : ''}" data-action="mail-folder" data-folder="${item.id}">
+              <i data-lucide="${item.icon}" class="mail-folder-icon"></i>
+              <span class="truncate">${item.label}</span>
+              <span class="mail-folder-count">${count}</span>
+            </button>`;
+        }).join('')}
+      </div>`).join('');
   }
 
-  const folder = S.mailFolder || 'all';
   if (folder === 'applicants') { renderApplicantsPane(); return; }
   if (folder === 'demandes') { renderRequestsPane(); return; }
   if (folder === 'drivers') { renderDriversPane(); return; }
-
-  const list = document.getElementById('mail-list');
-  const items = mailItems();
-  if (list) {
-    list.innerHTML = items.length ? items.map(item => {
-      const style = mailStyle(item);
-      const active = S.mailSelectedId === item.id;
-      return `
-        <button type="button" class="mail-row ${active ? 'active' : ''} ${item.read ? '' : 'unread'}" data-action="mail-select" data-id="${item.id}">
-          <span class="flex items-start gap-2.5">
-            <span class="mail-row-icon" style="background:${style.bg};color:${style.color}">${icon(style.glyph, 'w-4 h-4')}</span>
-            <span class="min-w-0 flex-1">
-              <span class="flex items-center justify-between gap-2">
-                <span class="mail-row-title text-[11px] font-semibold text-slate-800 truncate">${esc(item.title)}</span>
-                <span class="text-[8px] text-slate-500 shrink-0">${formatGameDateCompact(item.at)}</span>
-              </span>
-              <span class="block text-[10px] text-slate-600 truncate mt-0.5">${esc(item.body)}</span>
-              <span class="flex items-center gap-1.5 mt-1 min-w-0">
-                ${item.read ? '' : '<span class="mail-unread-dot"></span>'}
-                <span class="text-[8px] text-slate-500 truncate">${formatGameTime(item.at)}</span>
-              </span>
-            </span>
-          </span>
-        </button>`;
-    }).join('') : `<div class="mail-empty">${icon('mail-open', 'w-6 h-6 mx-auto mb-2')}Aucun message dans ce dossier.</div>`;
-  }
-
-  const count = document.getElementById('mail-list-count');
-  if (count) count.textContent = `${items.length} message${items.length > 1 ? 's' : ''}`;
-
-  const title = document.getElementById('mail-category-title');
-  if (title) title.textContent = (MAIL_FOLDERS.find(folder => folder.id === (S.mailFolder || 'all')) || MAIL_FOLDERS[0]).label;
-
-  renderMailDetail();
 }
 
 function mailAvatar(person, size = 34) {
@@ -277,6 +219,8 @@ function renderRequestDetail() {
   }
   if (app) app.classList.add('mail-reading');
   const net = missionNetEstimate(offer);
+  const margin = offer.price > 0 ? Math.round((net.net / offer.price) * 100) : 0;
+  const marginWidth = Math.max(0, Math.min(100, margin));
   const minutes = Math.max(1, Math.round((Number(offer.expiresAt) || S.gameMinutes) - S.gameMinutes));
   const canAccept = !!S.truck && !S.mission && (S.truck.family !== 'tracteur' || !!S.activeTrailerId);
   detail.innerHTML = `
@@ -314,12 +258,29 @@ function renderRequestDetail() {
         </div>
       </div>
 
-      <div class="mt-3 rounded-xl border border-emerald-100 bg-emerald-50/60 px-3 py-2 flex items-center justify-between gap-3">
-        <div>
-          <p class="text-[9px] font-bold uppercase tracking-wider text-emerald-800">Revenu net estimé</p>
-          <p class="text-[9px] text-slate-500">Après carburant, péages et chauffeur</p>
+      <div class="profit-card ${net.net >= 0 ? '' : 'is-negative'}">
+        <div class="profit-card__head">
+          <div class="profit-card__id">
+            <span class="profit-card__icon">${icon(net.net >= 0 ? 'trending-up' : 'trending-down', 'w-4 h-4')}</span>
+            <div class="min-w-0">
+              <p class="profit-card__label">Revenu net estimé</p>
+              <p class="profit-card__sub">Après carburant, péages et chauffeur</p>
+            </div>
+          </div>
+          <div class="profit-card__amount">
+            <p class="profit-card__value">${formatSignedMoney(net.net)}</p>
+            <span class="profit-card__badge">
+              ${icon(net.net >= 0 ? 'sparkles' : 'alert-triangle', 'w-2.5 h-2.5')}
+              ${net.net >= 0 ? `Marge ${margin} %` : 'Non rentable'}
+            </span>
+          </div>
         </div>
-        <p class="text-[16px] font-extrabold ${net.net >= 0 ? 'text-emerald-800' : 'text-rose-700'} tabular-nums">${formatSignedMoney(net.net)}</p>
+        <div class="profit-card__bar"><span style="width:${marginWidth}%"></span></div>
+        <div class="profit-card__costs">
+          <span>${icon('fuel')} Carburant <b>${formatMoney(net.fuel)}</b></span>
+          <span>${icon('route')} Péages <b>${formatMoney(net.tolls)}</b></span>
+          <span>${icon('user-round')} Chauffeur <b>${formatMoney(net.driver)}</b></span>
+        </div>
       </div>
 
       <div class="flex flex-wrap gap-2 mt-4">
@@ -501,38 +462,6 @@ function renderDriverDetail() {
 
       <button type="button" class="btn-danger w-full mt-4" data-action="driver-fire" data-id="${driver.id}">Licencier ce chauffeur</button>
       <p class="text-[9px] text-slate-400 mt-2">Un ensemble complet (tracteur + remorque) effectue une tournée par jour. Le salaire est prélevé chaque jour, même sans ensemble.</p>
-    </div>`;
-}
-
-export function renderMailDetail() {
-  const detail = document.getElementById('mail-detail');
-  if (!detail) return;
-  const app = document.getElementById('mail-app');
-  const item = (S.notifications || []).find(entry => entry.id === S.mailSelectedId);
-  if (!item) {
-    if (app) app.classList.remove('mail-reading');
-    detail.innerHTML = `<div class="mail-empty">${icon('mail', 'w-6 h-6 mx-auto mb-2')}Sélectionnez un message pour le lire.<br>Les nouvelles de votre entreprise arrivent ici.</div>`;
-    return;
-  }
-  if (app) app.classList.add('mail-reading');
-  const style = mailStyle(item);
-  detail.innerHTML = `
-    <div class="mail-back-bar sticky top-0 z-10 bg-white/95 backdrop-blur border-b border-slate-200 p-2.5">
-      <button type="button" data-action="mail-back" class="text-[11px] font-semibold text-slate-600 hover:text-slate-900 transition">← Messages</button>
-    </div>
-    <div class="p-4 sm:p-6">
-      <div class="flex items-start gap-3">
-        <span class="mail-row-icon" style="background:${style.bg};color:${style.color}">${icon(style.glyph, 'w-4 h-4')}</span>
-        <div class="min-w-0 flex-1">
-          <p class="text-[15px] font-semibold text-slate-900 leading-snug">${esc(item.title)}</p>
-          <p class="text-[10px] text-slate-500 mt-1">${formatGameDate(item.at)} · ${formatGameTime(item.at)}</p>
-        </div>
-      </div>
-      <p class="text-[11.5px] leading-relaxed text-slate-700 mt-5 whitespace-pre-line">${esc(item.body)}</p>
-      <div class="mt-6 flex flex-wrap gap-2">
-        <button type="button" data-action="mail-unread" data-id="${item.id}" class="btn-light">Marquer comme non lu</button>
-        <button type="button" data-action="mail-delete" data-id="${item.id}" class="btn-danger">Supprimer</button>
-      </div>
     </div>`;
 }
 

@@ -53,7 +53,7 @@ export const S = {
   histStatus: '',
   notifications: [],
   unread: 0,
-  mailFolder: 'all',
+  mailFolder: 'demandes',
   mailSearch: '',
   mailSelectedId: null,
   mailCandidateId: null,

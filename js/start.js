@@ -33,6 +33,31 @@ const form = {
 
 let step = 1;
 let citySearch = '';
+let cityFilter = 'all';
+
+/* Potentiel fret : même principe que la demande voyageurs d'Euro Coach.
+   Les villes françaises n'ont pas de tier, on leur donne un indice propre ;
+   les autres utilisent leur niveau de bassin. */
+const FRENCH_FREIGHT_DEMAND = {
+  Paris: 98, Lyon: 91, Marseille: 88, Lille: 84, Toulouse: 83, Bordeaux: 82,
+  Nice: 76, Nantes: 75, Strasbourg: 73, Montpellier: 71, Rennes: 67, Grenoble: 65
+};
+
+function cityDemand(city) {
+  if (!city) return 60;
+  if (FRENCH_FREIGHT_DEMAND[city.name]) return FRENCH_FREIGHT_DEMAND[city.name];
+  if (city.tier === 1) return 95;
+  if (city.tier === 2) return 82;
+  if (city.tier === 3) return 68;
+  if (city.tier === 4) return 54;
+  return city.capital ? 92 : 60;
+}
+
+function demandTone(demand) {
+  if (demand <= 44) return { dot: '#e11d48', bg: 'rgba(225,29,72,.12)', text: '#be123c' };
+  if (demand <= 69) return { dot: '#d97706', bg: 'rgba(217,119,6,.14)', text: '#b45309' };
+  return { dot: '#059669', bg: 'rgba(5,150,105,.12)', text: '#047857' };
+}
 
 const icon = (name, cls = 'w-4 h-4') => `<i data-lucide="${name}" class="${cls}"></i>`;
 
@@ -99,7 +124,16 @@ function cityPool() {
       String(city.region || '').toLowerCase().includes(search)
     );
   }
-  return list.sort((a, b) => a.name.localeCompare(b.name, 'fr'));
+  if (cityFilter === 'demand') list = list.filter(city => cityDemand(city) >= 78);
+  if (cityFilter === 'regional') list = list.filter(city => cityDemand(city) < 78);
+  return list.sort((a, b) => {
+    if (cityFilter === 'regional') {
+      return cityDemand(a) - cityDemand(b) || a.name.localeCompare(b.name, 'fr');
+    }
+    return (b.capital ? 1 : 0) - (a.capital ? 1 : 0)
+      || cityDemand(b) - cityDemand(a)
+      || a.name.localeCompare(b.name, 'fr');
+  });
 }
 
 /* ─────────────── Emplacements de sauvegarde ─────────────── */
@@ -162,6 +196,7 @@ export function startNewGameInSlot(slot) {
   form.saveSlot = target;
   step = 1;
   citySearch = '';
+  cityFilter = 'all';
   const first = document.getElementById('start-first');
   const last = document.getElementById('start-last');
   const company = document.getElementById('start-company');
@@ -267,22 +302,38 @@ function renderCities() {
     return;
   }
   const cities = cityPool();
+  const countryCities = citiesOf('europe').filter(city => (city.country || 'FR') === form.country);
   list.innerHTML = cities.map(city => {
     const selected = form.homeCity === city.name;
+    const demand = cityDemand(city);
+    const tone = demandTone(demand);
     return `
-      <button type="button" data-action="start-city" data-name="${city.name}"
-        class="city-option ${selected ? 'selected' : ''}">
-        <span class="city-dot" style="background:${city.color || '#6366f1'}"></span>
-        <span class="min-w-0">
-          <span class="city-name block truncate">${city.name}</span>
-          <span class="city-region block truncate">${city.region || ''}</span>
+      <button type="button" data-action="start-city" data-name="${escapeHtml(city.name)}"
+        class="start-choice ${selected ? 'start-choice--active' : ''} min-w-0 rounded-lg px-2.5 py-2.5 text-left transition">
+        <span class="flex items-center justify-between gap-1.5 min-w-0">
+          <span class="flex items-center gap-1 min-w-0">
+            ${city.capital ? '<i data-lucide="star" class="w-3 h-3 shrink-0"></i>' : ''}
+            <span class="block truncate text-[11px] font-semibold">${escapeHtml(city.name)}</span>
+          </span>
+          <span class="shrink-0 inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[8px] font-bold" style="background:${selected ? 'rgba(255,255,255,.14)' : tone.bg};color:${selected ? '#ffffff' : tone.text}">
+            <i style="width:5px;height:5px;border-radius:50%;background:${tone.dot};display:inline-block"></i>${demand}
+          </span>
+        </span>
+        <span class="mt-0.5 block truncate text-[8px] ${selected ? 'text-slate-300' : 'text-slate-600'}">${escapeHtml(city.region || '')}</span>
+        <span class="mt-1 flex items-center justify-between gap-1 text-[8px]">
+          <span class="${selected ? 'text-slate-300' : 'text-slate-500'}">Demandes / jour</span>
+          <span class="font-semibold ${selected ? 'text-white' : 'text-slate-900'}">${Math.round(6 + demand * 0.2)}</span>
         </span>
       </button>`;
   }).join('') || `<p class="text-[10px] text-slate-500 col-span-3 py-3">Aucune ville ne correspond.</p>`;
 
   const filters = document.getElementById('start-city-filters');
   if (filters) {
-    filters.innerHTML = `<span class="inline-flex items-center gap-1.5 text-[9px] font-semibold text-slate-500">${countryFlagSVG(country.code, 12)} ${escapeHtml(country.name)} · ${cities.length} ville${cities.length > 1 ? 's' : ''}</span>`;
+    const options = [['all', 'Toutes'], ['demand', 'Forte demande'], ['regional', 'Demande modérée']];
+    filters.innerHTML = options.map(([id, label]) => `
+      <button type="button" data-action="start-city-filter" data-id="${id}"
+        class="rounded-full px-2.5 py-1 text-[9px] font-semibold transition ${cityFilter === id ? 'bg-slate-900 text-white' : 'border border-slate-200 bg-white/70 text-slate-600 hover:bg-white'}">${label}</button>`).join('')
+      + `<span class="ml-auto inline-flex items-center gap-1.5 text-[9px] font-semibold text-slate-500">${countryFlagSVG(country.code, 12)} ${escapeHtml(country.name)} · ${countryCities.length} ville${countryCities.length > 1 ? 's' : ''}</span>`;
   }
   renderIcons();
 }
@@ -415,7 +466,7 @@ function createCompany() {
   S.driverPayrollAt = 0;
   ensureCandidateFlow(true);
   ensureRequests();
-  S.mailFolder = 'all';
+  S.mailFolder = 'demandes';
   S.mailSelectedId = null;
 
   saveGame(target);
@@ -447,6 +498,7 @@ export function initStart() {
   form.modeId = 'realiste';
   step = 1;
   citySearch = '';
+  cityFilter = 'all';
   const first = document.getElementById('start-first');
   const last = document.getElementById('start-last');
   const company = document.getElementById('start-company');
@@ -475,9 +527,14 @@ export function initStart() {
       form.country = button.dataset.code || '';
       form.homeCity = '';
       citySearch = '';
+      cityFilter = 'all';
       const search = document.getElementById('start-city-search');
       if (search) search.value = '';
       renderCountries();
+    }
+    if (action === 'start-city-filter') {
+      cityFilter = ['all', 'demand', 'regional'].includes(button.dataset.id) ? button.dataset.id : 'all';
+      renderCities();
     }
     if (action === 'start-city') {
       form.homeCity = button.dataset.name;

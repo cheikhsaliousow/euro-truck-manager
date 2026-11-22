@@ -8,7 +8,7 @@ import { ALL_WORLD_CITIES, CONTINENTS, continentById } from './continents.js';
 import { countryName } from './data.js';
 import { countryFlagSVG } from './country-flags.js';
 import { formatGameDateTime } from './clock.js';
-import { pointOnRoute } from './routing.js';
+import { bearingOnRoute, pointOnRoute } from './routing.js';
 import { createCachedTileLayer, prefetchTilesAround, preloadRegionTiles } from './map-tiles.js';
 import { createVectorMapLayer, createVectorBackgroundLayer } from './map-vector.js';
 
@@ -29,7 +29,25 @@ const VECTOR_MAPS = {
 const WORLD_VECTOR_URL = 'assets/maps/world.pmtiles';
 const WORLD_BOUNDS = L.latLngBounds([[-58, -180], [82, 180]]);
 
-const TRUCK_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18H9"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/></svg>`;
+/* Camion vu de dessus : le cab est en haut, la remorque derrière.
+   Le bloc est pivoté selon le cap réel de l'itinéraire. */
+const TRUCK_SVG = `<svg viewBox="0 0 40 40" fill="none" aria-hidden="true">
+  <path d="M11 4h18v12.5H11z" fill="currentColor"/>
+  <rect x="14" y="6.8" width="12" height="4.4" rx="1.4" fill="#0f172a" opacity=".28"/>
+  <rect x="11" y="17.5" width="18" height="18" rx="3.2" fill="currentColor"/>
+  <rect x="14.3" y="20.5" width="11.4" height="11.5" rx="1.6" fill="#0f172a" opacity=".14"/>
+  <rect x="7.6" y="5" width="2.8" height="6.2" rx="1.2" fill="#0f172a" opacity=".72"/>
+  <rect x="29.6" y="5" width="2.8" height="6.2" rx="1.2" fill="#0f172a" opacity=".72"/>
+  <rect x="7.6" y="26.5" width="2.8" height="6.8" rx="1.2" fill="#0f172a" opacity=".78"/>
+  <rect x="29.6" y="26.5" width="2.8" height="6.8" rx="1.2" fill="#0f172a" opacity=".78"/>
+  <clipPath id="truckTrailer"><rect x="11" y="17.5" width="18" height="18" rx="3.2"/></clipPath>
+  <g clip-path="url(#truckTrailer)" opacity=".18">
+    <rect x="17" y="17.5" width="2" height="18" fill="#0f172a"/>
+    <rect x="23" y="17.5" width="2" height="18" fill="#0f172a"/>
+  </g>
+  <circle cx="13.2" cy="5.4" r="1.15" fill="#fde68a"/>
+  <circle cx="26.8" cy="5.4" r="1.15" fill="#fde68a"/>
+</svg>`;
 
 function cityTier(city) {
   if (!city) return 3;
@@ -154,17 +172,26 @@ export function createCityMarker(city) {
   });
 }
 
-function truckIcon(moving) {
+function truckIcon(moving, bearing = 0) {
   return L.divIcon({
     className: '',
-    html: `<div class="truck-marker ${moving ? 'truck-marker--moving' : 'truck-marker--idle'}">
-      <div class="truck-marker__pulse"></div>
-      <div class="truck-marker__disc">${TRUCK_SVG}</div>
+    html: `<div class="truck-marker ${moving ? 'truck-marker--moving' : 'truck-marker--idle'}" title="Votre camion">
+      <span class="truck-marker__pulse"></span>
+      <span class="truck-marker__disc">
+        <span class="truck-marker__vehicle" style="transform:rotate(${Math.round(bearing)}deg)">${TRUCK_SVG}</span>
+      </span>
+      <span class="truck-marker__status"></span>
     </div>`,
-    iconSize: [38, 38],
-    iconAnchor: [19, 19],
-    popupAnchor: [0, -22]
+    iconSize: [46, 46],
+    iconAnchor: [23, 23],
+    popupAnchor: [0, -27]
   });
+}
+
+function truckBearing() {
+  const mission = S.mission;
+  if (!mission || !mission.route || mission.phase !== 'driving') return 0;
+  return bearingOnRoute(mission.route, mission.route.distanceKm * missionRatio());
 }
 
 export function initMap() {
@@ -378,13 +405,18 @@ export function refreshTruckMarker() {
 
   if (!S.truckMarker) {
     S.truckMarker = L.marker(positionOfTruck(), {
-      icon: truckIcon(moving),
+      icon: truckIcon(moving, truckBearing()),
       zIndexOffset: 2000,
-      keyboard: false
+      riseOnHover: true,
+      title: 'Votre camion'
     }).addTo(S.map);
     S.truckMarker.bindPopup(truckPopup);
+    S.truckMarker.bindTooltip(
+      () => (S.mission ? `En route · ${S.mission.offer.toName}` : 'Votre camion'),
+      { direction: 'top', offset: [0, -29], className: 'truck-marker-tooltip', opacity: 1 }
+    );
   } else {
-    S.truckMarker.setIcon(truckIcon(moving));
+    S.truckMarker.setIcon(truckIcon(moving, truckBearing()));
     S.truckMarker.setLatLng(positionOfTruck());
   }
 }
@@ -392,6 +424,9 @@ export function refreshTruckMarker() {
 export function updateTruckPosition() {
   if (!S.map || !S.truckMarker) return;
   S.truckMarker.setLatLng(positionOfTruck());
+  const element = S.truckMarker.getElement();
+  const vehicle = element && element.querySelector('.truck-marker__vehicle');
+  if (vehicle) vehicle.style.transform = `rotate(${Math.round(truckBearing())}deg)`;
 }
 
 function positionOfTruck() {
@@ -428,6 +463,7 @@ function truckPopup() {
       <div class="city-popup__region">${S.truck.plate} · ${city ? city.name : '—'}</div>
       ${mission ? `
         <div class="city-popup__row"><span>Mission</span><b>${mission.offer.fromName} → ${mission.offer.toName}</b></div>
+        <div class="city-popup__row"><span>Progression</span><b>${Math.round(missionRatio() * 100)} %</b></div>
         <div class="city-popup__row"><span>Arrivée estimée</span><b>${formatGameDateTime(mission.arriveAt)}</b></div>
       ` : `<div class="city-popup__row"><span>Statut</span><b>Disponible</b></div>`}
     </div>`;

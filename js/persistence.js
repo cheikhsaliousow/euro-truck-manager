@@ -209,7 +209,7 @@ export function loadGame(slot = S.activeSaveSlot) {
   S.driverPayrollAt = Number(saved.driverPayrollAt) || 0;
   ensureCandidateFlow();
   S.loan = saved.loan || null;
-  S.mailFolder = 'all';
+  S.mailFolder = 'demandes';
   S.mailSearch = '';
   S.mailSelectedId = null;
   S.started = true;

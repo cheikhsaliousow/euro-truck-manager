@@ -1423,9 +1423,9 @@ export function updateLiveUI() {
   const wallet = document.getElementById('walletAmount');
   if (wallet) wallet.textContent = formatMoney(S.money);
 
-  const unread = S.unread || 0;
+  /* La messagerie ne contient que le fret et l'équipe : pas les alertes. */
   const unreadRequests = (S.offers || []).filter(offer => offer.read !== true).length;
-  const mailCount = unread + (S.candidates || []).length + unreadRequests;
+  const mailCount = unreadRequests + (S.candidates || []).length;
   const coinsEl = document.getElementById('coinAmount');
   if (coinsEl) coinsEl.textContent = String(S.coins || 0);
   document.querySelectorAll('.mail-badge').forEach(badge => {
@@ -1689,19 +1689,6 @@ const ACTIONS = {
     renderMail();
     renderIcons();
   },
-  'mail-select': (el) => {
-    S.mailSelectedId = el.dataset.id;
-    S.mailCandidateId = null;
-    S.mailDriverId = null;
-    S.mailRequestId = null;
-    const item = (S.notifications || []).find(entry => entry.id === el.dataset.id);
-    if (item && !item.read) {
-      item.read = true;
-      S.unread = Math.max(0, (S.unread || 0) - 1);
-    }
-    renderMail();
-    renderIcons();
-  },
   'mail-back': () => {
     S.mailSelectedId = null;
     S.mailCandidateId = null;
@@ -1841,32 +1828,6 @@ const ACTIONS = {
         renderIcons();
       }
     });
-  },
-  'mail-unread': (el) => {
-    const item = (S.notifications || []).find(entry => entry.id === el.dataset.id);
-    if (item) {
-      item.read = false;
-      S.unread = (S.unread || 0) + 1;
-    }
-    S.mailSelectedId = null;
-    renderMail();
-    renderIcons();
-  },
-  'mail-delete': (el) => {
-    const index = (S.notifications || []).findIndex(entry => entry.id === el.dataset.id);
-    if (index >= 0) {
-      const [item] = S.notifications.splice(index, 1);
-      if (item && !item.read) S.unread = Math.max(0, (S.unread || 0) - 1);
-      toast('Message supprimé.', { icon: 'trash-2', tone: 'red' });
-    }
-    S.mailSelectedId = null;
-    renderMail();
-    renderIcons();
-  },
-  'mail-read-all': () => {
-    markNotificationsRead();
-    renderMail();
-    renderIcons();
   },
   'bank-open': (el) => {
     const bank = BANKS.find(item => item.id === el.dataset.bank) || BANKS[0];

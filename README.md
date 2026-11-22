@@ -27,22 +27,28 @@ python -m http.server 8080
 
 - **Europe uniquement** : 422 villes réparties dans 38 pays. La création suit
   le modèle d'Euro Coach : on choisit d'abord le **pays** (grille de drapeaux),
-  puis la **ville de base** dans ce pays. Les îles sans liaison routière
-  (Corse, Malte, Chypre, Crète, Baléares, Canaries, Madère) sont exclues du
-  réseau.
+  puis la **ville de base** dans ce pays. La sélection reprend les cartes
+  compactes d'Euro Coach : indice de demande coloré, région, **demandes par
+  jour**, recherche et filtres **Toutes / Forte demande / Demande modérée**.
+  Les îles sans liaison routière (Corse, Malte, Chypre, Crète, Baléares,
+  Canaries, Madère) sont exclues du réseau.
 - **Fonds photographiques** : bureau pour la création d'entreprise et les
   menus, entrepôt pour la Flotte et le Mail, camion pour le hub Plus.
   Les panneaux restent translucides sur ces photos, comme dans Euro Coach.
 - **Carte OpenStreetMap classique** : tuiles raster OSM, routes et libellés
-  réels, pastilles de villes, itinéraire bleu et camion. Zoom limité (5–7) et
+  réels, pastilles de villes, itinéraire bleu et camion. Le camion est un
+  **marqueur 3D vu de dessus** : halo animé en route, pastille d'état, survol
+  agrandi, info-bulle et popup (mission, progression, arrivée estimée). Il
+  **pivote selon le cap réel** du tronçon routier. Zoom limité (5–7) et
   déplacement borné au continent avec 2° de marge. Les packs PMTiles locaux
   restent dans le projet : la constante `USE_VECTOR_MAP` de `map.js` permet de
   rebasculer sur le rendu vectoriel hors ligne. Attribution :
   © OpenStreetMap contributors (ODbL).
 - **Itinéraires qui suivent les routes** : OSRM en ligne donne le tracé exact ;
   hors ligne, un graphe routier OSM embarqué (`assets/routes`, 137 villes et
-  713 tronçons) prend le relais. Un détour anormal est remplacé par une courbe
-  de secours.
+  713 tronçons) prend le relais. Les courbes de secours ne sont plus mises en
+  cache : le jeu retente une vraie route à la mission suivante. Un détour
+  anormal est remplacé par une courbe de secours.
 - **Soixante-six véhicules** répartis en huit gammes et vingt marques fictives :
   - **10 camionnettes** — Auvray (France), Asahi (Japon), Baxter (USA) —
     700 à 1 800 kg, 22 000 à 55 000 €.
@@ -83,7 +89,13 @@ python -m http.server 8080
   bloquée. Les offres sont adaptées à la charge, au volume et aux marchandises
   autorisées du véhicule ; **197 produits** répartis en 6 catégories, chacun
   avec sa vignette, son poids, son volume, son prix, son délai et sa pénalité.
-  Les citernes ne reçoivent que des produits liquides.
+  Les citernes ne reçoivent que des produits liquides. La fiche d'une demande
+  affiche un **bloc revenu net premium** : montant, marge, jauge de rentabilité
+  et détail carburant / péages / chauffeur.
+  Le **Mail** ne contient que les échanges utiles : **Demandes de fret**,
+  **Candidatures** et **Chauffeurs**, groupés en Clients / Équipe. Les
+  événements de partie (achats, prêts, livraisons) restent dans la cloche de
+  **notifications** et n'encombrent plus la messagerie.
   Le menu **Missions** sert au suivi : **En cours** (journal de mission :
   départ, chargement, route, livraison) et **Historique** (filtrable par
   période et statut).
