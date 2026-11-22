@@ -1,6 +1,6 @@
 /* ============================================================
    Pages du menu « Plus » : Mail, Banque, Statistiques, Objectifs,
-   Compte, Classement, Marché et Paramètres.
+   Compte, Classement, Réseau, Guide et Paramètres.
    Même disposition que dans Euro Coach Manager, contenu adapté
    au transport de marchandises.
    ============================================================ */
@@ -18,15 +18,16 @@ import { BANKS, currentLoan, loanProgress, quote } from './bank.js';
 import { objectives, objectivesSummary } from './objectives.js';
 import { settings } from './settings.js';
 import { countryFlagSVG, countryCodeFromName } from './country-flags.js';
-import { canAcceptOffer, missionNetEstimate } from './missions.js';
+import {
+  MAX_NEGOTIATION_ROUNDS, canAcceptOffer, missionNetEstimate, negotiationChance
+} from './missions.js';
 import { productImage } from './product-images.js';
-import { fuelIndex, fuelPriceFor, marketSummary } from './market.js';
 import {
   NATIONAL_ZONE, ZONES, availableCountries, canOpenHub, canUnlockZone, hubBonus, hubCost,
   hubCountOutsideHome, reputationOf, reputationTier, zoneCountries
 } from './network.js';
 import {
-  driverPermit, driverEnsemble
+  driverPermit, driverEnsemble, driverCondition
 } from './drivers.js';
 
 const icon = (name, cls = 'w-4 h-4') => `<i data-lucide="${name}" class="${cls}"></i>`;
@@ -154,7 +155,15 @@ function driverRow(driver) {
       ? `${tractor.brand} ${tractor.model} · véhicule seul`
       : `${tractor.brand} ${tractor.model} + ${trailer.brand} ${trailer.model}`
     : tractor ? 'Tracteur sans remorque' : 'Sans véhicule';
-  const chip = mission ? 'chip--blue' : complete ? 'chip--green' : 'chip--amber';
+  const condition = driverCondition(driver);
+  const chip = mission ? 'chip--blue' : condition !== 'ready' ? 'chip--amber' : complete ? 'chip--green' : 'chip--amber';
+  const statusLabel = mission
+    ? `En mission · ${esc(mission.offer.toName)}`
+    : condition === 'resting'
+      ? `En repos · ${formatDuration(Math.max(0, Number(driver.restUntil) - S.gameMinutes))}`
+      : condition === 'training'
+        ? `En formation · ${formatDuration(Math.max(0, Number(driver.trainingUntil) - S.gameMinutes))}`
+        : complete ? 'Prêt à conduire' : 'Ensemble incomplet';
   return `
     <button type="button" class="mail-row ${active ? 'active' : ''}" data-action="driver-select" data-id="${driver.id}">
       <span class="flex items-start gap-2.5">
@@ -166,7 +175,7 @@ function driverRow(driver) {
           </span>
           <span class="block text-[10px] text-slate-600 truncate mt-0.5">${esc(label)}</span>
           <span class="flex items-center gap-1.5 mt-1 min-w-0">
-            <span class="chip ${chip} chip--date">${mission ? `En mission · ${esc(mission.offer.toName)}` : complete ? 'Prêt à conduire' : 'Ensemble incomplet'}</span>
+            <span class="chip ${chip} chip--date">${statusLabel}</span>
             <span class="text-[8px] text-slate-500 truncate">${driver.experience} ans · permis ${driverPermit(driver)} · fatigue ${Math.round(driver.fatigue || 0)} %</span>
           </span>
         </span>
@@ -311,6 +320,8 @@ function renderRequestDetail() {
   const minutes = Math.max(1, Math.round((Number(offer.expiresAt) || S.gameMinutes) - S.gameMinutes));
   const acceptCheck = canAcceptOffer(offer);
   const canAccept = acceptCheck.ok;
+  const roundsLeft = Math.max(0, MAX_NEGOTIATION_ROUNDS - (Number(offer.negotiationRounds) || 0));
+  const chance = Math.round(negotiationChance(offer, 4) * 100);
   detail.innerHTML = `
     ${mailBackBar('Demandes')}
     <div class="p-4 sm:p-6">
@@ -324,6 +335,7 @@ function renderRequestDetail() {
           ${offer.returnLoad ? `<p class="inline-flex items-center gap-1 mt-1 text-[9px] font-semibold text-blue-700">${icon('undo-2', 'w-3 h-3')} Retour vers un dépôt · +8 %</p>` : ''}
           ${offer.demandMultiplier && Math.abs(offer.demandMultiplier - 1) > 0.03 ? `<p class="text-[9px] font-semibold ${offer.demandMultiplier > 1 ? 'text-emerald-700' : 'text-amber-700'} mt-0.5">Demande du marché ${offer.demandMultiplier > 1 ? '+' : ''}${Math.round((offer.demandMultiplier - 1) * 100)} %</p>` : ''}
           ${offer.clientFidelity > 0 ? `<p class="text-[9px] font-semibold text-emerald-700 mt-0.5">Client fidèle · +${Math.round(offer.clientFidelity * 100)} %</p>` : ''}
+          ${offer.counterPrice ? `<p class="text-[9px] font-semibold text-amber-700 mt-0.5">Contre-proposition : ${formatMoney(offer.counterPrice)} · +${offer.counterPercent} %</p>` : ''}
           <p class="inline-flex items-center gap-1 mt-1 text-[9px] font-semibold text-slate-600">${icon('truck', 'w-3 h-3')} ${esc(truckInfo.label)} · ${esc(truckInfo.driverName)}</p>
           <p class="text-[9px] text-slate-400 mt-1">Reçu à ${formatGameTime(offer.receivedAt || S.gameMinutes)} · expire dans ${minutes} min</p>
         </div>
@@ -373,8 +385,8 @@ function renderRequestDetail() {
         <button type="button" class="btn-dark flex-1" data-action="request-accept" data-id="${offer.id}" ${canAccept ? '' : 'disabled'}>
           ${icon('check', 'w-4 h-4')} Accepter la mission
         </button>
-        <button type="button" class="btn-light" data-action="request-negotiate" data-id="${offer.id}" ${Number(offer.negotiationAttempts) >= 1 ? 'disabled' : ''}>
-          ${icon('handshake', 'w-4 h-4')} ${Number(offer.negotiationAttempts) >= 1 ? 'Déjà négocié' : 'Négocier +5 %'}
+        <button type="button" class="btn-light" data-action="request-negotiate" data-id="${offer.id}" ${roundsLeft <= 0 || offer.negotiated ? 'disabled' : ''}>
+          ${icon('handshake', 'w-4 h-4')} ${offer.negotiated ? 'Prix négocié' : roundsLeft <= 0 ? 'Négociation terminée' : `Négocier · ${roundsLeft} round${roundsLeft > 1 ? 's' : ''} · ${chance} %`}
         </button>
         <button type="button" class="btn-danger" data-action="request-refuse" data-id="${offer.id}">Refuser</button>
         <button type="button" class="btn-light" data-action="request-map" data-id="${offer.id}">${icon('map', 'w-4 h-4')} Carte</button>
@@ -482,6 +494,23 @@ function renderDriverDetail() {
   const permit = driverPermit(driver);
   const current = driverEnsemble(driver);
   const driverMission = (S.missions || []).find(mission => mission.driverId === driver.id) || null;
+  const condition = driverCondition(driver);
+  const conditionUntil = condition === 'resting' ? Number(driver.restUntil) : Number(driver.trainingUntil);
+  const conditionLabel = driverMission
+    ? 'En mission'
+    : condition === 'resting' ? 'En repos'
+      : condition === 'training' ? 'En formation' : 'Disponible';
+  const conditionChip = driverMission ? 'chip--blue' : condition === 'ready' ? 'chip--green' : 'chip--amber';
+  const fatigue = Math.round(clamp(Number(driver.fatigue) || 0, 0, 100));
+  const mood = Math.round(clamp(Number(driver.mood) || 70, 0, 100));
+  const skill = Math.round(clamp(Number(driver.skill) || 50, 0, 100));
+  const speedFactor = clamp((0.88 + skill / 450) * (1 - fatigue / 300), 0.65, 1.15);
+  const busy = condition !== 'ready' || !!driverMission;
+  const stateLine = driverMission
+    ? `En mission ${driverMission.offer.fromName} → ${driverMission.offer.toName} · arrivée ${formatGameDateTime(driverMission.arriveAt)}.`
+    : condition === 'ready'
+      ? 'Le repos restaure toute la fatigue en 8 h. La formation donne +5 de conduite après 4 h.'
+      : `${conditionLabel} jusqu’à ${formatGameDateTime(conditionUntil)} · encore ${formatDuration(Math.max(0, conditionUntil - S.gameMinutes))}.`;
 
   detail.innerHTML = `
     ${mailBackBar('Chauffeurs')}
@@ -512,16 +541,19 @@ function renderDriverDetail() {
       <div class="mt-3 rounded-xl border border-slate-200 p-3">
         <div class="flex items-center justify-between gap-2">
           <p class="text-[9px] font-bold uppercase tracking-wider text-slate-500">État du chauffeur</p>
-          <span class="chip ${driver.fatigue > 70 ? 'chip--amber' : 'chip--green'} chip--date">${driver.fatigue > 70 ? 'Fatigué' : 'Disponible'}</span>
+          <span class="chip ${conditionChip} chip--date">${conditionLabel}${condition === 'ready' && fatigue > 70 ? ' · fatigué' : ''}</span>
         </div>
-        <div class="mt-2 text-[10px] text-slate-600 flex items-center justify-between"><span>Fatigue</span><b>${Math.round(driver.fatigue || 0)} %</b></div>
-        <div class="gauge mt-1"><span style="width:${Math.round(driver.fatigue || 0)}%"></span></div>
-        <div class="mt-2 text-[10px] text-slate-600 flex items-center justify-between"><span>Moral</span><b>${Math.round(driver.mood || 70)} %</b></div>
-        <div class="gauge gauge--green mt-1"><span style="width:${Math.round(driver.mood || 70)}%"></span></div>
-        <p class="text-[9px] text-slate-500 mt-2">${Number(driver.incidents) || 0} incident${Number(driver.incidents) > 1 ? 's' : ''} · formation ${Number(driver.trainingLevel) || 0}</p>
+        <div class="mt-2 text-[10px] text-slate-600 flex items-center justify-between"><span>Fatigue</span><b>${fatigue} %</b></div>
+        <div class="gauge mt-1"><span style="width:${fatigue}%"></span></div>
+        <div class="mt-2 text-[10px] text-slate-600 flex items-center justify-between"><span>Moral</span><b>${mood} %</b></div>
+        <div class="gauge gauge--green mt-1"><span style="width:${mood}%"></span></div>
+        <div class="mt-2 text-[10px] text-slate-600 flex items-center justify-between"><span>Conduite</span><b>${skill}/100</b></div>
+        <div class="gauge gauge--amber mt-1"><span style="width:${skill}%"></span></div>
+        <p class="text-[9px] text-slate-500 mt-2">${Number(driver.incidents) || 0} incident${Number(driver.incidents) > 1 ? 's' : ''} · formation ${Number(driver.trainingLevel) || 0} · vitesse estimée ${Math.round((78 * speedFactor))} km/h</p>
+        <p class="text-[9px] ${condition === 'ready' ? 'text-slate-500' : 'text-amber-700 font-semibold'} mt-1.5">${stateLine}</p>
         <div class="flex flex-wrap gap-2 mt-2.5">
-          <button type="button" class="btn-light flex-1" data-action="driver-rest" data-id="${driver.id}">${icon('bed-double', 'w-3.5 h-3.5')} Repos</button>
-          <button type="button" class="btn-light flex-1" data-action="driver-train" data-id="${driver.id}">${icon('graduation-cap', 'w-3.5 h-3.5')} Former · 2 500 €</button>
+          <button type="button" class="btn-light flex-1" data-action="driver-rest" data-id="${driver.id}" ${busy ? 'disabled' : ''}>${icon('bed-double', 'w-3.5 h-3.5')} Repos · 8 h</button>
+          <button type="button" class="btn-light flex-1" data-action="driver-train" data-id="${driver.id}" ${busy || S.money < 2500 ? 'disabled' : ''}>${icon('graduation-cap', 'w-3.5 h-3.5')} Former · 2 500 €</button>
         </div>
       </div>
 
@@ -923,106 +955,6 @@ export function renderRanking() {
       </div>
       <span class="text-[11px] font-semibold text-slate-700 tabular-nums">${formatMoney(row.score)}</span>
     </div>`).join('');
-}
-
-/* ────────────────────────── Marché ────────────────────────── */
-
-export function fuelPrice(cityName) {
-  return fuelPriceFor(cityName);
-}
-
-export function renderMarket() {
-  const fuel = document.getElementById('market-fuel');
-  if (fuel) {
-    const continent = company().continent;
-    const cities = continent ? citiesOf(continent) : [];
-    const current = S.truck ? S.truck.city : '';
-    const rows = cities
-      .map(city => ({ ...city, price: fuelPrice(city.name) }))
-      .sort((a, b) => a.price - b.price)
-      .slice(0, 8);
-    if (current && !rows.some(row => row.name === current)) {
-      const home = cities.find(city => city.name === current);
-      if (home) rows.push({ ...home, price: fuelPrice(home.name) });
-    }
-    fuel.innerHTML = rows.map(row => `
-      <div class="market-row ${row.name === current ? 'is-current' : ''}">
-        <span class="market-dot" style="background:${row.color || '#6366f1'}"></span>
-        <div class="min-w-0 flex-1">
-          <p class="text-[11px] font-semibold text-slate-900 truncate">${esc(row.name)}${row.name === current ? ' · votre position' : ''}</p>
-          <p class="text-[9.5px] text-slate-500 truncate inline-flex items-center gap-1.5">${flagOf(row.country)}<span class="truncate">${esc(row.region || '')}</span></p>
-        </div>
-        <span class="text-[11px] font-semibold text-slate-700 tabular-nums">${row.price.toFixed(3).replace('.', ',')} €/L</span>
-      </div>`).join('') || emptyState('fuel', 'Aucune ville disponible.');
-  }
-
-  const products = document.getElementById('market-products');
-  if (products) {
-    const map = new Map();
-    (S.offers || []).forEach(offer => {
-      const key = offer.productName || offer.cargoLabel || 'Fret';
-      const row = map.get(key) || { name: key, count: 0, rate: 0, best: 0 };
-      row.count += 1;
-      row.rate += (Number(offer.price) || 0) / Math.max(1, Number(offer.distanceKm) || 1);
-      row.best = Math.max(row.best, Number(offer.price) || 0);
-      map.set(key, row);
-    });
-    const rows = Array.from(map.values()).sort((a, b) => b.count - a.count).slice(0, 8);
-    products.innerHTML = rows.length ? rows.map(row => `
-      <div class="market-row">
-        <span class="market-dot" style="background:#0f172a"></span>
-        <div class="min-w-0 flex-1">
-          <p class="text-[11px] font-semibold text-slate-900 truncate">${esc(row.name)}</p>
-          <p class="text-[9.5px] text-slate-500">${row.count} offre${row.count > 1 ? 's' : ''} · meilleure : ${formatMoney(row.best)}</p>
-        </div>
-        <span class="text-[11px] font-semibold text-slate-700 tabular-nums">${(row.rate / row.count).toFixed(2).replace('.', ',')} €/km</span>
-      </div>`).join('') : emptyState('shopping-basket', 'Aucune offre sur le marché pour le moment.');
-  }
-
-  const date = document.getElementById('market-date');
-  if (date) date.textContent = `${formatGameDate()} · ${formatGameTime()}`;
-  const summary = marketSummary();
-  const base = document.getElementById('market-base');
-  if (base) base.textContent = `${summary.fuelPrice.toFixed(2).replace('.', ',')} €/L`;
-  const indexEl = document.getElementById('market-index');
-  if (indexEl) indexEl.textContent = `${fuelIndex().toFixed(2).replace('.', ',')} ×`;
-
-  const eventsHost = document.getElementById('market-events');
-  if (eventsHost) {
-    const countries = Object.entries(summary.countries)
-      .sort((a, b) => b[1] - a[1])
-      .slice(0, 10);
-    const eventsHtml = summary.events.length
-      ? summary.events.map(event => {
-        const days = Math.max(1, Math.ceil((Number(event.endAt) - S.gameMinutes) / 1440));
-        return `<div class="market-row">
-          <span class="market-row-icon" style="background:#eff6ff;color:#1d4ed8">${icon(event.icon || 'activity', 'w-4 h-4')}</span>
-          <div class="min-w-0 flex-1">
-            <p class="text-[11px] font-semibold text-slate-900 truncate">${esc(event.label)}</p>
-            <p class="text-[9px] text-slate-500">${event.family ? `Famille ${esc(event.family)}` : event.type === 'fuel' ? 'Carburant' : 'Tous les frets'} · ${days} jour${days > 1 ? 's' : ''}</p>
-          </div>
-          <span class="text-[11px] font-bold ${event.multiplier >= 1 ? 'text-emerald-700' : 'text-rose-700'} tabular-nums">${event.multiplier >= 1 ? '+' : ''}${Math.round((event.multiplier - 1) * 100)} %</span>
-        </div>`;
-      }).join('')
-      : `<div class="market-row"><span class="market-row-icon" style="background:#f0fdf4;color:#047857">${icon('activity', 'w-4 h-4')}</span><div class="min-w-0 flex-1"><p class="text-[11px] font-semibold text-slate-900">Marché stable</p><p class="text-[9px] text-slate-500">Aucun événement en cours.</p></div></div>`;
-    const countriesHtml = countries.map(([code, value]) => `
-      <div class="market-row">
-        ${countryFlagSVG(code, 11)}
-        <div class="min-w-0 flex-1"><p class="text-[11px] font-semibold text-slate-900 truncate">${esc(networkCountryName(code))}</p><p class="text-[9px] text-slate-500">demande ${Math.round(value * 100)} %</p></div>
-        <span class="text-[11px] font-bold ${value > 1.04 ? 'text-emerald-700' : value < 0.97 ? 'text-rose-700' : 'text-slate-500'} tabular-nums">${value > 1 ? '+' : ''}${Math.round((value - 1) * 100)} %</span>
-      </div>`).join('');
-    eventsHost.innerHTML = `
-      <div class="market-events-grid">
-        <div>
-          <p class="market-section-label">Événements en cours</p>
-          ${eventsHtml}
-        </div>
-        <div>
-          <p class="market-section-label">Demande par pays</p>
-          ${countriesHtml}
-        </div>
-      </div>`;
-  }
 }
 
 /* ────────────────────────── Boutique ────────────────────────── */

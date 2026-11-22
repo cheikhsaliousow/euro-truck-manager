@@ -65,7 +65,9 @@ export const S = {
   /* Marché */
   market: null,
 
-  /* Carte */
+  /* Carte et sites */
+  sites: [],
+  sitesContinent: null,
   map: null,
   mapReady: false,
   layers: {},

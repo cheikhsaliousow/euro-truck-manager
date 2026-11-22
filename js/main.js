@@ -9,11 +9,11 @@ import { saveGame, autosave } from './persistence.js';
 import { advanceRealTime } from './clock.js';
 import { tickMissions, tickMarket, tickRequests } from './missions.js';
 import { tickLoan } from './bank.js';
-import { updateCandidates, tickDriverPayroll } from './drivers.js';
+import { updateCandidates, tickDriverPayroll, tickDriverCondition } from './drivers.js';
 import { advanceMarket } from './market.js';
 import { notify } from './feedback.js';
 import { invalidateMap, updateTruckPosition } from './map.js';
-import { tickFleetMaintenance } from './fleet.js';
+import { tickFleetMaintenance, tickTransfers } from './fleet.js';
 
 function boot() {
   initUI();
@@ -41,7 +41,9 @@ function boot() {
     }
     updateCandidates();
     tickDriverPayroll();
+    tickDriverCondition();
     tickFleetMaintenance();
+    tickTransfers();
     updateLiveUI();
     if ((S.missions || []).some(mission => mission.phase === 'driving')) updateTruckPosition();
     autosave();

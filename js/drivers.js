@@ -3,7 +3,8 @@
    Même principe qu'Euro Coach Manager :
    - des candidatures arrivent dans le Mail et expirent ;
    - on recrute ou on refuse depuis la fiche du candidat ;
-   - les chauffeurs coûtent un salaire par jour de jeu.
+   - les chauffeurs coûtent un salaire par jour de jeu ;
+   - leur fatigue, leur moral et leur formation changent la conduite.
    ============================================================ */
 
 import { S } from './store.js';
@@ -26,6 +27,7 @@ const LAST = [
 const COLORS = ['#0f172a', '#1d4ed8', '#047857', '#b45309', '#7c3aed', '#be123c', '#0369a1', '#4d7c0f'];
 
 const MAX_CANDIDATES = 10;
+const MIN_CANDIDATES = 6;
 const CANDIDATE_TTL_MS = 45 * 60 * 1000;
 const NEW_CANDIDATE_MIN_MS = 4 * 60 * 1000;
 const NEW_CANDIDATE_MAX_MS = 7 * 60 * 1000;
@@ -92,8 +94,10 @@ export function ensureCandidateFlow(force = false) {
     if (driver.trailerId === undefined) driver.trailerId = null;
     if (!driver.tractorId || !driver.trailerId) driver.status = 'available';
   });
-  if (force || !S.candidates.length) {
-    S.candidates = Array.from({ length: force ? 8 : 5 }, () => makeCandidate());
+  if (force || S.candidates.length < MIN_CANDIDATES) {
+    while (S.candidates.length < (force ? 8 : MIN_CANDIDATES)) {
+      S.candidates.push(makeCandidate());
+    }
     S.nextCandidateAt = Date.now() + NEW_CANDIDATE_MIN_MS;
   }
   if (!Number(S.nextCandidateAt)) S.nextCandidateAt = Date.now() + NEW_CANDIDATE_MIN_MS;
@@ -108,7 +112,12 @@ export function updateCandidates() {
   const before = S.candidates.length;
   S.candidates = S.candidates.filter(candidate => now - (Number(candidate.arrivedAt) || now) < CANDIDATE_TTL_MS);
 
+  /* Il doit toujours rester plusieurs profils à consulter. */
   let arrived = false;
+  while (S.candidates.length < MIN_CANDIDATES) {
+    S.candidates.push(makeCandidate());
+    arrived = true;
+  }
   if (now >= (Number(S.nextCandidateAt) || 0) && S.candidates.length < MAX_CANDIDATES) {
     S.candidates.push(makeCandidate());
     S.nextCandidateAt = now + NEW_CANDIDATE_MIN_MS + Math.random() * (NEW_CANDIDATE_MAX_MS - NEW_CANDIDATE_MIN_MS);
@@ -142,6 +151,7 @@ export function hireCandidate(id) {
     trainingLevel: 0,
     status: 'available'
   });
+  ensureCandidateFlow();
   notify(
     'Nouveau chauffeur',
     `${candidate.name} rejoint votre entreprise (${candidate.experience} ans d’expérience, ${candidate.salary} €/jour).`,
@@ -156,6 +166,7 @@ export function refuseCandidate(id) {
   const candidate = (S.candidates || []).find(item => item.id === id);
   if (!candidate) return false;
   S.candidates = S.candidates.filter(item => item.id !== id);
+  ensureCandidateFlow();
   toast(`Candidature de ${candidate.name} refusée.`, { icon: 'user-x', tone: 'amber' });
   if (typeof S.onChange === 'function') S.onChange();
   return true;
@@ -272,6 +283,16 @@ export function assignEnsemble(driverId, vehicleId, trailerId) {
     : null;
   const assigningActive = vehicle.id === S.activeVehicleId;
 
+  if (driverCondition(driver) !== 'ready') {
+    toast(`Ce chauffeur est ${driverCondition(driver) === 'resting' ? 'en repos' : 'en formation'}.`, {
+      icon: 'clock', tone: 'amber'
+    });
+    return false;
+  }
+  if (vehicle.transfer || vehicle.status === 'transfer') {
+    toast('Ce véhicule est en convoyage vers un site.', { icon: 'route', tone: 'amber' });
+    return false;
+  }
   if (missionForTruck(vehicle.id)) {
     toast('Ce véhicule est en mission. Terminez-la avant de le confier.', {
       icon: 'alert-triangle', tone: 'amber'
@@ -348,7 +369,7 @@ export function unassignEnsemble(driverId) {
   const truck = (S.fleet || []).find(vehicle => vehicle.id === driver.tractorId);
   driver.tractorId = null;
   driver.trailerId = null;
-  driver.status = 'available';
+  driver.status = idleStatus(driver);
   if (truck) generateOffersForTruck(truck);
   toast(`${driver.name} rend son véhicule.`, { icon: 'check', tone: 'blue' });
   if (typeof S.onChange === 'function') S.onChange();
@@ -372,7 +393,7 @@ export function tickDriverPayroll() {
       }
       const busy = vehicle && missionForTruck(vehicle.id);
       if (!busy) {
-        driver.fatigue = Math.max(0, (Number(driver.fatigue) || 0) - 18);
+        driver.fatigue = Math.max(0, (Number(driver.fatigue) || 0) - 10);
         driver.mood = Math.max(0, Math.min(100, (Number(driver.mood) || 70) + (driver.fatigue < 30 ? 3 : -2)));
       }
     });
@@ -380,7 +401,22 @@ export function tickDriverPayroll() {
   }
 }
 
-/* Repos volontaire : le chauffeur récupère sans mission. */
+/* État réel d'un chauffeur : repos, formation ou disponible. */
+export function driverCondition(driver) {
+  if (!driver) return 'none';
+  if (Number(driver.restUntil) > S.gameMinutes) return 'resting';
+  if (Number(driver.trainingUntil) > S.gameMinutes) return 'training';
+  return 'ready';
+}
+
+/* Statut logique d'un chauffeur libre : repos, formation, assigné ou disponible. */
+function idleStatus(driver) {
+  if (Number(driver.restUntil) > S.gameMinutes) return 'resting';
+  if (Number(driver.trainingUntil) > S.gameMinutes) return 'training';
+  return driver.tractorId ? 'assigned' : 'available';
+}
+
+/* Repos volontaire : 8 h d'indisponibilité, puis fatigue remise à zéro. */
 export function restDriver(driverId) {
   const driver = (S.drivers || []).find(item => item.id === driverId);
   if (!driver) return false;
@@ -388,19 +424,27 @@ export function restDriver(driverId) {
     toast('Ce chauffeur est en mission.', { icon: 'alert-triangle', tone: 'amber' });
     return false;
   }
-  driver.fatigue = 0;
-  driver.mood = Math.min(100, (Number(driver.mood) || 70) + 12);
-  toast(`${driver.name} est reposé.`, { icon: 'bed-double', tone: 'green' });
+  if (driverCondition(driver) !== 'ready') {
+    toast('Ce chauffeur est déjà indisponible.', { icon: 'clock', tone: 'amber' });
+    return false;
+  }
+  driver.restUntil = S.gameMinutes + 480;
+  driver.status = 'resting';
+  toast(`${driver.name} part se reposer 8 heures.`, { icon: 'bed-double', tone: 'blue' });
   if (typeof S.onChange === 'function') S.onChange();
   return true;
 }
 
-/* Formation payante : améliore légèrement la conduite. */
+/* Formation payante : +5 de conduite, mais 4 heures d’indisponibilité. */
 export function trainDriver(driverId) {
   const driver = (S.drivers || []).find(item => item.id === driverId);
   if (!driver) return false;
   if ((S.missions || []).some(mission => mission.driverId === driverId)) {
     toast('Ce chauffeur est en mission.', { icon: 'alert-triangle', tone: 'amber' });
+    return false;
+  }
+  if (driverCondition(driver) !== 'ready') {
+    toast('Ce chauffeur est déjà indisponible.', { icon: 'clock', tone: 'amber' });
     return false;
   }
   const cost = 2500;
@@ -411,10 +455,34 @@ export function trainDriver(driverId) {
     return false;
   }
   addTransaction(`Formation · ${driver.name}`, -cost, { icon: 'graduation-cap' });
-  driver.skill = Math.min(100, (Number(driver.skill) || 50) + 2);
-  driver.trainingLevel = (Number(driver.trainingLevel) || 0) + 1;
-  driver.mood = Math.min(100, (Number(driver.mood) || 70) + 6);
-  toast(`${driver.name} progresse en conduite.`, { icon: 'graduation-cap', tone: 'green' });
+  driver.trainingUntil = S.gameMinutes + 240;
+  driver.status = 'training';
+  toast(`${driver.name} part en formation 4 heures.`, { icon: 'graduation-cap', tone: 'blue' });
   if (typeof S.onChange === 'function') S.onChange();
   return true;
+}
+
+/* Applique la fin des repos et formations. */
+export function tickDriverCondition() {
+  let changed = false;
+  for (const driver of S.drivers || []) {
+    if (Number(driver.restUntil) && S.gameMinutes >= Number(driver.restUntil)) {
+      driver.restUntil = 0;
+      driver.fatigue = 0;
+      driver.mood = Math.min(100, (Number(driver.mood) || 70) + 15);
+      driver.status = idleStatus(driver);
+      notify('Chauffeur reposé', `${driver.name} reprend le service.`, 'fleet');
+      changed = true;
+    }
+    if (Number(driver.trainingUntil) && S.gameMinutes >= Number(driver.trainingUntil)) {
+      driver.trainingUntil = 0;
+      driver.skill = Math.min(100, (Number(driver.skill) || 50) + 5);
+      driver.trainingLevel = (Number(driver.trainingLevel) || 0) + 1;
+      driver.mood = Math.min(100, (Number(driver.mood) || 70) + 6);
+      driver.status = idleStatus(driver);
+      notify('Formation terminée', `${driver.name} gagne 5 points de conduite.`, 'fleet');
+      changed = true;
+    }
+  }
+  return changed;
 }

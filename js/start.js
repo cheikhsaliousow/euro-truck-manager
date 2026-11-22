@@ -9,7 +9,7 @@
 import { S } from './store.js';
 import { citiesOf } from './continents.js';
 import { BASE_MONEY } from './data.js';
-import { initMap, drawMissionRoute } from './map.js';
+import { initMap, drawMissionRoute, renderSiteMarkers } from './map.js';
 import { renderAll, showView } from './ui.js';
 import {
   saveGame, listSaveSlots, loadGame, deleteSavedGame, normalizeSaveSlot
@@ -23,6 +23,8 @@ import { ensureRequests } from './missions.js';
 import { NATIONAL_ZONE, normalizeCompanyNetwork } from './network.js';
 import { createMarket } from './market.js';
 import { normalizeClients } from './clients.js';
+import { applyShipperRoster, generateShipperRoster } from './shippers.js';
+import { ensureSites } from './sites.js';
 
 const form = {
   firstName: '',
@@ -432,6 +434,8 @@ function createCompany() {
   };
   normalizeCompanyNetwork(S.company);
   normalizeClients(S.company);
+  generateShipperRoster(S.company);
+  applyShipperRoster(S.company);
   S.money = BASE_MONEY;
   S.gameMinutes = 0;
   S.transactions = [];
@@ -454,6 +458,9 @@ function createCompany() {
   S.missionTab = 'active';
   S.loan = null;
   S.market = createMarket();
+  S.sites = [];
+  S.sitesContinent = null;
+  ensureSites(true);
   S.coins = 10;
   S.coinsEarned = 0;
   S.drivers = [];
@@ -479,6 +486,7 @@ function createCompany() {
 export function enterGame() {
   document.getElementById('start-screen')?.classList.add('hidden');
   initMap();
+  renderSiteMarkers();
   if (S.missions.length) drawMissionRoute();
   renderAll();
   if (!S.truck) {

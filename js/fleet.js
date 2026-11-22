@@ -5,13 +5,17 @@
    ============================================================ */
 
 import { S } from './store.js';
-import { vehicleById } from './data.js';
-import { uid } from './utils.js';
+import { ECONOMY, vehicleById } from './data.js';
+import { uid, clamp } from './utils.js';
 import { addTransaction } from './finance.js';
 import { toast, notify } from './feedback.js';
 import { generateOffersForTruck, generateAllOffers, missionForTruck } from './missions.js';
 import { tractorInUse, trailerInUse } from './drivers.js';
 import { refreshTruckMarker, drawMissionRoute } from './map.js';
+import { citiesOf } from './continents.js';
+import { haversine } from './routing.js';
+import { fuelIndex } from './market.js';
+import { ensureSites, hasGarageIn, siteById, stationFuelPrice } from './sites.js';
 
 export function nextPlate() {
   let highest = 0;
@@ -207,6 +211,10 @@ export function serviceVehicle(id) {
     toast('Ce véhicule est déjà à l’atelier.', { icon: 'wrench', tone: 'amber' });
     return false;
   }
+  if (vehicle.transfer) {
+    toast('Ce véhicule est en convoyage vers un site.', { icon: 'route', tone: 'amber' });
+    return false;
+  }
   if (missionForTruck(id) || (S.missions || []).some(mission => mission.trailerId === id)) {
     toast('Terminez la mission en cours avant de réviser ce véhicule.', {
       icon: 'alert-triangle', tone: 'amber'
@@ -214,9 +222,9 @@ export function serviceVehicle(id) {
     return false;
   }
   const hubs = (S.company && S.company.hubs) || [];
-  if (!hubs.includes(vehicle.city)) {
-    toast('Atelier disponible uniquement dans un dépôt ou une agence de la ville.', {
-      icon: 'building-2', tone: 'amber'
+  if (!hubs.includes(vehicle.city) && !hasGarageIn(vehicle.city)) {
+    toast('Atelier disponible dans un dépôt, une agence ou un garage de la ville.', {
+      icon: 'wrench', tone: 'amber'
     });
     return false;
   }
@@ -236,6 +244,175 @@ export function serviceVehicle(id) {
   });
   if (typeof S.onChange === 'function') S.onChange();
   return true;
+}
+
+/* ─────────────── Stations-service et garages ─────────────── */
+
+function refuelAtStation(truck, site, silent = false) {
+  const missing = (Number(truck.tankL) || 0) - (Number(truck.fuelL) || 0);
+  if (missing < 0.5) {
+    if (!silent) toast('Le réservoir est déjà plein.', { icon: 'fuel', tone: 'amber' });
+    return false;
+  }
+  const price = stationFuelPrice(site);
+  const fullCost = Math.max(1, Math.round(missing * price));
+  const available = Math.max(0, Number(S.money) || 0);
+  const liters = available >= fullCost ? missing : Math.floor((available / price) * 10) / 10;
+  if (liters < 1) {
+    toast(`Il manque de la trésorerie pour le carburant à ${site.name}.`, {
+      icon: 'fuel', tone: 'red'
+    });
+    return false;
+  }
+  const cost = Math.max(1, Math.round(liters * price));
+  addTransaction(`Plein · ${site.name}`, -cost, { icon: 'fuel' });
+  truck.fuelL = clamp((Number(truck.fuelL) || 0) + liters, 0, truck.tankL);
+  toast(`Plein chez ${site.name} · ${cost.toLocaleString('fr-FR')} € · ${price.toFixed(2).replace('.', ',')} €/L`, {
+    icon: 'fuel', tone: 'green'
+  });
+  return true;
+}
+
+function performGarageService(truck, site) {
+  const cost = maintenanceCost(truck);
+  if ((Number(S.money) || 0) < cost) {
+    notify('Garage', `${truck.brand} ${truck.model} est arrivé mais la révision (${cost.toLocaleString('fr-FR')} €) n’est pas financée.`, 'fleet');
+    toast(`Révision non financée : ${cost.toLocaleString('fr-FR')} € manquants.`, {
+      icon: 'wrench', tone: 'red'
+    });
+    return false;
+  }
+  addTransaction(`Entretien · ${truck.brand} ${truck.model}`, -cost, { icon: 'wrench' });
+  truck.wear = 0;
+  truck.lastServiceKm = truck.odoKm;
+  notify('Garage', `${truck.brand} ${truck.model} révisé chez ${site.name} · ${cost.toLocaleString('fr-FR')} €.`, 'fleet');
+  toast(`${truck.brand} ${truck.model} révisé · ${cost.toLocaleString('fr-FR')} €`, {
+    icon: 'wrench', tone: 'green'
+  });
+  return true;
+}
+
+/* Envoie un camion libre vers une station ou un garage de la carte. */
+export function sendTruckToSite(truckId, siteId) {
+  ensureSites();
+  const truck = (S.fleet || []).find(item => item.id === truckId);
+  const site = siteById(siteId);
+  if (!truck || !site) return false;
+  if (truck.city === site.city) return useSite(truckId, siteId);
+
+  if (truck.transfer) {
+    toast('Ce camion est déjà en déplacement.', { icon: 'route', tone: 'amber' });
+    return false;
+  }
+  if (truck.status === 'maintenance') {
+    toast('Ce camion est à l’atelier.', { icon: 'wrench', tone: 'amber' });
+    return false;
+  }
+  if (missionForTruck(truck.id) || truck.status === 'loading' || truck.status === 'driving') {
+    toast('Terminez la mission de ce camion avant de l’envoyer.', {
+      icon: 'alert-triangle', tone: 'amber'
+    });
+    return false;
+  }
+
+  const continent = (S.company && S.company.continent) || 'europe';
+  const cities = citiesOf(continent);
+  const from = cities.find(city => city.name === truck.city);
+  const to = cities.find(city => city.name === site.city);
+  if (!from || !to) {
+    toast('Itinéraire introuvable vers ce site.', { icon: 'map', tone: 'amber' });
+    return false;
+  }
+
+  const distanceKm = Math.max(1, haversine(from.coords, to.coords) * 1.18);
+  const speed = Math.max(45, Number(truck.speedKmh) || 80);
+  const travelMin = Math.max(15, (distanceKm / speed) * 60 + 10);
+  const fuelLiters = (distanceKm * (Number(truck.lPer100) || 25)) / 100;
+  const energyPrice = (Number(truck.energyPrice) || ECONOMY.fuelPrice)
+    * (truck.energy === 'electric' ? 1 : fuelIndex());
+  const travelCost = Math.max(1, Math.round(fuelLiters * energyPrice));
+  if ((Number(S.money) || 0) < travelCost) {
+    toast(`Il manque ${(travelCost - S.money).toLocaleString('fr-FR')} € pour le convoyage.`, {
+      icon: 'wallet', tone: 'red'
+    });
+    return false;
+  }
+
+  addTransaction(`Convoyage · ${truck.plate || `${truck.brand} ${truck.model}`}`, -travelCost, { icon: 'route' });
+  truck.transfer = {
+    siteId: site.id,
+    kind: site.kind,
+    fromCity: truck.city,
+    toCity: site.city,
+    departAt: S.gameMinutes,
+    arriveAt: S.gameMinutes + travelMin,
+    distanceKm,
+    fuelLiters
+  };
+  truck.status = 'transfer';
+  S.offers = (S.offers || []).filter(offer => offer.truckId !== truck.id);
+  if (S.selectedOfferId && !S.offers.some(offer => offer.id === S.selectedOfferId)) S.selectedOfferId = null;
+  refreshTruckMarker();
+  notify(
+    'Convoyage',
+    `${truck.brand} ${truck.model} part vers ${site.name} à ${site.city}. Arrivée estimée dans ${Math.round(travelMin)} min.`,
+    'fleet'
+  );
+  toast(`${truck.plate || truck.model} en route vers ${site.city} · ${travelCost} €`, {
+    icon: site.kind === 'garage' ? 'wrench' : 'fuel', tone: 'blue'
+  });
+  if (typeof S.onChange === 'function') S.onChange();
+  return true;
+}
+
+/* Utilise un site quand le camion est déjà sur place. */
+export function useSite(truckId, siteId) {
+  ensureSites();
+  const truck = (S.fleet || []).find(item => item.id === truckId);
+  const site = siteById(siteId);
+  if (!truck || !site) return false;
+  if (truck.city !== site.city) return sendTruckToSite(truckId, siteId);
+  if (truck.transfer || truck.status === 'maintenance') {
+    toast('Ce camion est déjà occupé.', { icon: 'truck', tone: 'amber' });
+    return false;
+  }
+  if (missionForTruck(truck.id)) {
+    toast('Terminez la mission avant de passer au site.', { icon: 'alert-triangle', tone: 'amber' });
+    return false;
+  }
+  const done = site.kind === 'garage'
+    ? serviceVehicle(truck.id)
+    : refuelAtStation(truck, site);
+  if (done && typeof S.onChange === 'function') S.onChange();
+  return done;
+}
+
+/* Fait avancer les camions envoyés vers une station ou un garage. */
+export function tickTransfers() {
+  let changed = false;
+  for (const truck of S.fleet || []) {
+    const transfer = truck.transfer;
+    if (!transfer || S.gameMinutes < Number(transfer.arriveAt)) continue;
+    ensureSites();
+    const site = siteById(transfer.siteId);
+    truck.transfer = null;
+    truck.city = transfer.toCity || truck.city;
+    truck.odoKm = (Number(truck.odoKm) || 0) + (Number(transfer.distanceKm) || 0);
+    truck.fuelL = clamp((Number(truck.fuelL) || 0) - (Number(transfer.fuelLiters) || 0), 0, truck.tankL);
+    truck.status = 'idle';
+
+    if (site && site.kind === 'garage') performGarageService(truck, site);
+    else if (site) refuelAtStation(truck, site, true);
+
+    generateOffersForTruck(truck);
+    notify('Site atteint', `${truck.brand} ${truck.model} est à ${truck.city}${site ? ` · ${site.name}` : ''}.`, 'fleet');
+    changed = true;
+  }
+  if (changed) {
+    refreshTruckMarker();
+    if (typeof S.onChange === 'function') S.onChange();
+  }
+  return changed;
 }
 
 export function tickFleetMaintenance() {
@@ -260,6 +437,10 @@ export function sellVehicle(id) {
   if (index < 0) return false;
   if (S.fleet.length <= 1) {
     toast('Vous devez conserver au moins un véhicule.', { icon: 'alert-triangle', tone: 'amber' });
+    return false;
+  }
+  if ((S.fleet || []).find(vehicle => vehicle.id === id)?.transfer) {
+    toast('Attendez l’arrivée du camion avant de le vendre.', { icon: 'route', tone: 'amber' });
     return false;
   }
   if (missionForTruck(id)) {

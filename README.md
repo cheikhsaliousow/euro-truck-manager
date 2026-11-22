@@ -81,12 +81,12 @@ python -m http.server 8080
 - **Demandes de fret par mail** : les clients écrivent directement à
   l'entreprise dans **Mail → Demandes de fret** (« Bonjour Transit Company,
   nous souhaitons expédier 300 kg de bananes de Paris à Madrid… ») avec le
-  poids, le trajet, l'échéance et le **prix proposé**. Jusqu'à **24 demandes**
-  en attente, qui **expirent après 8 à 14 minutes de jeu** et sont renouvelées
-  en continu (une nouvelle toutes les 20 à 50 secondes). Le joueur compare les
-  mails lui-même, puis **accepte** (la mission démarre) ou **refuse** (le mail
-  est supprimé). Sans camion, les demandes arrivent mais l'acceptation est
-  bloquée. Les offres sont adaptées à la charge, au volume et aux marchandises
+  poids, le trajet, l'échéance et le **prix proposé**. **8 offres par camion**
+  sont disponibles en permanence, dont un **retour vers un dépôt**. Elles
+  **expirent après 8 à 14 minutes de jeu** et sont complétées en continu. Le
+  joueur compare les mails lui-même, puis **accepte** (la mission démarre) ou
+  **refuse** (le mail est remplacé). Sans camion, les demandes arrivent mais
+  l'acceptation est bloquée. Les offres sont adaptées à la charge, au volume et aux marchandises
   autorisées du véhicule ; **197 produits** répartis en 6 catégories, chacun
   avec sa vignette, son poids, son volume, son prix, son délai et sa pénalité.
   Les citernes ne reçoivent que des produits liquides. Chaque demande affiche
@@ -106,7 +106,8 @@ python -m http.server 8080
   période et statut).
 - **Chauffeurs et ensembles** comme dans Euro Coach : les candidatures
   arrivent dans le Mail (dossier **Candidatures**), avec expérience, note,
-  compétence et salaire journalier. Le **permis** (A, B, C ou D) est déduit de
+  compétence et salaire journalier. **Au moins 6 candidatures** restent
+  disponibles en permanence. Le **permis** (A, B, C ou D) est déduit de
   l'expérience. Un chauffeur peut conduire **seul** une camionnette, un fourgon,
   une benne ou un frigorifique, ou un **tracteur avec sa remorque** ; dans les
   deux cas son permis doit couvrir la classe du véhicule. Les remorques n'ont
@@ -148,24 +149,33 @@ python -m http.server 8080
 - **Mission** : chargement → route → livraison. Les camions avancent sur la
   carte en fonction de l'heure de jeu, pas image par image.
 - **Économie** : prix du fret, carburant, péages, chauffeur, pénalité de retard.
-- **Marché vivant** : indice carburant qui évolue chaque jour, demande par pays,
-  événements (récolte, boom construction, grève portuaire, pic pharmaceutique,
-  saison des fêtes…), offres de **retour vers un dépôt** (+8 %) pour éviter les
-  trajets à vide, **négociation** unique par contrat et **fidélité client**
-  jusqu’à +10 % après plusieurs livraisons.
+- **Marché vivant** (sans menu dédié, intégré aux contrats) : indice carburant
+  qui évolue chaque jour, demande par pays, événements (récolte, boom
+  construction, grève portuaire, pic pharmaceutique, saison des fêtes…), offres
+  de **retour vers un dépôt** (+8 %) pour éviter les trajets à vide,
+  **négociation en deux rounds** avec demande au choix (+3, +6 ou +10 %),
+  chance affichée, refus possible et **contre-proposition** du client, puis
+  **fidélité client** jusqu’à +10 % après plusieurs livraisons.
 - **Chauffeurs vivants** : fatigue, moral, incidents de route, repos et
   formation payante. Un chauffeur fatigué roule moins vite et risque davantage
-  un retard ; sa fiche affiche fatigue, moral, incidents et niveau de formation.
-- **Ateliers** : chaque dépôt ou agence permet de réviser un camion. La révision
-  coûte de l’argent et immobilise le véhicule quelques heures de jeu ; les
-  offres du camion sont retirées pendant l’immobilisation.
+  un retard ; sa fiche affiche fatigue, moral, conduite, incidents et niveau de
+  formation. Le **repos** immobilise le chauffeur 8 h et remet la fatigue à
+  zéro. La **formation** coûte 2 500 €, immobilise 4 h et donne +5 de conduite,
+  ce qui augmente réellement sa vitesse et réduit les incidents.
+- **Stations et garages sur la carte** : chaque pays possède une station-service
+  et un garage visibles par une icône. Le popup liste les camions libres et
+  permet de les **envoyer** sur place. Une station fait le plein au prix local ;
+  un garage révise complètement le camion (usure remise à zéro). Le convoyage
+  coûte du carburant et du temps de jeu. Les dépôts et agences restent aussi
+  des ateliers.
 - **Guide intégré** : le menu **Plus → Guide** explique la boucle de jeu, les
-  règles des chauffeurs, les retours à vide, la négociation, la fatigue et la
-  progression des licences.
+  règles des chauffeurs, les retours à vide, la négociation, la fatigue, les
+  stations et garages, et la progression des licences.
 - **Horloge réaliste fixe** : 1 heure réelle = 1 heure de jeu, comme Euro
   Coach Manager. Aucun mode accéléré, aucun réglage de vitesse.
-- **Expéditeurs cohérents** : chaque entreprise possède un **secteur** et ne
-  propose que les familles de produits de son métier. Le catalogue compte
+- **Expéditeurs cohérents et renouvelés** : à chaque partie, les **71
+  entreprises** reçoivent des noms générés à partir de leur secteur, uniques
+  dans la partie et stables jusqu’à la fin. Le catalogue compte
   **71 entreprises** réparties en **44 secteurs** (primeur, laiterie,
   boucherie, marée, pharmacie, brasserie, BTP, menuiserie, électronique,
   mobilier, élevage, chimie, luxe…) et **197 produits** en **18 familles**.
@@ -209,7 +219,7 @@ python -m http.server 8080
 - **Pièces (B)** : une pièce par livraison, échangeable dans la Boutique
   contre de la trésorerie ou un plein de carburant.
 - **Drapeaux** des pays : images PNG locales (149 pays, 55 Ko au total),
-  affichées dans la création, la Flotte, le Marché, le Classement et la carte.
+  affichées dans la création, la Flotte, le Classement et la carte.
 - **Flotte fluide** : seules les photos du véhicule affiché et de ses voisins
   sont préchargées ; la nouvelle photo arrive en fondu sans écran vide.
 
@@ -236,6 +246,7 @@ js/
   network.js          zones, réputation, autorisations et agences
   market.js           carburant, demande par pays et événements
   clients.js          fidélité des expéditeurs
+  sites.js            stations-service et garages générés
   shippers.js         entreprises, secteurs, familles et contrôle du catalogue
   data-cities.js      villes de France + cities-europe.js
   data-world.js       villes d'Amérique, d'Asie, d'Afrique, d'Océanie et de Russie
@@ -251,7 +262,7 @@ js/
   objectives.js       objectifs calculés depuis la progression
   settings.js         réglages généraux (sauvegarde auto, qualité, mails)
   pages.js            Mail, Banque, Statistiques, Objectifs, Compte,
-                      Classement, Marché, Paramètres
+                      Classement, Réseau, Guide, Paramètres
   persistence.js      sauvegarde / chargement / rattrapage
   start.js            création de l'entreprise (3 étapes, sans véhicule offert)
   ui.js               rendu des écrans et navigation
@@ -261,6 +272,7 @@ tests/
   economy.test.mjs    marché, événements et fidélité client (node --test)
   network.test.mjs    zones, 38 pays, réputation et agences (node --test)
   shippers.test.mjs   cohérence produits ↔ entreprises (node --test)
+  sites.test.mjs      stations, garages et noms d’entreprises (node --test)
 ```
 
 ## Règles et données
@@ -269,7 +281,8 @@ tests/
   peuvent rouler en parallèle. Chaque contrat exige un chauffeur assigné.
 - Les missions partent toujours de la ville où se trouve le camion.
 - Après livraison, de nouvelles offres sont générées sur place.
-- Prix : `distance × 1,05 €/km × coefficient de poids × coefficient de marchandise`.
+- Prix : `distance × 1,05 €/km × coefficient de poids × coefficient de marchandise`,
+  modulé par la demande du pays, les événements et la fidélité du client.
 - Coûts : carburant (31,5 L/100 km à 1,78 €/L), péages (0,075 €/km),
   chauffeur (0,16 €/km).
 - Retard : 2,5 % du prix par heure, plafonné à 60 %.

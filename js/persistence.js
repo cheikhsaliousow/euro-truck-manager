@@ -13,6 +13,8 @@ import { ensureCandidateFlow } from './drivers.js';
 import { normalizeCompanyNetwork } from './network.js';
 import { normalizeMarket } from './market.js';
 import { normalizeClients } from './clients.js';
+import { applyShipperRoster, migrateShipperNames } from './shippers.js';
+import { ensureSites } from './sites.js';
 import { formatMoney } from './utils.js';
 
 const SAVE_PREFIX = 'etm.save.v1.slot';
@@ -91,6 +93,8 @@ function snapshot() {
     selectedOfferId: S.selectedOfferId,
     loan: S.loan || null,
     market: S.market,
+    sites: S.sites,
+    sitesContinent: S.sitesContinent,
     candidates: S.candidates,
     drivers: S.drivers,
     nextCandidateAt: S.nextCandidateAt,
@@ -137,6 +141,7 @@ export function loadGame(slot = S.activeSaveSlot) {
   }
   normalizeCompanyNetwork(S.company);
   normalizeClients(S.company);
+  applyShipperRoster(S.company);
   S.gameMinutes = Number(saved.gameMinutes) || 0;
   S.money = Number(saved.money) || 0;
   S.coins = Number(saved.coins) || 0;
@@ -207,6 +212,7 @@ export function loadGame(slot = S.activeSaveSlot) {
     }] : []);
   S.missionSelectedId = S.missions[0] ? S.missions[0].id : null;
   S.offers = Array.isArray(saved.offers) ? saved.offers : [];
+  migrateShipperNames(S.company, S.offers);
   S.history = Array.isArray(saved.history) ? saved.history : [];
   S.notifications = Array.isArray(saved.notifications) ? saved.notifications : [];
   S.unread = Number(saved.unread) || 0;
@@ -219,12 +225,23 @@ export function loadGame(slot = S.activeSaveSlot) {
     driver.mood = Math.max(0, Math.min(100, Number.isFinite(Number(driver.mood)) ? Number(driver.mood) : 70));
     driver.incidents = Math.max(0, Number(driver.incidents) || 0);
     driver.trainingLevel = Math.max(0, Number(driver.trainingLevel) || 0);
+    driver.restUntil = Math.max(0, Number(driver.restUntil) || 0);
+    driver.trainingUntil = Math.max(0, Number(driver.trainingUntil) || 0);
+    if (driver.restUntil && driver.restUntil <= S.gameMinutes) driver.restUntil = 0;
+    if (driver.trainingUntil && driver.trainingUntil <= S.gameMinutes) driver.trainingUntil = 0;
+    if (Number(driver.restUntil) > S.gameMinutes) driver.status = 'resting';
+    else if (Number(driver.trainingUntil) > S.gameMinutes) driver.status = 'training';
+    else if (driver.tractorId) driver.status = 'assigned';
+    else driver.status = 'available';
   });
   S.nextCandidateAt = Number(saved.nextCandidateAt) || 0;
   S.driverPayrollAt = Number(saved.driverPayrollAt) || 0;
   ensureCandidateFlow();
   S.loan = saved.loan || null;
   S.market = normalizeMarket(saved.market);
+  S.sites = Array.isArray(saved.sites) ? saved.sites : [];
+  S.sitesContinent = saved.sitesContinent || null;
+  ensureSites();
   S.mailFolder = 'demandes';
   S.mailCountry = null;
   S.mailSearch = '';
@@ -257,8 +274,13 @@ export function loadGame(slot = S.activeSaveSlot) {
       vehicle.wear = 0;
       vehicle.lastServiceKm = vehicle.odoKm;
       vehicle.serviceUntil = 0;
-    } else if (vehicle.status !== 'idle') {
-      vehicle.status = 'idle';
+    } else if (vehicle.transfer && validNames.has(vehicle.transfer.toCity)) {
+      vehicle.transfer.siteId = vehicle.transfer.siteId || '';
+      vehicle.transfer.arriveAt = Number(vehicle.transfer.arriveAt) || S.gameMinutes;
+      vehicle.status = 'transfer';
+    } else {
+      vehicle.transfer = null;
+      if (vehicle.status !== 'idle') vehicle.status = 'idle';
     }
   }
   for (const trailer of S.trailers) {

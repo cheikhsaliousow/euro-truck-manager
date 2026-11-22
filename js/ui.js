@@ -11,17 +11,18 @@ import {
   updateClockUI
 } from './clock.js';
 import {
-  acceptOffer, cityByName, generateAllOffers, missionForTruck,
-  missionProgress, missionNetEstimate, negotiateOffer, refuseRequest
+  acceptOffer, acceptCounterOffer, cityByName, generateAllOffers, missionForTruck,
+  missionProgress, missionNetEstimate, negotiateOffer, negotiationChance,
+  refuseRequest, MAX_NEGOTIATION_ROUNDS
 } from './missions.js';
 import {
   formatDuration, formatKm, formatMoney, formatSignedMoney, formatTonnes, formatVolume,
   round, escapeHtml as esc
 } from './utils.js';
-import { focusCity, focusMission, invalidateMap, updateTruckPosition } from './map.js';
+import { focusCity, focusMission, invalidateMap, renderSiteMarkers, updateTruckPosition } from './map.js';
 import { loadRoute } from './routing.js';
 import { markNotificationsRead, closeModal, openModal, confirmAction, notify, toast } from './feedback.js';
-import { buyVehicle, selectVehicle, sellVehicle, saleValue, maintenanceCost, maintenanceDueKm, serviceVehicle, attachTrailer, detachTrailer, sellTrailer } from './fleet.js';
+import { buyVehicle, selectVehicle, sellVehicle, saleValue, maintenanceCost, maintenanceDueKm, serviceVehicle, sendTruckToSite, useSite, attachTrailer, detachTrailer, sellTrailer } from './fleet.js';
 import { saveNow, resetGame, loadGame } from './persistence.js';
 import { settings, setSetting, resetSettings } from './settings.js';
 import { BANKS, takeLoan, repayLoan, quote } from './bank.js';
@@ -30,10 +31,11 @@ import { objectivesSummary } from './objectives.js';
 import { NATIONAL_ZONE, ZONES, canOpenHub, canUnlockZone, reputationOf, zoneById } from './network.js';
 import {
   renderMail, renderBank, renderBankSimulator, renderStats, renderObjectivesPage,
-  renderAccount, renderRanking, renderMarket, renderSettingsPage, renderShop, renderOperations,
+  renderAccount, renderRanking, renderSettingsPage, renderShop, renderOperations,
   renderNetwork, COIN_PACKS
 } from './pages.js';
 import { addTransaction } from './finance.js';
+import { hasGarageIn } from './sites.js';
 
 import { productImage } from './product-images.js';
 import { countryFlagSVG, countryCodeFromName } from './country-flags.js';
@@ -307,12 +309,11 @@ const VIEW_META = {
   reseau: ['Réseau', 'Autorisations, réputation et agences'],
   guide: ['Guide', 'Boucle de jeu, règles et conseils'],
   boutique: ['Boutique', 'Échangez vos pièces'],
-  marche: ['Marché', 'Carburant et cours du fret'],
   parametres: ['Paramètres', 'Sauvegarde, affichage et préférences']
 };
 
 /* Les écrans accessibles depuis le hub « Plus » gardent son onglet actif. */
-const PLUS_SPACE = ['plus', 'banque', 'statistiques', 'objectifs', 'exploitation', 'reseau', 'guide', 'compte', 'classement', 'boutique', 'marche', 'parametres'];
+const PLUS_SPACE = ['plus', 'banque', 'statistiques', 'objectifs', 'exploitation', 'reseau', 'guide', 'compte', 'classement', 'boutique', 'parametres'];
 
 const icon = (name, cls = 'w-4 h-4') => `<i data-lucide="${name}" class="${cls}"></i>`;
 
@@ -395,7 +396,7 @@ export function showView(name) {
   const heading = document.getElementById('pageHeading');
   if (heading) heading.classList.toggle('hidden', name === 'flotte');
   const pageDate = document.getElementById('pageDate');
-  const noDate = ['mail', 'plus', 'banque', 'statistiques', 'objectifs', 'reseau', 'guide', 'compte', 'classement', 'boutique', 'marche', 'parametres'];
+  const noDate = ['mail', 'plus', 'banque', 'statistiques', 'objectifs', 'reseau', 'guide', 'compte', 'classement', 'boutique', 'parametres'];
   if (pageDate) pageDate.classList.toggle('hidden', noDate.includes(name));
 
   if (name === 'carte') {
@@ -1083,7 +1084,9 @@ export function renderFleetMaintenance() {
         const cost = maintenanceCost(vehicle);
         const wear = Math.round(vehicle.wear);
         const overdue = due <= 0;
-        const button = S.money >= cost;
+        const atGarage = ((S.company && S.company.hubs) || []).includes(vehicle.city)
+          || hasGarageIn(vehicle.city);
+        const button = S.money >= cost && atGarage;
         const isTrailer = familyOf(vehicle) === 'remorque';
         return `
           <div class="fleet-maintenance-row">
@@ -1106,10 +1109,11 @@ export function renderFleetMaintenance() {
             </div>
             <div class="text-right shrink-0">
               <p class="text-[12px] font-bold text-slate-900 tabular-nums">${formatMoney(cost)}</p>
-              <button type="button" data-action="fleet-service" data-id="${vehicle.id}"
+              <button type="button" data-action="fleet-service" data-id="${vehicle.id}" ${atGarage ? '' : 'disabled'}
                 class="mt-1.5 rounded-md px-2.5 py-1 text-[10px] font-semibold transition ${button ? 'bg-slate-900 text-white hover:bg-slate-800' : 'bg-slate-100 text-slate-400 cursor-not-allowed'}">
-                Réviser
+                ${atGarage ? 'Réviser' : 'Garage sur la carte'}
               </button>
+              ${atGarage ? '' : `<p class="text-[8px] text-slate-400 mt-1">${esc(vehicle.city || '')}</p>`}
             </div>
           </div>`;
       }).join('')}
@@ -1255,6 +1259,9 @@ export function renderFleet() {
     } else if (vehicle.status === 'maintenance') {
       label = 'En atelier';
       tone = 'hub-chip--busy';
+    } else if (vehicle.transfer) {
+      label = `Convoyage · ${vehicle.transfer.toCity}`;
+      tone = 'hub-chip--busy';
     } else if (isOwnedTrailers) {
       if (driverUsing) {
         label = 'Confiée à un chauffeur';
@@ -1322,6 +1329,12 @@ export function renderFleet() {
             <p class="text-[8px] font-bold uppercase tracking-wider text-sky-800">Atelier</p>
             <p class="text-[11px] font-semibold text-slate-900 mt-0.5">Révision en cours</p>
             <p class="text-[9px] text-slate-600">Prêt à ${formatGameDateTime(vehicle.serviceUntil || S.gameMinutes)}</p>
+          </div>` : ''}
+        ${vehicle.transfer ? `
+          <div class="rounded-lg border border-sky-200 bg-sky-50 px-2.5 py-2">
+            <p class="text-[8px] font-bold uppercase tracking-wider text-sky-800">Convoyage</p>
+            <p class="text-[11px] font-semibold text-slate-900 mt-0.5">${esc(vehicle.transfer.fromCity)} → ${esc(vehicle.transfer.toCity)}</p>
+            <p class="text-[9px] text-slate-600">Arrivée à ${formatGameDateTime(vehicle.transfer.arriveAt)}</p>
           </div>` : ''}
         ${vehicleMission ? `
           <div class="rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-2">
@@ -1470,7 +1483,6 @@ export function renderPlus() {
   if (S.view === 'reseau') renderNetwork();
   if (S.view === 'compte') renderAccount();
   if (S.view === 'classement') renderRanking();
-  if (S.view === 'marche') renderMarket();
   if (S.view === 'boutique') renderShop();
   if (S.view === 'parametres') renderSettingsPage();
   renderIcons();
@@ -1542,6 +1554,98 @@ export function openNotifications() {
   });
 }
 
+/* ────────────────────────── Négociation ────────────────────────── */
+
+function negotiationRow(offer, percent, disabled) {
+  const chance = Math.round(negotiationChance(offer, percent) * 100);
+  const price = Math.round(((Number(offer.price) || 0) * (1 + percent / 100)) / 10) * 10;
+  return `
+    <button type="button" class="btn-light w-full flex items-center justify-between gap-2" data-action="neg-ask" data-id="${offer.id}" data-percent="${percent}" ${disabled ? 'disabled' : ''}>
+      <span class="font-semibold">Demander +${percent} %</span>
+      <span class="text-right">
+        <b class="block text-[12px] text-slate-900 tabular-nums">${formatMoney(price)}</b>
+        <span class="block text-[8px] font-semibold ${chance >= 55 ? 'text-emerald-700' : chance >= 35 ? 'text-amber-700' : 'text-rose-700'}">${chance} % de réussite</span>
+      </span>
+    </button>`;
+}
+
+function showNegotiationModal(offerId, result = null) {
+  const offer = (S.offers || []).find(item => item.id === offerId);
+  if (!offer) return;
+  const roundsLeft = Math.max(0, MAX_NEGOTIATION_ROUNDS - (Number(offer.negotiationRounds) || 0));
+  const locked = roundsLeft <= 0 || offer.negotiated;
+  const reputation = Math.round(reputationOf(S.company));
+  const fidelity = Math.round((Number(offer.clientFidelity) || 0) * 100);
+
+  let banner = '';
+  if (result && result.ok) {
+    banner = `<div class="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 mb-3">
+      <p class="text-[11px] font-bold text-emerald-800">Le client accepte votre prix.</p>
+      <p class="text-[10px] text-emerald-700 mt-0.5">Nouveau tarif : <b>${formatMoney(result.price)}</b> · négociation terminée.</p>
+    </div>`;
+  } else if (result && result.refused) {
+    banner = `<div class="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 mb-3">
+      <p class="text-[11px] font-bold text-amber-800">Le client refuse ce montant.</p>
+      <p class="text-[10px] text-amber-700 mt-0.5">${offer.counterPrice
+        ? `Il propose une contre-offre à ${formatMoney(offer.counterPrice)} (+${offer.counterPercent} %).`
+        : 'La négociation est close pour cette offre.'}</p>
+    </div>`;
+  }
+
+  const counter = offer.counterPrice && !offer.negotiated ? `
+    <div class="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 mt-3">
+      <p class="text-[9px] font-bold uppercase tracking-wider text-amber-800">Contre-proposition du client</p>
+      <div class="flex items-center justify-between gap-2 mt-1.5">
+        <p class="text-[18px] font-extrabold text-slate-900 tabular-nums">${formatMoney(offer.counterPrice)}</p>
+        <button type="button" class="btn-dark" data-action="neg-counter" data-id="${offer.id}">Accepter</button>
+      </div>
+      <p class="text-[9px] text-amber-700 mt-1">+${offer.counterPercent} % par rapport au prix actuel.</p>
+    </div>` : '';
+
+  const body = `
+    <div class="detail-hero">
+      <div class="flex items-center justify-between gap-3">
+        <div>
+          <p class="text-[9px] font-bold uppercase tracking-wider text-slate-500">Prix actuel du contrat</p>
+          <p class="text-[26px] font-extrabold text-slate-900 tabular-nums leading-none mt-1">${formatMoney(offer.price)}</p>
+          <p class="text-[9px] text-slate-500 mt-1">${esc(offer.shipper || 'Client')} · ${esc(offer.fromName)} → ${esc(offer.toName)}</p>
+        </div>
+        <div class="w-11 h-11 rounded-xl bg-indigo-50 text-indigo-700 grid place-items-center">
+          <i data-lucide="handshake" class="w-5 h-5"></i>
+        </div>
+      </div>
+    </div>
+    ${banner}
+    <div class="grid grid-cols-2 gap-2 mt-3">
+      <div class="rounded-xl border border-slate-200 px-3 py-2">
+        <p class="text-[8px] uppercase tracking-wider text-slate-500">Réputation</p>
+        <p class="text-[12px] font-semibold text-slate-900 mt-0.5">${reputation}/100</p>
+      </div>
+      <div class="rounded-xl border border-slate-200 px-3 py-2">
+        <p class="text-[8px] uppercase tracking-wider text-slate-500">Client fidèle</p>
+        <p class="text-[12px] font-semibold ${fidelity > 0 ? 'text-emerald-700' : 'text-slate-900'} mt-0.5">${fidelity > 0 ? `+${fidelity} %` : '—'}</p>
+      </div>
+    </div>
+    <p class="text-[10px] text-slate-600 leading-relaxed mt-3">Choisissez votre demande. Plus le montant est élevé, plus le client risque de refuser. Un refus peut ouvrir une contre-proposition.</p>
+    <div class="grid grid-cols-1 gap-2 mt-2">
+      ${negotiationRow(offer, 3, locked)}
+      ${negotiationRow(offer, 6, locked)}
+      ${negotiationRow(offer, 10, locked)}
+    </div>
+    ${counter}
+    <p class="text-[9px] text-slate-400 mt-3">${locked
+      ? offer.negotiated ? 'Cette offre a déjà été renégociée.' : 'Le client ne négocie plus cette offre.'
+      : `Round ${Math.min(MAX_NEGOTIATION_ROUNDS, (Number(offer.negotiationRounds) || 0) + 1)} sur ${MAX_NEGOTIATION_ROUNDS}.`}</p>
+  `;
+
+  openModal({
+    title: 'Négocier le contrat',
+    sub: 'Prix, risque et contre-proposition',
+    body,
+    actions: [{ label: 'Fermer', className: 'btn-light' }]
+  });
+}
+
 /* ────────────────────────── Actions globales ────────────────────────── */
 
 function previewLoan() {
@@ -1556,6 +1660,14 @@ function previewLoan() {
 const ACTIONS = {
   'map-zoom-in': () => { if (S.map) S.map.zoomIn(); },
   'map-zoom-out': () => { if (S.map) S.map.zoomOut(); },
+  'site-send': (el) => {
+    if (sendTruckToSite(el.dataset.truck, el.dataset.site) && S.map) S.map.closePopup();
+    renderIcons();
+  },
+  'site-use': (el) => {
+    if (useSite(el.dataset.truck, el.dataset.site) && S.map) S.map.closePopup();
+    renderIcons();
+  },
   'notifications-open': () => openNotifications(),
   'modal-close': () => closeModal(),
   'open-history': () => { S.missionTab = 'history'; showView('missions'); },
@@ -1588,10 +1700,24 @@ const ACTIONS = {
     }
   },
   'request-negotiate': (el) => {
-    const result = negotiateOffer(el.dataset.id, 5);
-    if (result.ok) S.mailRequestId = el.dataset.id;
+    S.mailRequestId = el.dataset.id;
+    showNegotiationModal(el.dataset.id);
+  },
+  'neg-ask': (el) => {
+    const id = el.dataset.id;
+    const result = negotiateOffer(id, Number(el.dataset.percent) || 3);
+    S.mailRequestId = id;
     renderMail();
     renderIcons();
+    showNegotiationModal(id, result);
+  },
+  'neg-counter': (el) => {
+    const id = el.dataset.id;
+    const result = acceptCounterOffer(id);
+    S.mailRequestId = id;
+    renderMail();
+    renderIcons();
+    if (result.ok) showNegotiationModal(id, result);
   },
   'request-accept': (el) => {
     const id = el.dataset.id;
@@ -1809,6 +1935,7 @@ const ACTIONS = {
         toast(`Agence ouverte à ${cityName}`, { icon: 'building-2', tone: 'green' });
         S.offers = [];
         generateAllOffers();
+        renderSiteMarkers();
         renderPlus();
         renderIcons();
       }

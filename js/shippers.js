@@ -406,6 +406,128 @@ export const SHIPPERS = [
   }
 ];
 
+/* ── Noms d’entreprises générés par partie ──
+   Les modèles ci-dessus gardent leur secteur, leurs familles et leurs
+   spécialités. Seuls les noms changent : chaque partie reçoit un réseau
+   d’entreprises cohérent avec le métier, stable jusqu’à la fin. */
+
+export const SHIPPER_IDS = SHIPPERS.map(shipper => shipper.name);
+
+const SECTOR_ROOTS = {
+  primeur: ['Verdelune', 'Primeurs', 'Potager', 'Récolte', 'Jardins', 'Sillon'],
+  cooperative: ['Coopérative', 'Terre', 'Moisson', 'Alliance', 'Agri', 'Campagne'],
+  epicerie: ['Épicerie', 'Saveurs', 'Comptoir', 'Maison', 'Terroir', 'Échoppe'],
+  distribution: ['Halles', 'Rives', 'Marché', 'Distribution', 'Enseigne', 'Carrefour'],
+  proximite: ['Proximité', 'Coin', 'Place', 'Supérette', 'Voisin', 'Échoppe'],
+  grossiste: ['Grossiste', 'Comptoir', 'Appro', 'Septentrion', 'Cargo', 'Ravitail'],
+  logistique: ['Logistique', 'Achemin', 'Cime', 'Transit', 'Relais', 'Flux'],
+  laiterie: ['Laiterie', 'Crémerie', 'Prairie', 'Herbage', 'Lait', 'Val'],
+  fromagerie: ['Fromagerie', 'Affinage', 'Cave', 'Tome', 'Belval', 'Pâtre'],
+  boucherie: ['Boucherie', 'Étal', 'Ferme', 'Bœuf', 'Granville', 'Halle'],
+  maree: ['Marée', 'Océan', 'Atlantique', 'Pêche', 'Littoral', 'Criée'],
+  froid: ['Froid', 'Glace', 'Froidcel', 'Arctique', 'Chaîne', 'Thermo'],
+  cerealier: ['Moulin', 'Céréales', 'Meunerie', 'Farine', 'Blé', 'Moisson'],
+  confiserie: ['Confiserie', 'Douceur', 'Sucre', 'Bonbon', 'Chocolat', 'Gourmand'],
+  torrefaction: ['Café', 'Torréfaction', 'Ristretto', 'Épices', 'Arabica', 'Brûlerie'],
+  conserverie: ['Conserverie', 'Bocal', 'Sardine', 'Littoral', 'Réserve', 'Appert'],
+  tabac: ['Tabac', 'Buraliste', 'Tabacoop', 'Carnet', 'Fumeur', 'Régie'],
+  surgeles: ['Surgelés', 'Arctique', 'Glacial', 'Gel', 'Polar', 'Frost'],
+  brasserie: ['Brasserie', 'Brasse', 'Houblon', 'Malterie', 'Nord', 'Cuve'],
+  source: ['Source', 'Eau', 'Claire', 'Fontaine', 'Minérale', 'Ruissel'],
+  boissons: ['Boissons', 'Jus', 'Verger', 'Soda', 'Fontaine', 'Sirop'],
+  pharmacie: ['Pharmacie', 'Laboratoire', 'Santé', 'Médical', 'Officine', 'Sanor'],
+  droguerie: ['Droguerie', 'Entretien', 'Hygiène', 'Nettoyage', 'Maison', 'Pur'],
+  mode: ['Mode', 'Atelier', 'Trame', 'Fil', 'Coton', 'Couture'],
+  literie: ['Literie', 'Linge', 'Maison', 'Drap', 'Confort', 'Textile'],
+  btp: ['Bâtir', 'Construction', 'Matériaux', 'Chantier', 'Béton', 'Structure'],
+  bois: ['Bois', 'Menuiserie', 'Scierie', 'Chêne', 'Planche', 'Dufresne'],
+  granulats: ['Granulats', 'Carrière', 'Sable', 'Gravier', 'Minéral', 'Extraction'],
+  industrie: ['Industrie', 'Mécavia', 'Moteurs', 'Pièces', 'Atelier', 'Mécanique'],
+  mobilite: ['Mobilité', 'Cycles', 'Motos', 'Roue', 'Pédale', 'Garage'],
+  hightech: ['High-tech', 'Digital', 'Circéa', 'TechNova', 'Écran', 'Circuit'],
+  informatique: ['Informatique', 'Digitalis', 'Réseau', 'Serveur', 'Data', 'Système'],
+  mobilier: ['Mobilier', 'Maison', 'Comble', 'Assise', 'Intérieur', 'Meuble'],
+  elevage: ['Élevage', 'Prairial', 'Ranch', 'Bétail', 'Ferme', 'Troupeau'],
+  chimie: ['Chimie', 'Phytalis', 'Minéralis', 'Rhénane', 'Engrais', 'Molécule'],
+  papeterie: ['Papeterie', 'Papier', 'Volant', 'Feuille', 'Rame', 'Cahier'],
+  loisirs: ['Sport', 'Plein Air', 'Altitude', 'Loisirs', 'Randonnée', 'Évasion'],
+  jouets: ['Jouet', 'Club', 'Enfant', 'Puzzle', 'Ludique', 'Petit Monde'],
+  luxe: ['Luxe', 'Éclat', 'Maison', 'Prestige', 'Rare', 'Collection'],
+  vins: ['Cave', 'Cep', 'Vigne', 'Millésime', 'Chai', 'Domaine'],
+  joaillerie: ['Joaillerie', 'Vermeil', 'Or', 'Écrin', 'Gemme', 'Atelier'],
+  art: ['Galerie', 'Art', 'Toile', 'Atelier', 'Collection', 'Cadre'],
+  parfumerie: ['Parfumerie', 'Flora', 'Essence', 'Senteur', 'Alambic', 'Maison'],
+  horticulture: ['Horticulture', 'Fleur', 'Serre', 'Jardin', 'Saison', 'Pétale']
+};
+
+const NAME_SUFFIXES = [
+  '& Cie', '& Fils', 'Group', 'Logistique', 'Distribution', 'France', 'Europe',
+  'du Nord', 'du Sud', 'de l’Ouest', 'de l’Est', 'des Alpes', 'du Littoral',
+  'du Val', 'Express', 'Services', 'Réuni', '& Partners', 'Central', 'Transit'
+];
+
+function generatedName(sector, used) {
+  const roots = SECTOR_ROOTS[sector] || ['Maison', 'Compagnie', 'Groupe'];
+  for (let attempt = 0; attempt < 40; attempt += 1) {
+    const root = roots[Math.floor(Math.random() * roots.length)];
+    const suffix = NAME_SUFFIXES[Math.floor(Math.random() * NAME_SUFFIXES.length)];
+    const name = Math.random() < 0.25 ? root : `${root} ${suffix}`;
+    if (!used.has(name)) return name;
+  }
+  const base = roots[Math.floor(Math.random() * roots.length)];
+  let index = 2;
+  while (used.has(`${base} ${index}`)) index += 1;
+  return `${base} ${index}`;
+}
+
+export function generateShipperRoster(company) {
+  if (!company) return {};
+  const used = new Set();
+  const roster = {};
+  SHIPPERS.forEach((shipper, index) => {
+    const name = generatedName(shipper.sector, used);
+    used.add(name);
+    roster[SHIPPER_IDS[index]] = name;
+  });
+  company.shipperRoster = roster;
+  return roster;
+}
+
+export function applyShipperRoster(company) {
+  if (!company) return;
+  if (!company.shipperRoster || typeof company.shipperRoster !== 'object') {
+    generateShipperRoster(company);
+  }
+  SHIPPERS.forEach((shipper, index) => {
+    const name = company.shipperRoster[SHIPPER_IDS[index]];
+    if (name) shipper.name = name;
+  });
+}
+
+/* Sauvegardes créées avant les noms aléatoires : on renomme les offres
+   et les fiches de fidélité pour conserver la continuité de la partie. */
+export function migrateShipperNames(company, offers = []) {
+  if (!company || !company.shipperRoster) return;
+  const mapping = new Map();
+  SHIPPERS.forEach((shipper, index) => {
+    const generated = company.shipperRoster[SHIPPER_IDS[index]];
+    if (generated && generated !== SHIPPER_IDS[index]) {
+      mapping.set(SHIPPER_IDS[index], generated);
+    }
+  });
+  if (!mapping.size) return;
+  if (company.clients && typeof company.clients === 'object') {
+    const renamed = {};
+    for (const [name, record] of Object.entries(company.clients)) {
+      renamed[mapping.get(name) || name] = record;
+    }
+    company.clients = renamed;
+  }
+  for (const offer of offers) {
+    if (offer && mapping.has(offer.shipper)) offer.shipper = mapping.get(offer.shipper);
+  }
+}
+
 const PRODUCT_FAMILY = new Map();
 const PRODUCT_NAMES = new Set();
 for (const [family, products] of Object.entries(FAMILIES)) {

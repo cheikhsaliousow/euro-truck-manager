@@ -11,6 +11,8 @@ import { formatGameDateTime } from './clock.js';
 import { pointOnRoute } from './routing.js';
 import { createCachedTileLayer, prefetchTilesAround, preloadRegionTiles } from './map-tiles.js';
 import { createVectorMapLayer, createVectorBackgroundLayer } from './map-vector.js';
+import { ensureSites, siteById, stationFuelPrice } from './sites.js';
+import { escapeHtml as esc } from './utils.js';
 
 const TILE_URL = 'https://tile.openstreetmap.de/{z}/{x}/{y}.png';
 
@@ -37,6 +39,18 @@ const TRUCK_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" st
   <circle cx="6.6" cy="16.9" r="1.8"/>
   <circle cx="17.4" cy="16.9" r="1.8"/>
   <path d="M8.6 16.9h6.6" opacity=".55"/>
+</svg>`;
+
+const STATION_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <rect x="4" y="3" width="9" height="18" rx="1.6"/>
+  <path d="M6.5 6.5h4"/>
+  <path d="M13 8h3l3 3v8a2 2 0 0 1-4 0v-4h-2"/>
+  <path d="M6.5 15.5h4"/>
+</svg>`;
+
+const GARAGE_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L4 17v3h3l5.3-5.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.2-2.2z"/>
+  <path d="M6.5 18.5 5 20"/>
 </svg>`;
 
 function cityTier(city) {
@@ -94,6 +108,84 @@ function haversineKm(a, b) {
   const lat2 = b[0] * Math.PI / 180;
   const h = Math.sin(dLat / 2) ** 2 + Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLng / 2) ** 2;
   return 2 * R * Math.asin(Math.sqrt(h));
+}
+
+function siteIcon(site) {
+  return L.divIcon({
+    className: 'site-marker-wrap',
+    html: `<div class="site-marker site-marker--${site.kind}" title="${esc(site.name)}">
+      ${site.kind === 'station' ? STATION_SVG : GARAGE_SVG}
+    </div>`,
+    iconSize: [26, 26],
+    iconAnchor: [13, 13],
+    popupAnchor: [0, -14]
+  });
+}
+
+function idleTrucks() {
+  const missions = S.missions || [];
+  return (S.fleet || []).filter(truck =>
+    truck.status === 'idle'
+    && !truck.transfer
+    && !missions.some(mission => mission.truckId === truck.id)
+  );
+}
+
+function sitePopup(site) {
+  const city = S.continent && S.continent.cities.find(item => item.name === site.city);
+  const trucks = idleTrucks();
+  const here = trucks.filter(truck => truck.city === site.city);
+  const away = trucks.filter(truck => truck.city !== site.city);
+  const price = stationFuelPrice(site);
+
+  const truckButton = (truck, local) => {
+    const base = city && S.continent.cities.find(item => item.name === truck.city);
+    const km = base ? Math.round(haversineKm(base.coords, city.coords)) : 0;
+    const label = truck.plate || `${truck.brand} ${truck.model}`;
+    return `
+      <button type="button" class="site-action ${local ? 'site-action--local' : ''}" data-action="${local ? 'site-use' : 'site-send'}" data-site="${site.id}" data-truck="${truck.id}">
+        <span class="min-w-0 flex-1 text-left">
+          <b class="block text-[10px] font-semibold text-slate-900 truncate">${esc(label)}</b>
+          <span class="block text-[8.5px] text-slate-500">${local ? 'Sur place' : `${esc(truck.city)} · ${km.toLocaleString('fr-FR')} km`}</span>
+        </span>
+        <span class="site-action__cta">${local ? (site.kind === 'garage' ? 'Réviser' : 'Faire le plein') : 'Envoyer'}</span>
+      </button>`;
+  };
+
+  return `
+    <div class="city-popup site-popup">
+      <div class="city-popup__name">${esc(site.name)}</div>
+      <div class="city-popup__region">${site.kind === 'garage' ? 'Garage & atelier' : 'Station-service'} · ${esc(site.city)}</div>
+      <div class="city-popup__country">${countryFlagSVG(site.country, 11)} ${esc(countryName({ country: site.country }) || site.country)}</div>
+      ${site.kind === 'station'
+        ? `<div class="city-popup__row"><span>Carburant</span><b>${price.toFixed(2).replace('.', ',')} €/L</b></div>
+           <p class="site-popup__hint">Le plein est facturé au prix de la station à l’arrivée.</p>`
+        : `<div class="city-popup__row"><span>Révision</span><b>complète sur place</b></div>
+           <p class="site-popup__hint">Le camion est révisé dès son arrivée. Le coût dépend de son usure.</p>`}
+      <p class="site-popup__label">Camions libres</p>
+      ${here.length ? `<div class="site-actions">${here.slice(0, 4).map(truck => truckButton(truck, true)).join('')}</div>` : ''}
+      ${away.length ? `<div class="site-actions">${away.slice(0, 6).map(truck => truckButton(truck, false)).join('')}</div>` : ''}
+      ${!here.length && !away.length ? '<p class="site-popup__hint">Aucun camion libre pour le moment.</p>' : ''}
+    </div>`;
+}
+
+export function renderSiteMarkers() {
+  if (!S.map || !S.layers.sites) return;
+  S.layers.sites.clearLayers();
+  const sites = ensureSites();
+  for (const site of sites) {
+    L.marker(site.coords, {
+      icon: siteIcon(site),
+      zIndexOffset: 900,
+      riseOnHover: true,
+      title: site.name
+    })
+      .bindPopup(() => sitePopup(site))
+      .bindTooltip(`${site.name} · ${site.city}`, {
+        direction: 'top', offset: [0, -14], className: 'site-tooltip', opacity: 1
+      })
+      .addTo(S.layers.sites);
+  }
 }
 
 /* Relie chaque ville à ses deux voisines les plus proches.
@@ -291,6 +383,7 @@ export function initMap() {
   S.layers.citiesSecondary = L.layerGroup();
   S.layers.citiesOther = L.layerGroup().addTo(S.map);
   S.layers.route = L.layerGroup().addTo(S.map);
+  S.layers.sites = L.layerGroup().addTo(S.map);
 
   S.cityMarkers.clear();
   CONTINENTS.forEach(other => {
@@ -355,6 +448,7 @@ export function initMap() {
     }
   }, 250);
 
+  renderSiteMarkers();
   refreshTruckMarker();
   S.mapReady = true;
 }
@@ -372,15 +466,20 @@ export function drawOfferRoutes() {
   if (!S.map || !S.layers.offerRoutes || !S.continent) return;
   S.layers.offerRoutes.clearLayers();
   const seen = new Set();
+  const perTruck = new Map();
   for (const offer of S.offers || []) {
     const truck = (S.fleet || []).find(item => item.id === offer.truckId);
     if (!truck) continue;
+    /* On garde la carte lisible : les 4 destinations les plus proches. */
+    const drawn = perTruck.get(truck.id) || 0;
+    if (drawn >= 4) continue;
     const base = S.continent.cities.find(city => city.name === truck.city);
     const destination = S.continent.cities.find(city => city.name === offer.toName);
     if (!base || !destination) continue;
     const key = `${truck.city}>${destination.name}`;
     if (seen.has(key)) continue;
     seen.add(key);
+    perTruck.set(truck.id, drawn + 1);
     L.polyline([base.coords, destination.coords], {
       color: '#b9a8c9', weight: 1.2, opacity: 0.72, dashArray: '3 5', interactive: false
     }).addTo(S.layers.offerRoutes);
@@ -399,7 +498,8 @@ export function refreshTruckMarker() {
 
   for (const truck of fleet) {
     const mission = missionOfTruck(truck);
-    const moving = !!(mission && mission.phase === 'driving');
+    const transferring = !!truck.transfer && S.gameMinutes < Number(truck.transfer.arriveAt);
+    const moving = !!((mission && mission.phase === 'driving') || transferring);
     const active = truck.id === S.activeVehicleId;
     let marker = S.vehicleMarkers.get(truck.id);
     if (!marker) {
@@ -412,6 +512,7 @@ export function refreshTruckMarker() {
       marker.bindPopup(() => truckPopup(truck));
       marker.bindTooltip(
         () => {
+          if (truck.transfer) return `${truck.plate || ''} · convoyage vers ${truck.transfer.toCity}`;
           const current = missionOfTruck(truck);
           return current
             ? `${truck.plate || ''} · vers ${current.offer.toName}`
@@ -443,6 +544,21 @@ export function updateTruckPosition() {
 }
 
 function vehiclePosition(truck) {
+  const transfer = truck.transfer;
+  if (transfer) {
+    const from = S.continent && S.continent.cities.find(item => item.name === transfer.fromCity);
+    const to = S.continent && S.continent.cities.find(item => item.name === transfer.toCity);
+    if (from && to) {
+      const ratio = Math.max(0, Math.min(1,
+        (S.gameMinutes - Number(transfer.departAt))
+        / Math.max(1, Number(transfer.arriveAt) - Number(transfer.departAt))
+      ));
+      return [
+        from.coords[0] + (to.coords[0] - from.coords[0]) * ratio,
+        from.coords[1] + (to.coords[1] - from.coords[1]) * ratio
+      ];
+    }
+  }
   const mission = missionOfTruck(truck);
   if (mission && mission.route && mission.phase === 'driving') {
     const ratio = missionRatio(mission);
@@ -476,12 +592,15 @@ function truckPopup(truck) {
     <div class="city-popup">
       <div class="city-popup__name">${truck.brand} ${truck.model}</div>
       <div class="city-popup__region">${truck.plate || ''} · ${city ? city.name : '—'}</div>
-      ${mission ? `
+      ${truck.transfer ? `
+        <div class="city-popup__row"><span>Convoyage</span><b>${esc(truck.transfer.fromCity)} → ${esc(truck.transfer.toCity)}</b></div>
+        <div class="city-popup__row"><span>Arrivée estimée</span><b>${formatGameDateTime(truck.transfer.arriveAt)}</b></div>
+      ` : mission ? `
         <div class="city-popup__row"><span>Mission</span><b>${mission.offer.fromName} → ${mission.offer.toName}</b></div>
         <div class="city-popup__row"><span>Chauffeur</span><b>${driver ? driver.name : 'Sans chauffeur'}</b></div>
         <div class="city-popup__row"><span>Progression</span><b>${Math.round(missionRatio(mission) * 100)} %</b></div>
         <div class="city-popup__row"><span>Arrivée estimée</span><b>${formatGameDateTime(mission.arriveAt)}</b></div>
-      ` : `<div class="city-popup__row"><span>Statut</span><b>Disponible</b></div>`}
+      ` : `<div class="city-popup__row"><span>Statut</span><b>${truck.status === 'maintenance' ? 'À l’atelier' : 'Disponible'}</b></div>`}
     </div>`;
 }
 

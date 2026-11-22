@@ -23,8 +23,8 @@ import { productImage } from './product-images.js';
 import { drawMissionRoute, refreshTruckMarker, updateTruckPosition } from './map.js';
 
 /* Demandes de fret reçues par mail : quelques offres par camion. */
-export const REQUEST_CAP = 60;
-export const OFFERS_PER_TRUCK = 6;
+export const REQUEST_CAP = 120;
+export const OFFERS_PER_TRUCK = 8;
 const REQUEST_TTL_MIN = 8;
 const REQUEST_TTL_JITTER = 6;
 const REQUEST_INTERVAL_MIN = 0.3;
@@ -275,7 +275,11 @@ function buildOffer(from, destination, index, truck, driver = null, trailer = nu
     shipperSector,
     clientFidelity: fidelity,
     basePrice,
+    initialPrice: price,
     negotiationAttempts: 0,
+    negotiationRounds: 0,
+    counterPrice: 0,
+    counterPercent: 0,
     zoneId,
     zoneLabel,
     international,
@@ -322,14 +326,16 @@ export function playerMission() {
 
 export function availableTrucks() {
   return (S.fleet || []).filter(truck =>
-    truck.status !== 'maintenance' && !missionForTruck(truck.id)
+    truck.status !== 'maintenance'
+    && truck.status !== 'transfer'
+    && !missionForTruck(truck.id)
   );
 }
 
 /* Génère ou complète les offres d'un camion précis. */
 export function generateOffersForTruck(truck, count = OFFERS_PER_TRUCK) {
   if (!truck || missionForTruck(truck.id)) return [];
-  if (truck.status === 'maintenance') {
+  if (truck.status === 'maintenance' || truck.status === 'transfer') {
     S.offers = (S.offers || []).filter(offer => offer.truckId !== truck.id);
     return [];
   }
@@ -357,9 +363,11 @@ export function generateOffersForTruck(truck, count = OFFERS_PER_TRUCK) {
   /* Un créneau est réservé au contrat de retour vers un dépôt/agence. */
   const hubs = ((S.company && S.company.hubs) || []).filter(name => name !== truck.city);
   const returnHub = hubs.length ? cityByName(hubs[0]) : null;
+  const hasReturn = own.some(offer => offer.returnLoad);
   const normalTarget = returnHub ? Math.max(1, target - 1) : target;
+  let normalCount = own.filter(offer => !offer.returnLoad).length;
   let guard = 0;
-  while (own.length < normalTarget && guard < 100) {
+  while (normalCount < normalTarget && guard < 100) {
     guard += 1;
     const destination = chooseDestination(from, spec, new Set([from.name]));
     if (!destination) break;
@@ -367,13 +375,17 @@ export function generateOffersForTruck(truck, count = OFFERS_PER_TRUCK) {
     if (!offer) break;
     own.push(offer);
     S.offers.push(offer);
+    normalCount += 1;
   }
 
   /* Contrat de retour vers un dépôt/agence, pour éviter le retour à vide.
      S'il n'y a plus de place, on remplace la dernière offre standard. */
-  if (returnHub && own.length >= target && !own.some(offer => offer.returnLoad)) {
-    const removed = own.pop();
-    if (removed) S.offers = S.offers.filter(offer => offer.id !== removed.id);
+  if (returnHub && !hasReturn && own.length >= target) {
+    const lastNormal = [...own].reverse().find(offer => !offer.returnLoad);
+    if (lastNormal) {
+      own = own.filter(offer => offer.id !== lastNormal.id);
+      S.offers = S.offers.filter(offer => offer.id !== lastNormal.id);
+    }
   }
   if (returnHub && !own.some(offer => offer.returnLoad)) {
     const distanceKm = Math.max(1, haversine(from.coords, returnHub.coords) * 1.18);
@@ -389,6 +401,7 @@ export function generateOffersForTruck(truck, count = OFFERS_PER_TRUCK) {
       const originalPrice = returnOffer.price;
       returnOffer.returnLoad = true;
       returnOffer.price = Math.round((returnOffer.price * 1.08) / 10) * 10;
+      returnOffer.initialPrice = returnOffer.price;
       returnOffer.message = String(returnOffer.message || '')
         .replace(formatMoney(originalPrice), formatMoney(returnOffer.price));
       own.push(returnOffer);
@@ -412,7 +425,9 @@ export function generateAllOffers(count = OFFERS_PER_TRUCK) {
 export function ensureRequests() {
   const now = S.gameMinutes;
   const busy = new Set((S.missions || []).map(mission => mission.truckId));
-  for (const truck of S.fleet || []) if (truck.status === 'maintenance') busy.add(truck.id);
+  for (const truck of S.fleet || []) {
+    if (truck.status === 'maintenance' || truck.status === 'transfer') busy.add(truck.id);
+  }
   S.offers = Array.isArray(S.offers)
     ? S.offers.filter(offer =>
       (Number(offer.expiresAt) || now + 1) > now
@@ -423,7 +438,7 @@ export function ensureRequests() {
     )
     : [];
   for (const truck of availableTrucks()) {
-    if (offersForTruck(truck.id).length < Math.min(3, OFFERS_PER_TRUCK)) {
+    if (offersForTruck(truck.id).length < OFFERS_PER_TRUCK) {
       generateOffersForTruck(truck, OFFERS_PER_TRUCK);
     }
   }
@@ -460,7 +475,9 @@ export function tickRequests() {
   const now = S.gameMinutes;
   const before = (S.offers || []).length;
   const busy = new Set((S.missions || []).map(mission => mission.truckId));
-  for (const truck of S.fleet || []) if (truck.status === 'maintenance') busy.add(truck.id);
+  for (const truck of S.fleet || []) {
+    if (truck.status === 'maintenance' || truck.status === 'transfer') busy.add(truck.id);
+  }
   S.offers = (S.offers || []).filter(offer =>
     (Number(offer.expiresAt) || now + 1) > now
     && cleanMailText(offer)
@@ -481,27 +498,93 @@ export function selectedOffer() {
   return (S.offers || []).find(offer => offer.id === S.selectedOfferId) || null;
 }
 
-/* Tentative de négociation : une seule fois par offre. */
-export function negotiateOffer(offerId, percent = 5) {
-  const offer = (S.offers || []).find(item => item.id === offerId);
-  if (!offer) return { ok: false, reason: 'Offre introuvable.' };
-  if (Number(offer.negotiationAttempts) >= 1) {
-    return { ok: false, reason: 'Cette offre a déjà été négociée.' };
-  }
+/* Négociation : deux rounds maximum, avec contre-proposition du client.
+   La chance dépend de la réputation, de la fidélité du client, du montant
+   demandé et du round déjà consommé. */
+export const MAX_NEGOTIATION_ROUNDS = 2;
+
+export function negotiationChance(offer, percent = 4) {
+  if (!offer) return 0;
   const reputation = reputationOf(S.company);
-  const chance = Math.min(0.88, Math.max(0.25, 0.42 + reputation / 250));
-  offer.negotiationAttempts = 1;
-  if (Math.random() > chance) {
-    toast('Le client refuse la négociation.', { icon: 'handshake', tone: 'amber' });
-    return { ok: false, reason: 'Négociation refusée.', chance };
-  }
+  const fidelity = Number(offer.clientFidelity) || 0;
+  const ask = clamp(Number(percent) || 0, 0, 40);
+  const rounds = Number(offer.negotiationRounds) || 0;
+  const chance = 0.78 - ask * 0.035 + (reputation - 50) * 0.004
+    + fidelity * 1.5 - rounds * 0.15;
+  return clamp(chance, 0.10, 0.92);
+}
+
+function applyNegotiatedPrice(offer, percent) {
   const oldPrice = Number(offer.price) || 0;
-  const newPrice = Math.max(oldPrice, Math.round((oldPrice * (1 + percent / 100)) / 10) * 10);
+  const newPrice = Math.max(
+    oldPrice,
+    Math.round((oldPrice * (1 + Math.max(0, Number(percent) || 0) / 100)) / 10) * 10
+  );
   offer.price = newPrice;
   offer.message = String(offer.message || '').replace(formatMoney(oldPrice), formatMoney(newPrice));
   offer.negotiated = true;
-  toast(`Prix renégocié : ${formatMoney(newPrice)}`, { icon: 'handshake', tone: 'green' });
-  return { ok: true, price: newPrice, chance };
+  offer.counterPrice = 0;
+  offer.counterPercent = 0;
+  return newPrice;
+}
+
+export function negotiateOffer(offerId, percent = 4) {
+  const offer = (S.offers || []).find(item => item.id === offerId);
+  if (!offer) return { ok: false, reason: 'Offre introuvable.' };
+  const rounds = Number(offer.negotiationRounds) || 0;
+  if (rounds >= MAX_NEGOTIATION_ROUNDS) {
+    return { ok: false, refused: true, reason: 'Le client ne négocie plus cette offre.' };
+  }
+
+  const chance = negotiationChance(offer, percent);
+  offer.negotiationRounds = rounds + 1;
+  offer.negotiationAttempts = (Number(offer.negotiationAttempts) || 0) + 1;
+
+  if (Math.random() > chance) {
+    const roundsLeft = MAX_NEGOTIATION_ROUNDS - offer.negotiationRounds;
+    if (roundsLeft > 0) {
+      const counterPercent = Math.max(1, Math.round(Number(percent) * 0.4));
+      const oldPrice = Number(offer.price) || 0;
+      offer.counterPercent = counterPercent;
+      offer.counterPrice = Math.max(
+        oldPrice,
+        Math.round((oldPrice * (1 + counterPercent / 100)) / 10) * 10
+      );
+    } else {
+      offer.counterPrice = 0;
+      offer.counterPercent = 0;
+    }
+    toast('Le client refuse votre prix.', { icon: 'handshake', tone: 'amber' });
+    return {
+      ok: false,
+      refused: true,
+      chance,
+      reason: 'Négociation refusée.',
+      counterPrice: offer.counterPrice,
+      counterPercent: offer.counterPercent,
+      roundsLeft
+    };
+  }
+
+  const price = applyNegotiatedPrice(offer, percent);
+  toast(`Prix renégocié : ${formatMoney(price)}`, { icon: 'handshake', tone: 'green' });
+  return {
+    ok: true,
+    price,
+    chance,
+    roundsLeft: MAX_NEGOTIATION_ROUNDS - offer.negotiationRounds
+  };
+}
+
+/* Le joueur accepte la contre-proposition du client. */
+export function acceptCounterOffer(offerId) {
+  const offer = (S.offers || []).find(item => item.id === offerId);
+  if (!offer || !Number(offer.counterPrice)) {
+    return { ok: false, reason: 'Aucune contre-proposition.' };
+  }
+  const price = applyNegotiatedPrice(offer, Number(offer.counterPercent) || 0);
+  toast(`Contre-proposition acceptée : ${formatMoney(price)}`, { icon: 'handshake', tone: 'green' });
+  return { ok: true, price };
 }
 
 export function refreshOffers() {
@@ -526,11 +609,19 @@ export function tickMarket() {
   if (typeof S.onChange === 'function') S.onChange();
 }
 
+function driverUnavailable(driver) {
+  if (!driver) return '';
+  if (Number(driver.restUntil) > S.gameMinutes) return 'Ce chauffeur est en repos.';
+  if (Number(driver.trainingUntil) > S.gameMinutes) return 'Ce chauffeur est en formation.';
+  return '';
+}
+
 export function canAcceptOffer(offer) {
   if (!offer) return { ok: false, reason: 'Offre introuvable.' };
   const truck = (S.fleet || []).find(item => item.id === offer.truckId);
   if (!truck) return { ok: false, reason: 'Camion indisponible.' };
   if (truck.status === 'maintenance') return { ok: false, reason: 'Ce camion est à l’atelier.' };
+  if (truck.status === 'transfer') return { ok: false, reason: 'Ce camion est en convoyage vers un site.' };
   if (missionForTruck(truck.id)) return { ok: false, reason: 'Ce camion est déjà en mission.' };
   const spec = vehicleForTruck(truck);
   if (!spec) return { ok: false, reason: 'Remorque requise pour ce tracteur.' };
@@ -538,6 +629,8 @@ export function canAcceptOffer(offer) {
   if (!driver) {
     return { ok: false, reason: 'Assignez un chauffeur à ce camion avant d’accepter un contrat.' };
   }
+  const unavailable = driverUnavailable(driver);
+  if (unavailable) return { ok: false, reason: unavailable };
   return { ok: true, truck, driver, spec };
 }
 
@@ -559,6 +652,10 @@ export async function acceptOffer(offerId) {
     toast('Ce camion est à l’atelier.', { icon: 'wrench', tone: 'amber' });
     return false;
   }
+  if (truck.status === 'transfer') {
+    toast('Ce camion est en convoyage vers un site.', { icon: 'route', tone: 'amber' });
+    return false;
+  }
   if (missionForTruck(truck.id)) {
     toast('Ce camion est déjà en mission.', { icon: 'alert-triangle', tone: 'amber' });
     return false;
@@ -575,6 +672,11 @@ export async function acceptOffer(offerId) {
     toast('Assignez un chauffeur à ce camion avant d’accepter un contrat.', {
       icon: 'user-round', tone: 'amber'
     });
+    return false;
+  }
+  const unavailable = driverUnavailable(driver);
+  if (unavailable) {
+    toast(unavailable, { icon: 'clock', tone: 'amber' });
     return false;
   }
 

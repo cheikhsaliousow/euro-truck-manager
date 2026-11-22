@@ -1319,3 +1319,83 @@ body[data-background="mail"] #appBackground::after {
   place-items: center;
   flex: none;
 }
+
+/* Stations-service et garages sur la carte */
+.site-marker-wrap { background: transparent; border: 0; }
+.site-marker {
+  width: 26px;
+  height: 26px;
+  border-radius: 9px;
+  display: grid;
+  place-items: center;
+  background: #ffffff;
+  border: 1.5px solid #cbd5e1;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, .22);
+}
+.site-marker svg { width: 15px; height: 15px; }
+.site-marker--station {
+  color: #047857;
+  background: #ecfdf5;
+  border-color: #6ee7b7;
+}
+.site-marker--garage {
+  color: #1d4ed8;
+  background: #eff6ff;
+  border-color: #93c5fd;
+}
+.site-tooltip {
+  background: #0f172a;
+  color: #ffffff;
+  border: 0;
+  font-size: 9px;
+  font-weight: 700;
+  padding: 3px 6px;
+  border-radius: 6px;
+  box-shadow: none;
+}
+.site-tooltip::before { display: none; }
+.site-popup__hint {
+  margin: 5px 0 0;
+  font-size: 9px;
+  line-height: 1.4;
+  color: #64748b;
+}
+.site-popup__label {
+  margin: 9px 0 0;
+  font-size: 8px;
+  font-weight: 800;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  color: #94a3b8;
+}
+.site-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-top: 5px;
+  max-height: 186px;
+  overflow: auto;
+}
+.site-action {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  padding: 6px 8px;
+  border: 1px solid #e2e8f0;
+  border-radius: 9px;
+  background: #ffffff;
+  cursor: pointer;
+}
+.site-action:hover { background: #f8fafc; border-color: #cbd5e1; }
+.site-action--local { background: #f0fdf4; border-color: #bbf7d0; }
+.site-action__cta {
+  flex: none;
+  font-size: 8.5px;
+  font-weight: 800;
+  padding: 3px 6px;
+  border-radius: 6px;
+  background: #0f172a;
+  color: #ffffff;
+}
+.site-action--local .site-action__cta { background: #047857; }
