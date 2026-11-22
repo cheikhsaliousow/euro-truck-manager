@@ -170,9 +170,9 @@ function truckIcon(moving) {
       <span class="truck-marker__disc">${TRUCK_SVG}</span>
       <span class="truck-marker__status"></span>
     </div>`,
-    iconSize: [42, 42],
-    iconAnchor: [21, 21],
-    popupAnchor: [0, -24]
+    iconSize: [32, 32],
+    iconAnchor: [16, 16],
+    popupAnchor: [0, -19]
   });
 }
 
@@ -395,7 +395,7 @@ export function refreshTruckMarker() {
     S.truckMarker.bindPopup(truckPopup);
     S.truckMarker.bindTooltip(
       () => (S.mission ? `En route · ${S.mission.offer.toName}` : 'Votre camion'),
-      { direction: 'top', offset: [0, -29], className: 'truck-marker-tooltip', opacity: 1 }
+      { direction: 'top', offset: [0, -22], className: 'truck-marker-tooltip', opacity: 1 }
     );
   } else {
     S.truckMarker.setIcon(truckIcon(moving));

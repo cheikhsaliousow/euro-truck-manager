@@ -250,7 +250,7 @@
 
 /* ── Marqueur camion sur la carte ── */
 .truck-marker {
-  position: relative; width: 42px; height: 42px;
+  position: relative; width: 32px; height: 32px;
   cursor: pointer;
 }
 .truck-marker__disc {
@@ -267,7 +267,7 @@
   will-change: transform;
 }
 .truck-marker__disc svg {
-  width: 23px; height: 23px;
+  width: 18px; height: 18px;
   filter: drop-shadow(0 1px 1px rgba(0, 0, 0, .22));
 }
 .truck-marker:hover .truck-marker__disc {
@@ -280,15 +280,15 @@
   background: linear-gradient(160deg, #334155 0%, #0f172a 100%);
 }
 .truck-marker__pulse {
-  position: absolute; inset: -6px; border-radius: 50%;
-  border: 2px solid #60a5fa; opacity: .42;
+  position: absolute; inset: -5px; border-radius: 50%;
+  border: 1.8px solid #60a5fa; opacity: .42;
   animation: truckPulse 2s ease-out infinite; pointer-events: none;
 }
 .truck-marker--idle .truck-marker__pulse { border-color: #94a3b8; animation: none; opacity: .16; }
 .truck-marker__status {
   position: absolute; top: -1px; right: -1px;
-  width: 10px; height: 10px; border-radius: 50%;
-  background: #34d399; border: 2px solid #fff;
+  width: 9px; height: 9px; border-radius: 50%;
+  background: #34d399; border: 1.5px solid #fff;
   box-shadow: 0 2px 6px rgba(15, 23, 42, .35);
 }
 .truck-marker--moving .truck-marker__status { background: #38bdf8; }
@@ -1021,80 +1021,66 @@ body[data-background="mail"] #appBackground::after {
 .vehicle-pick-list .vehicle-pick-photo { width: 44px; height: 34px; }
 .vehicle-pick-list .vehicle-pick-check { width: 18px; height: 18px; }
 
-/* Analyse économique d'une demande de fret */
-.offer-economics {
-  margin-top: 14px;
-  padding: 14px 16px;
-  border: 1px solid #e5e7eb;
-  border-radius: 12px;
-  background: #fafbfc;
-}
-.offer-economics__head {
+/* Revenu net compact d'une demande de fret */
+.net-summary {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  flex-wrap: wrap;
-  margin-bottom: 6px;
-  font-size: 8.5px;
-  font-weight: 800;
-  letter-spacing: .12em;
-  text-transform: uppercase;
-  color: #64748b;
-}
-.offer-economics__ref {
-  font-size: 9px;
-  font-weight: 600;
-  letter-spacing: 0;
-  text-transform: none;
-  color: #94a3b8;
-}
-.offer-economics__row {
-  display: flex;
-  align-items: baseline;
   justify-content: space-between;
   gap: 12px;
-  padding: 5px 0;
-  font-size: 10.5px;
-  color: #475569;
-}
-.offer-economics__label { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
-.offer-economics__label svg { width: 11px; height: 11px; flex: none; color: #94a3b8; }
-.offer-economics__value {
-  font-weight: 700;
-  color: #0f172a;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-.offer-economics__value.is-positive { color: #047857; }
-.offer-economics__row.is-total {
-  margin-top: 4px;
-  padding-top: 9px;
-  border-top: 1px solid #e2e8f0;
-  font-size: 11.5px;
-  font-weight: 600;
-  color: #0f172a;
-}
-.offer-economics__row.is-total b { color: #be123c; font-weight: 800; }
-.offer-economics__verdict {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  flex-wrap: wrap;
-  margin-top: 10px;
+  margin-top: 14px;
   padding: 10px 12px;
+  border: 1px solid #bbf7d0;
+  border-radius: 12px;
+  background: linear-gradient(90deg, #f0fdf4 0%, #ffffff 72%);
+  box-shadow: 0 6px 16px -12px rgba(4, 120, 87, .45);
+}
+.net-summary.is-loss {
+  border-color: #fecdd3;
+  background: linear-gradient(90deg, #fff1f2 0%, #ffffff 72%);
+  box-shadow: 0 6px 16px -12px rgba(190, 18, 60, .45);
+}
+.net-summary__main { display: flex; align-items: center; gap: 9px; min-width: 0; }
+.net-summary__icon {
+  width: 30px; height: 30px; flex: none;
+  display: grid; place-items: center;
   border-radius: 9px;
+  background: #047857;
+  color: #fff;
+  box-shadow: 0 4px 10px -4px rgba(4, 120, 87, .55);
 }
-.offer-economics__verdict.is-profit { background: #ecfdf5; border: 1px solid #a7f3d0; color: #047857; }
-.offer-economics__verdict.is-loss { background: #fef2f2; border: 1px solid #fecaca; color: #be123c; }
-.offer-economics__verdict > span:first-child {
-  font-size: 8.5px;
-  font-weight: 800;
-  letter-spacing: .08em;
-  text-transform: uppercase;
+.net-summary.is-loss .net-summary__icon {
+  background: #be123c;
+  box-shadow: 0 4px 10px -4px rgba(190, 18, 60, .55);
 }
-.offer-economics__result { display: inline-flex; align-items: baseline; gap: 6px; }
-.offer-economics__result b { font-size: 19px; font-weight: 900; font-variant-numeric: tabular-nums; }
-.offer-economics__result em { font-size: 9.5px; font-weight: 700; font-style: normal; opacity: .75; }
-.offer-economics__note { margin-top: 9px; font-size: 9px; color: #94a3b8; line-height: 1.45; }
+.net-summary__label {
+  font-size: 8px; font-weight: 800;
+  letter-spacing: .12em; text-transform: uppercase;
+  color: #047857;
+}
+.net-summary.is-loss .net-summary__label { color: #be123c; }
+.net-summary__sub {
+  margin-top: 2px;
+  font-size: 9px; color: #64748b;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.net-summary__amount { text-align: right; flex: none; }
+.net-summary__value {
+  font-size: 20px; line-height: 1; font-weight: 900;
+  color: #047857;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -.01em;
+}
+.net-summary.is-loss .net-summary__value { color: #be123c; }
+.net-summary__margin {
+  display: inline-block;
+  margin-top: 4px;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: #dcfce7;
+  color: #047857;
+  font-size: 8px; font-weight: 800;
+}
+.net-summary.is-loss .net-summary__margin { background: #ffe4e6; color: #be123c; }
+@media (max-width: 420px) {
+  .net-summary__sub { display: none; }
+}

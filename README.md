@@ -37,9 +37,9 @@ python -m http.server 8080
   Les panneaux restent translucides sur ces photos, comme dans Euro Coach.
 - **Carte OpenStreetMap classique** : tuiles raster OSM, routes et libellés
   réels, pastilles de villes, itinéraire bleu et camion. Le camion reprend le
-  **badge rond d'Euro Coach** : camion de profil, pastille d'état, halo animé
-  en route, survol agrandi, info-bulle et popup (mission, progression,
-  arrivée estimée). Zoom limité (5–7) et
+  **badge rond compact d'Euro Coach** : camion de profil, pastille d'état,
+  halo animé en route, survol agrandi, info-bulle et popup (mission,
+  progression, arrivée estimée). Zoom limité (5–7) et
   déplacement borné au continent avec 2° de marge. Les packs PMTiles locaux
   restent dans le projet : la constante `USE_VECTOR_MAP` de `map.js` permet de
   rebasculer sur le rendu vectoriel hors ligne. Attribution :
@@ -90,8 +90,8 @@ python -m http.server 8080
   autorisées du véhicule ; **197 produits** répartis en 6 catégories, chacun
   avec sa vignette, son poids, son volume, son prix, son délai et sa pénalité.
   Les citernes ne reçoivent que des produits liquides. La fiche d'une demande
-  reprend l'**analyse économique d'Euro Coach** : prix client, carburant,
-  péages, chauffeur, coût total, puis un verdict bénéfice/perte avec la marge.
+  affiche un **revenu net compact** : montant, marge et rappel carburant /
+  péages / chauffeur sur une seule ligne.
   Le **Mail** ne contient que les échanges utiles : **Demandes de fret**,
   **Candidatures** et **Chauffeurs**, groupés en Clients / Équipe. Les
   événements de partie (achats, prêts, livraisons) restent dans la cloche de
