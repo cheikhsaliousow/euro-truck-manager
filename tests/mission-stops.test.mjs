@@ -10,6 +10,7 @@ import {
   advanceMissionProgress, cancelPendingStop, ensureMissionProgress,
   missionEta, startStop, stopPlanForSite, GARAGE_SERVICE_MINUTES
 } from '../js/mission-stops.js';
+import { haversine } from '../js/routing.js';
 
 function makeRoute(distanceKm = 100, points = 41) {
   const coords = Array.from({ length: points }, (_, index) => [
@@ -102,6 +103,32 @@ test('un arrêt ne peut pas être programmé derrière le camion', () => {
   const ahead = siteAt(mission.route, 0.8);
   assert.equal(stopPlanForSite(mission, behind, 0), null);
   assert.ok(stopPlanForSite(mission, ahead, 0));
+});
+
+test('le point de réinsertion minimise le trajet de retour vers la route', () => {
+  const mission = makeMission({ total: 200, speed: 70 });
+  const site = {
+    id: 'offset',
+    name: 'Station décalée',
+    city: 'Ville',
+    kind: 'station',
+    coords: [45.25, 2.35]
+  };
+  const plan = stopPlanForSite(mission, site, 0);
+  assert.ok(plan);
+  assert.ok(plan.rejoinKm > plan.km + 0.9, 'la réinsertion doit être devant');
+
+  const route = mission.route;
+  const total = route.distanceKm;
+  let shortest = Infinity;
+  for (let index = 0; index < route.coords.length; index += 1) {
+    const km = route.cumulative[index];
+    if (km < plan.km + 1) continue;
+    if (km >= total - 0.5) continue;
+    shortest = Math.min(shortest, haversine(site.coords, route.coords[index]) * 1.2);
+  }
+  assert.ok(shortest < Infinity);
+  assert.ok(Math.abs(plan.connectorKm - shortest) < 1e-6, 'le raccordement doit être le plus court');
 });
 
 test('un site trop éloigné de l’itinéraire est refusé', () => {

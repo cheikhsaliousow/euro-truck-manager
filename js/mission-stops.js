@@ -20,6 +20,41 @@ function routeTotal(mission) {
   return Math.max(1, Number(mission && mission.route && mission.route.distanceKm) || 1);
 }
 
+/* Choisit le point de réinsertion le plus proche sur la route, mais
+   toujours devant le camion et avant la destination. C'est le chemin
+   le plus court pour rejoindre la route principale qui continue vers
+   l'arrivée. */
+function shortestRejoin(route, site, fromKm, total) {
+  const coords = route.coords || [];
+  const cumulative = route.cumulative || [];
+  if (!coords.length) return null;
+  const minKm = Math.min(total, fromKm + 1);
+  const maxConnectorKm = MAX_STOP_DETOUR_KM * 1.5;
+  const keepMainRoute = total - fromKm > 2;
+  let best = null;
+
+  for (let index = 0; index < coords.length; index += 1) {
+    const km = Number(cumulative[index]) || 0;
+    if (km < minKm) continue;
+    if (km > total + 0.001) continue;
+    /* On garde au moins un tronçon de route principale avant l'arrivée. */
+    if (keepMainRoute && km >= total - 0.5) continue;
+    const connectorKm = haversine(site.coords, coords[index]) * 1.2;
+    if (connectorKm > maxConnectorKm) continue;
+    if (!best || connectorKm < best.connectorKm - 1e-9) {
+      best = { km, point: coords[index], connectorKm };
+    }
+  }
+
+  if (!best) {
+    const km = Math.min(total, fromKm + 1);
+    const point = pointOnRoute(route, km) || coords[coords.length - 1];
+    const connectorKm = Math.max(0.2, haversine(site.coords, point) * 1.2);
+    best = { km, point, connectorKm };
+  }
+  return best;
+}
+
 /* Prépare les champs de progression, y compris pour les anciennes
    sauvegardes qui ne les avaient pas encore. */
 export function ensureMissionProgress(mission, now = 0) {
@@ -79,10 +114,11 @@ export function stopPlanForSite(mission, site, now = 0) {
   const serviceMinutes = site.kind === 'garage' ? GARAGE_SERVICE_MINUTES : STATION_SERVICE_MINUTES;
 
   /* Après le service, le camion ne revient pas au point d'arrêt : il
-     rejoint la route plus loin, dans le sens de la destination. */
-  const rejoinKm = Math.min(total, near.km + Math.max(8, detourKm * 1.5));
-  const rejoinPoint = pointOnRoute(mission.route, rejoinKm) || near.point;
-  const connectorKm = Math.max(0.2, haversine(site.coords, rejoinPoint) * 1.2);
+     rejoint le point de la route qui donne le trajet total le plus court
+     vers la destination. */
+  const rejoin = shortestRejoin(mission.route, site, near.km, total);
+  const rejoinKm = rejoin ? rejoin.km : Math.min(total, near.km + 8);
+  const connectorKm = rejoin ? rejoin.connectorKm : Math.max(0.2, detourKm);
   const connectorMinutes = Math.max(1, Math.round((connectorKm / speed) * 60) + 2);
 
   return {

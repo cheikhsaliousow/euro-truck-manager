@@ -182,9 +182,10 @@ python -m http.server 8080
 - **Arrêts en cours de mission** : une station ou un garage situé devant le
   camion peut être programmé depuis l’écran **Missions**. Le camion continue
   sa route jusqu’au point d’arrêt, rejoint le site (détour si nécessaire),
-  fait le plein ou la révision, puis **quitte le site et rejoint la route
-  plus loin vers la destination**. Il ne revient jamais au point d’arrêt et
-  sa progression ne recule pas. Le carburant
+  fait le plein ou la révision, puis **quitte le site et rejoint le point
+  de route le plus proche devant lui**, pour reprendre au plus court vers
+  la destination. Il ne revient jamais au point d’arrêt et sa progression
+  ne recule pas. Le carburant
   acheté en route est déjà payé et n’est pas facturé deux fois à la livraison.
   Les arrêts sont contrôlés par `node --test tests/mission-stops.test.mjs`
   (500 simulations aléatoires).
