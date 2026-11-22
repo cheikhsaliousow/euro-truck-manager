@@ -166,20 +166,9 @@ export function selectVehicle(id) {
   const target = (S.fleet || []).find(vehicle => vehicle.id === id);
   if (!target) return false;
   if (S.truck && S.truck.id === target.id) return true;
-  if (tractorInUse(target.id)) {
-    toast('Ce tracteur est confié à un chauffeur.', {
-      icon: 'alert-triangle', tone: 'amber'
-    });
-    return false;
-  }
-  if (missionForTruck(target.id)) {
-    toast('Ce camion est en mission.', { icon: 'alert-triangle', tone: 'amber' });
-    return false;
-  }
 
   S.truck = target;
   S.activeVehicleId = target.id;
-  target.status = 'idle';
   /* Changer de tracteur impose de réatteler une remorque. */
   S.activeTrailerId = null;
   S.selectedOfferId = null;

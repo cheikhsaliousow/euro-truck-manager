@@ -283,7 +283,7 @@ export function assignEnsemble(driverId, vehicleId, trailerId) {
     return false;
   }
   if (trailer) {
-    if (trailer.id === S.activeTrailerId) {
+    if (trailer.id === S.activeTrailerId && vehicle.id !== S.activeVehicleId) {
       toast('Cette remorque est attelée au véhicule actif.', { icon: 'alert-triangle', tone: 'amber' });
       return false;
     }
@@ -310,20 +310,14 @@ export function assignEnsemble(driverId, vehicleId, trailerId) {
   driver.status = 'assigned';
   vehicle.status = 'idle';
   if (trailer) trailer.status = 'idle';
-
-  /* Si le joueur confie son véhicule actif, il bascule sur un autre véhicule. */
-  let replacement = null;
-  if (assigningActive) {
-    replacement = (S.fleet || []).find(item =>
-      item.id !== vehicle.id && !tractorInUse(item.id, driverId)
-    ) || null;
-    S.activeVehicleId = replacement ? replacement.id : null;
-    S.truck = replacement || null;
+  if (assigningActive && trailer && trailer.id === S.activeTrailerId) {
     S.activeTrailerId = null;
   }
+
+  /* Le véhicule actif reste sélectionné : c'est un point de vue de gestion,
+     pas un camion conduit par le joueur. */
   S.offers = (S.offers || []).filter(offer => offer.truckId !== vehicle.id);
   generateOffersForTruck(vehicle);
-  if (assigningActive && S.truck) generateOffersForTruck(S.truck);
 
   const label = trailer
     ? `${vehicle.brand} ${vehicle.model} + ${trailer.brand} ${trailer.model}`

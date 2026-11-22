@@ -129,17 +129,17 @@ python -m http.server 8080
   années, longueur, charge, capacité, batterie/réservoir, consommation,
   autonomie, recharge, puissance, entretien, prix). Un **tracteur routier
   sans remorque ne peut pas accepter de fret** : on attelle une remorque
-  libre, dans la même ville, depuis sa fiche. Une remorque ou un véhicule
-  confié à un chauffeur n'est plus sélectionnable comme véhicule actif : c'est
-  le chauffeur qui le gère jusqu'à ce qu'on retire l'assignation depuis la
-  fiche ou la Flotte. La boutique
+  libre, dans la même ville, depuis sa fiche. Un véhicule confié à un chauffeur
+  reste visible et sélectionnable pour la gestion ; c'est le chauffeur qui le
+  conduit jusqu'à ce qu'on retire l'assignation depuis la fiche ou la Flotte.
+  La boutique
   « Acheter un véhicule » mélange tous les véhicules (hors remorques) dans une
   seule liste, du moins cher au plus cher, avec la même transition fondu/zoom
   et **l'achat ne quitte pas l'onglet d'achat**. Dans la fenêtre d'affectation,
   aucun véhicule n'est présélectionné : on coche un véhicule puis on confirme.
-  Le véhicule actif du joueur est sélectionnable comme les autres ; en le
-  confiant, le joueur bascule automatiquement sur un autre véhicule libre (ou
-  reste sans véhicule actif).
+  Le **véhicule actif** est un simple véhicule sélectionné pour la gestion :
+  il peut être confié à un chauffeur sans changer la sélection. Tous les
+  contrats sont exécutés par les chauffeurs.
   Les remorques restent séparées : elles ont leur
   propre catalogue dans l'onglet « Remorques », affiché directement quand le
   parc est vide. Achat, vente, sélection du véhicule actif et attelage des
