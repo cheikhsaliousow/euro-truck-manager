@@ -10,8 +10,7 @@ import { S } from './store.js';
 import { addTransaction } from './finance.js';
 import { notify, toast } from './feedback.js';
 import { MINUTES_PER_DAY } from './clock.js';
-import { ECONOMY } from './data.js';
-import { generateOffers } from './missions.js';
+import { generateOffersForTruck, missionForTruck } from './missions.js';
 import { clamp } from './utils.js';
 
 const FIRST = [
@@ -261,8 +260,8 @@ export function assignEnsemble(driverId, vehicleId, trailerId) {
     : null;
   const assigningActive = vehicle.id === S.activeVehicleId;
 
-  if (assigningActive && S.mission) {
-    toast('Terminez la mission en cours avant de confier votre véhicule actif.', {
+  if (missionForTruck(vehicle.id)) {
+    toast('Ce véhicule est en mission. Terminez-la avant de le confier.', {
       icon: 'alert-triangle', tone: 'amber'
     });
     return false;
@@ -313,9 +312,10 @@ export function assignEnsemble(driverId, vehicleId, trailerId) {
     S.activeVehicleId = replacement ? replacement.id : null;
     S.truck = replacement || null;
     S.activeTrailerId = null;
-    S.offers = [];
-    if (replacement) generateOffers(replacement.city);
   }
+  S.offers = (S.offers || []).filter(offer => offer.truckId !== vehicle.id);
+  generateOffersForTruck(vehicle);
+  if (assigningActive && S.truck) generateOffersForTruck(S.truck);
 
   const label = trailer
     ? `${vehicle.brand} ${vehicle.model} + ${trailer.brand} ${trailer.model}`
@@ -333,35 +333,24 @@ export function assignEnsemble(driverId, vehicleId, trailerId) {
 export function unassignEnsemble(driverId) {
   const driver = (S.drivers || []).find(item => item.id === driverId);
   if (!driver) return false;
+  if ((S.missions || []).some(mission => mission.driverId === driverId)) {
+    toast('Ce chauffeur est en mission. Terminez-la avant de retirer le véhicule.', {
+      icon: 'alert-triangle', tone: 'amber'
+    });
+    return false;
+  }
+  const truck = (S.fleet || []).find(vehicle => vehicle.id === driver.tractorId);
   driver.tractorId = null;
   driver.trailerId = null;
   driver.status = 'available';
+  if (truck) generateOffersForTruck(truck);
   toast(`${driver.name} rend son véhicule.`, { icon: 'check', tone: 'blue' });
   if (typeof S.onChange === 'function') S.onChange();
   return true;
 }
 
-/* Capacité utilisée : remorque si présente, sinon le véhicule rigide. */
-export function ensembleTourNet(vehicle, trailer, distance) {
-  if (!vehicle) return 0;
-  const capacity = trailer ? trailer.payloadKg : vehicle.payloadKg;
-  const tonnes = (Number(capacity) || 0) / 1000;
-  return Math.max(0, Math.round(distance * (0.55 + tonnes * 0.085)));
-}
-
-/* Estimation affichée dans la fiche chauffeur (tournée moyenne). */
-export function tourEstimate(driver) {
-  const { vehicle, trailer, complete } = driverEnsemble(driver);
-  if (!complete) return null;
-  const distance = 220;
-  return {
-    distance,
-    net: ensembleTourNet(vehicle, trailer, distance)
-  };
-}
-
-/* Salaires versés chaque jour de jeu. Seuls les chauffeurs avec un véhicule
-   (rigide seul, ou tracteur + remorque) effectuent une tournée. */
+/* Salaires versés chaque jour de jeu. Aucune tournée automatique :
+   les chauffeurs ne conduisent que les contrats choisis par le joueur. */
 export function tickDriverPayroll() {
   if (!S.started || !(S.drivers || []).length) return;
   let guard = 0;
@@ -369,30 +358,13 @@ export function tickDriverPayroll() {
     guard += 1;
     const total = S.drivers.reduce((sum, driver) => sum + (Number(driver.salary) || 0), 0);
     if (total > 0) addTransaction('Salaires chauffeurs', -total, { icon: 'users' });
-
     S.drivers.forEach(driver => {
-      const { vehicle, trailer, complete } = driverEnsemble(driver);
+      const { vehicle } = driverEnsemble(driver);
       if (!vehicle) {
         driver.tractorId = null;
         driver.trailerId = null;
-        return;
-      }
-      if (!complete) {
-        if (trailer === null && vehicle.family === 'tracteur') driver.trailerId = null;
-        return;
-      }
-      const distance = Math.round(150 + Math.random() * 280);
-      const net = ensembleTourNet(vehicle, trailer, distance);
-      if (net > 0) addTransaction(`Tournée · ${driver.name}`, net, { icon: 'package' });
-      const wear = (distance / 1000) * (ECONOMY.wearPer1000Km || 0.02);
-      vehicle.odoKm = (Number(vehicle.odoKm) || 0) + distance;
-      vehicle.wear = Math.min(100, (Number(vehicle.wear) || 0) + wear);
-      if (trailer) {
-        trailer.odoKm = (Number(trailer.odoKm) || 0) + distance;
-        trailer.wear = Math.min(100, (Number(trailer.wear) || 0) + wear);
       }
     });
-
     S.driverPayrollAt = (Number(S.driverPayrollAt) || 0) + MINUTES_PER_DAY;
   }
 }

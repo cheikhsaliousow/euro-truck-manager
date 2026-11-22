@@ -15,21 +15,18 @@ import {
 import { haversine, loadRoute } from './routing.js';
 import { addTransaction, estimateMissionCost, missionNet } from './finance.js';
 import { notify, toast, openModal } from './feedback.js';
-import { clamp, formatDuration, formatMoney, formatSignedMoney, pick, uid, weightedPick } from './utils.js';
+import { clamp, formatDuration, formatMoney, formatSignedMoney, pick, uid, weightedPick, escapeHtml as esc } from './utils.js';
 import { formatGameDateTime } from './clock.js';
 import { productImage } from './product-images.js';
 import { drawMissionRoute, refreshTruckMarker, updateTruckPosition } from './map.js';
 
-/* Demandes de fret reçues par mail. */
-export const REQUEST_CAP = 24;
+/* Demandes de fret reçues par mail : quelques offres par camion. */
+export const REQUEST_CAP = 60;
+export const OFFERS_PER_TRUCK = 6;
 const REQUEST_TTL_MIN = 8;
 const REQUEST_TTL_JITTER = 6;
 const REQUEST_INTERVAL_MIN = 0.3;
 const REQUEST_INTERVAL_JITTER = 0.5;
-
-function requestCity() {
-  return (S.truck && S.truck.city) || (S.company && S.company.homeCity) || null;
-}
 
 function requestsChanged() {
   if (typeof S.onRequests === 'function') S.onRequests();
@@ -53,17 +50,23 @@ function continentPool() {
   return citiesOf(S.company ? S.company.continent : 'europe');
 }
 
-/* Caractéristiques du véhicule actif, remorque comprise. */
-export function activeTrailer() {
-  if (!Array.isArray(S.trailers) || !S.activeTrailerId) return null;
-  return S.trailers.find(trailer => trailer.id === S.activeTrailerId) || null;
+export function trailerForTruck(truck) {
+  if (!truck) return null;
+  const driver = (S.drivers || []).find(item => item.tractorId === truck.id);
+  if (driver && driver.trailerId) {
+    return (S.trailers || []).find(item => item.id === driver.trailerId) || null;
+  }
+  if (S.activeVehicleId === truck.id && S.activeTrailerId) {
+    return (S.trailers || []).find(item => item.id === S.activeTrailerId) || null;
+  }
+  return null;
 }
 
-function vehicle() {
-  const base = S.truck || TRUCK_MODEL;
+export function vehicleForTruck(truck) {
+  const base = truck || TRUCK_MODEL;
   if (base.family !== 'tracteur') return base;
-  const trailer = activeTrailer();
-  if (!trailer) return base;
+  const trailer = trailerForTruck(base);
+  if (!trailer) return null;
   return {
     ...base,
     payloadKg: trailer.payloadKg,
@@ -72,17 +75,17 @@ function vehicle() {
     speedKmh: Math.min(base.speedKmh || 90, trailer.speedKmh || 90),
     trailerType: trailer.type,
     trailerFamily: trailer.family,
+    trailerId: trailer.id,
     combo: true
   };
 }
 
-function allowedCategories() {
-  const list = vehicle().cargoCategories;
+function allowedCategories(spec) {
+  const list = spec && spec.cargoCategories;
   return list && list.length ? new Set(list) : null;
 }
 
-function chooseDestination(from, used = new Set()) {
-  const spec = vehicle();
+function chooseDestination(from, spec, used = new Set()) {
   const family = spec.family || 'camionnette';
   let bands = family === 'tracteur'
     ? TRACTOR_DISTANCE_BANDS
@@ -152,9 +155,10 @@ const LIQUID_PRODUCTS = new Set([
   'Lait de corps'
 ]);
 
-function buildOffer(from, destination, index) {
-  const spec = vehicle();
-  const categories = allowedCategories();
+function buildOffer(from, destination, index, truck, driver = null, trailer = null) {
+  const spec = truck ? vehicleForTruck(truck) : null;
+  if (!spec) return null;
+  const categories = allowedCategories(spec);
   let catalogue = categories
     ? PRODUCTS.filter(product => categories.has(product.category))
     : PRODUCTS;
@@ -251,6 +255,14 @@ function buildOffer(from, destination, index) {
 
   return {
     id: uid(`offer${index}`),
+    truckId: truck ? truck.id : null,
+    truckLabel: truck ? `${truck.brand} ${truck.model}` : '',
+    truckPlate: truck ? truck.plate || '' : '',
+    truckCity: truck ? truck.city || '' : from.name,
+    truckFamily: truck ? truck.family || '' : '',
+    trailerId: trailer ? trailer.id : null,
+    driverId: driver ? driver.id : null,
+    driverName: driver ? driver.name : '',
     fromName: from.name,
     toName: destination.city.name,
     shipper: shipperName,
@@ -281,149 +293,225 @@ function buildOffer(from, destination, index) {
   };
 }
 
-export function generateOffers(cityName = requestCity(), count = 18) {
-  const from = cityByName(cityName);
+function driverForTruck(truck) {
+  if (!truck) return null;
+  return (S.drivers || []).find(driver => driver.tractorId === truck.id) || null;
+}
+
+export function offersForTruck(truckId) {
+  return (S.offers || []).filter(offer => offer.truckId === truckId);
+}
+
+export function missionForTruck(truckId) {
+  return (S.missions || []).find(mission => mission.truckId === truckId) || null;
+}
+
+export function playerMission() {
+  return (S.missions || []).find(mission => mission.playerDriven)
+    || (S.missions || []).find(mission => !mission.driverId)
+    || null;
+}
+
+export function hasPlayerMission() {
+  return !!(S.missions || []).some(mission => mission.playerDriven || !mission.driverId);
+}
+
+export function availableTrucks() {
+  return (S.fleet || []).filter(truck => !missionForTruck(truck.id));
+}
+
+/* Génère ou complète les offres d'un camion précis. */
+export function generateOffersForTruck(truck, count = OFFERS_PER_TRUCK) {
+  if (!truck || missionForTruck(truck.id)) return [];
+  const from = cityByName(truck.city);
   if (!from) return [];
+  const spec = vehicleForTruck(truck);
+  const driver = driverForTruck(truck);
+  const trailer = trailerForTruck(truck);
   const now = S.gameMinutes;
-  /* On ne garde que les demandes encore valables venant de cette ville. */
-  S.offers = (S.offers || []).filter(offer =>
-    offer.fromName === from.name && (Number(offer.expiresAt) || now + 1) > now
+  const others = (S.offers || []).filter(offer => offer.truckId !== truck.id);
+  let own = offersForTruck(truck.id).filter(offer =>
+    (Number(offer.expiresAt) || now + 1) > now && cleanMailText(offer)
   );
-  const target = Math.min(REQUEST_CAP, Math.max(1, count));
+
+  /* Un tracteur sans remorque ne peut pas recevoir de contrat. */
+  if (!spec) {
+    S.offers = others;
+    requestsChanged();
+    return [];
+  }
+
+  S.offers = [...others, ...own];
+  const target = Math.min(Math.max(1, count), Math.max(0, REQUEST_CAP - others.length));
   let guard = 0;
-  while (S.offers.length < target && guard < 80) {
+  while (own.length < target && guard < 100) {
     guard += 1;
-    const destination = chooseDestination(from, new Set([from.name]));
+    const destination = chooseDestination(from, spec, new Set([from.name]));
     if (!destination) break;
-    S.offers.push(buildOffer(from, destination, S.offers.length));
+    const offer = buildOffer(from, destination, S.offers.length, truck, driver, trailer);
+    if (!offer) break;
+    own.push(offer);
+    S.offers.push(offer);
   }
   S.offers.sort((a, b) => a.distanceKm - b.distanceKm);
-  S.selectedOfferId = null;
+  if (!S.offers.some(offer => offer.id === S.selectedOfferId)) S.selectedOfferId = null;
   if (!Number(S.nextRequestAt) || S.nextRequestAt < now) {
     S.nextRequestAt = now + REQUEST_INTERVAL_MIN;
   }
   requestsChanged();
+  return own;
+}
+
+export function generateAllOffers(count = OFFERS_PER_TRUCK) {
+  availableTrucks().forEach(truck => generateOffersForTruck(truck, count));
   return S.offers;
 }
 
 export function ensureRequests() {
-  const city = requestCity();
-  if (!city) return;
   const now = S.gameMinutes;
+  const busy = new Set((S.missions || []).map(mission => mission.truckId));
   S.offers = Array.isArray(S.offers)
     ? S.offers.filter(offer =>
       (Number(offer.expiresAt) || now + 1) > now
-      && offer.fromName === city
       && cleanMailText(offer)
+      && offer.truckId
+      && !busy.has(offer.truckId)
+      && (S.fleet || []).some(truck => truck.id === offer.truckId)
     )
     : [];
-  if (S.offers.length < 12) generateOffers(city, 18);
+  for (const truck of availableTrucks()) {
+    if (offersForTruck(truck.id).length < Math.min(3, OFFERS_PER_TRUCK)) {
+      generateOffersForTruck(truck, OFFERS_PER_TRUCK);
+    }
+  }
   if (!Number(S.nextRequestAt)) S.nextRequestAt = now + REQUEST_INTERVAL_MIN;
 }
 
 export function addRequests(count = 1) {
-  const from = cityByName(requestCity());
-  if (!from) return 0;
-  let added = 0;
-  for (let index = 0; index < count; index += 1) {
-    if (S.offers.length >= REQUEST_CAP) break;
-    const destination = chooseDestination(from, new Set([from.name]));
-    if (!destination) break;
-    S.offers.push(buildOffer(from, destination, S.offers.length));
-    added += 1;
+  const before = (S.offers || []).length;
+  for (const truck of availableTrucks()) {
+    if ((S.offers || []).length >= REQUEST_CAP) break;
+    if (offersForTruck(truck.id).length >= OFFERS_PER_TRUCK) continue;
+    generateOffersForTruck(truck, Math.min(OFFERS_PER_TRUCK, offersForTruck(truck.id).length + count));
   }
-  if (added) {
-    S.offers.sort((a, b) => a.distanceKm - b.distanceKm);
-    requestsChanged();
-  }
-  return added;
+  if ((S.offers || []).length !== before) requestsChanged();
+  return (S.offers || []).length - before;
 }
 
 export function refuseRequest(id) {
   const offer = (S.offers || []).find(item => item.id === id);
   if (!offer) return false;
   S.offers = S.offers.filter(item => item.id !== id);
+  const truck = (S.fleet || []).find(item => item.id === offer.truckId);
+  if (truck) {
+    generateOffersForTruck(truck, Math.min(OFFERS_PER_TRUCK, offersForTruck(truck.id).length + 1));
+  }
   toast(`Demande de ${offer.shipper} refusée.`, { icon: 'mail-x', tone: 'amber' });
   requestsChanged();
   return true;
 }
 
-/* Appelé par la boucle : expiration des demandes puis arrivée d'une nouvelle. */
+/* Expiration des offres, puis entretien du marché de chaque camion. */
 export function tickRequests() {
   if (!S.started) return;
   const now = S.gameMinutes;
   const before = (S.offers || []).length;
+  const busy = new Set((S.missions || []).map(mission => mission.truckId));
   S.offers = (S.offers || []).filter(offer =>
-    (Number(offer.expiresAt) || now + 1) > now && cleanMailText(offer)
+    (Number(offer.expiresAt) || now + 1) > now
+    && cleanMailText(offer)
+    && !busy.has(offer.truckId)
   );
   let changed = S.offers.length !== before;
 
   if (!Number(S.nextRequestAt)) S.nextRequestAt = now + REQUEST_INTERVAL_MIN;
   if (now >= S.nextRequestAt) {
-    if (S.offers.length < REQUEST_CAP && requestCity()) {
-      addRequests(1);
-      changed = false; /* addRequests s'occupe déjà du rafraîchissement */
-    }
+    ensureRequests();
     S.nextRequestAt = now + REQUEST_INTERVAL_MIN + Math.random() * REQUEST_INTERVAL_JITTER;
+    changed = false;
   }
   if (changed) requestsChanged();
 }
 
 export function selectedOffer() {
-  return S.offers.find(offer => offer.id === S.selectedOfferId) || null;
+  return (S.offers || []).find(offer => offer.id === S.selectedOfferId) || null;
 }
 
 export function refreshOffers() {
-  if (S.mission) {
-    toast('Votre véhicule est déjà en mission.', { icon: 'truck', tone: 'amber' });
-    return;
-  }
-  generateOffers(S.truck.city);
+  ensureRequests();
+  generateAllOffers();
   toast(`${S.offers.length} offres de fret disponibles.`, { icon: 'package', tone: 'green' });
 }
 
 /* Retire les offres dont le délai de livraison est dépassé. */
 export function tickMarket() {
-  if (S.mission || !S.offers.length) return;
-  const valid = S.offers.filter(offer => offer.deadlineAt > S.gameMinutes + 30);
+  if (!S.offers.length) return;
+  const now = S.gameMinutes;
+  const valid = S.offers.filter(offer => offer.deadlineAt > now + 30);
   if (valid.length === S.offers.length) return;
-  if (valid.length < 2) {
-    generateOffers(S.truck.city);
-    return;
-  }
+  const affected = new Set(S.offers.filter(offer => !valid.includes(offer)).map(offer => offer.truckId));
   S.offers = valid;
-  if (!S.offers.some(offer => offer.id === S.selectedOfferId)) S.selectedOfferId = S.offers[0].id;
+  affected.forEach(id => {
+    const truck = (S.fleet || []).find(item => item.id === id);
+    if (truck) generateOffersForTruck(truck);
+  });
+  if (!S.offers.some(offer => offer.id === S.selectedOfferId)) S.selectedOfferId = S.offers[0] ? S.offers[0].id : null;
   if (typeof S.onChange === 'function') S.onChange();
 }
 
+export function canAcceptOffer(offer) {
+  if (!offer) return { ok: false, reason: 'Offre introuvable.' };
+  const truck = (S.fleet || []).find(item => item.id === offer.truckId);
+  if (!truck) return { ok: false, reason: 'Camion indisponible.' };
+  if (missionForTruck(truck.id)) return { ok: false, reason: 'Ce camion est déjà en mission.' };
+  const spec = vehicleForTruck(truck);
+  if (!spec) return { ok: false, reason: 'Remorque requise pour ce tracteur.' };
+  const driver = driverForTruck(truck);
+  if (!driver && hasPlayerMission()) {
+    return { ok: false, reason: 'Vous conduisez déjà un camion. Terminez votre mission.' };
+  }
+  return { ok: true, truck, driver, spec };
+}
+
 export async function acceptOffer(offerId) {
-  if (!S.truck) {
-    toast('Achetez d’abord un véhicule dans Flotte.', { icon: 'truck', tone: 'amber' });
-    return;
-  }
-  if (S.truck.family === 'tracteur' && !S.activeTrailerId) {
-    toast('Attachez une remorque à votre tracteur avant d’accepter un fret.', {
-      icon: 'truck', tone: 'amber'
-    });
-    return;
-  }
-  if (S.mission) {
-    toast('Une mission est déjà en cours.', { icon: 'alert-triangle', tone: 'red' });
-    return;
-  }
-  const offer = S.offers.find(item => item.id === offerId);
-  if (!offer) return;
+  const offer = (S.offers || []).find(item => item.id === offerId);
+  if (!offer) return false;
   if (offer.deadlineAt <= S.gameMinutes) {
     toast('Cette offre est expirée.', { icon: 'clock-alert', tone: 'red' });
     tickMarket();
-    return;
+    return false;
+  }
+  const truck = (S.fleet || []).find(item => item.id === offer.truckId);
+  if (!truck) {
+    S.offers = S.offers.filter(item => item.id !== offerId);
+    toast('Le camion de cette offre n’est plus disponible.', { icon: 'alert-triangle', tone: 'amber' });
+    return false;
+  }
+  if (missionForTruck(truck.id)) {
+    toast('Ce camion est déjà en mission.', { icon: 'alert-triangle', tone: 'amber' });
+    return false;
+  }
+  const spec = vehicleForTruck(truck);
+  if (!spec) {
+    toast('Attachez une remorque à ce tracteur avant d’accepter un fret.', {
+      icon: 'truck', tone: 'amber'
+    });
+    return false;
+  }
+  const driver = driverForTruck(truck);
+  const playerDriven = !driver;
+  if (playerDriven && hasPlayerMission()) {
+    toast('Vous conduisez déjà un camion. Terminez votre mission avant d’en prendre une autre.', {
+      icon: 'alert-triangle', tone: 'amber'
+    });
+    return false;
   }
 
   const from = cityByName(offer.fromName);
   const to = cityByName(offer.toName);
-  if (!from || !to) return;
+  if (!from || !to) return false;
 
-  const speed = vehicle().speedKmh || 78;
+  const speed = spec.speedKmh || 78;
   toast('Calcul de l’itinéraire…', { icon: 'route', tone: 'blue', ms: 1800 });
   const route = await loadRoute(from, to, speed);
   const distanceKm = Math.round(route.distanceKm);
@@ -436,8 +524,12 @@ export async function acceptOffer(offerId) {
     deadlineAt: Math.max(offer.deadlineAt, S.gameMinutes + ECONOMY.loadingMinutes + travelMin + 30)
   };
 
-  S.mission = {
+  const mission = {
     id: uid('mission'),
+    truckId: truck.id,
+    trailerId: offer.trailerId || trailerForTruck(truck)?.id || null,
+    driverId: driver ? driver.id : null,
+    playerDriven,
     offer: realOffer,
     route,
     departAt: S.gameMinutes + ECONOMY.loadingMinutes,
@@ -445,92 +537,117 @@ export async function acceptOffer(offerId) {
     phase: 'loading',
     startedAt: S.gameMinutes
   };
-  S.truck.status = 'loading';
-  S.offers = (S.offers || []).filter(item => item.id !== offer.id);
-  S.selectedOfferId = null;
+  S.missions.push(mission);
+  S.missionSelectedId = mission.id;
   S.missionTab = 'active';
   S.routeFocused = false;
+  truck.status = 'loading';
+  if (driver) driver.status = 'driving';
+  const trailer = (S.trailers || []).find(item => item.id === mission.trailerId);
+  if (trailer) trailer.status = 'loading';
 
+  /* Si c’est le joueur qui conduit, ce camion devient le camion actif. */
+  if (playerDriven) {
+    S.truck = truck;
+    S.activeVehicleId = truck.id;
+    if (truck.family === 'tracteur') S.activeTrailerId = mission.trailerId;
+  }
+
+  S.offers = S.offers.filter(item => item.truckId !== truck.id);
+  S.selectedOfferId = null;
   drawMissionRoute();
   refreshTruckMarker();
   notify(
     'Mission acceptée',
-    `${realOffer.fromName} → ${realOffer.toName} · ${realOffer.productName} · ${formatMoney(realOffer.price)}. Chargement jusqu’à ${formatGameDateTime(S.mission.departAt)}.`,
+    `${realOffer.fromName} → ${realOffer.toName} · ${realOffer.productName} · ${formatMoney(realOffer.price)}${driver ? ` · ${driver.name}` : ' · vous conduisez'}. Chargement jusqu’à ${formatGameDateTime(mission.departAt)}.`,
     'mission'
   );
   toast(`Mission acceptée · ${formatMoney(realOffer.price)}`, { icon: 'check', tone: 'green' });
   if (typeof S.onChange === 'function') S.onChange();
+  return true;
 }
 
 export function tickMissions() {
-  if (!S.mission) return null;
-  const mission = S.mission;
-
-  if (mission.phase === 'loading' && S.gameMinutes >= mission.departAt) {
-    mission.phase = 'driving';
-    S.truck.status = 'driving';
-    drawMissionRoute();
-    refreshTruckMarker();
-    notify(
-      'Départ',
-      `${mission.offer.fromName} → ${mission.offer.toName} · ${mission.offer.productName}. Arrivée estimée ${formatGameDateTime(mission.arriveAt)}.`,
-      'truck'
-    );
-    if (typeof S.onChange === 'function') S.onChange();
-    return 'departed';
-  }
-
-  if (mission.phase === 'driving') {
-    updateTruckPosition();
-    if (S.gameMinutes >= mission.arriveAt) {
-      completeMission();
-      return 'arrived';
+  if (!S.missions.length) return null;
+  let result = null;
+  for (const mission of [...S.missions]) {
+    const truck = (S.fleet || []).find(item => item.id === mission.truckId);
+    const driver = mission.driverId ? (S.drivers || []).find(item => item.id === mission.driverId) : null;
+    const trailer = (S.trailers || []).find(item => item.id === mission.trailerId);
+    if (mission.phase === 'loading' && S.gameMinutes >= mission.departAt) {
+      mission.phase = 'driving';
+      if (truck) truck.status = 'driving';
+      if (driver) driver.status = 'driving';
+      if (trailer) trailer.status = 'driving';
+      notify(
+        'Départ',
+        `${mission.offer.fromName} → ${mission.offer.toName} · ${mission.offer.productName}${driver ? ` · ${driver.name}` : ''}. Arrivée estimée ${formatGameDateTime(mission.arriveAt)}.`,
+        'truck'
+      );
+      result = 'departed';
+    }
+    if (mission.phase === 'driving' && S.gameMinutes >= mission.arriveAt) {
+      completeMission(mission.id);
+      result = 'arrived';
     }
   }
-  return null;
+  if (result) {
+    drawMissionRoute();
+    refreshTruckMarker();
+    if (typeof S.onChange === 'function') S.onChange();
+  }
+  return result;
 }
 
-export function completeMission() {
-  const mission = S.mission;
+export function completeMission(missionId = null) {
+  const mission = missionId
+    ? S.missions.find(item => item.id === missionId)
+    : (playerMission() || S.missions[0]);
   if (!mission) return;
   const offer = mission.offer;
+  const truck = (S.fleet || []).find(item => item.id === mission.truckId);
+  if (!truck) {
+    S.missions = S.missions.filter(item => item.id !== mission.id);
+    return;
+  }
+  const driver = mission.driverId ? (S.drivers || []).find(item => item.id === mission.driverId) : null;
+  const trailer = (S.trailers || []).find(item => item.id === mission.trailerId);
 
   const lateMinutes = Math.max(0, S.gameMinutes - offer.deadlineAt);
   const penaltyRatio = Math.min(ECONOMY.maxLatePenalty, (lateMinutes / 60) * ECONOMY.latePenaltyPerHour);
   const penalty = Math.round(offer.price * penaltyRatio);
-  const costs = estimateMissionCost(offer);
+  const costs = estimateMissionCost(offer, truck, !!driver);
 
   addTransaction(`Fret · ${offer.fromName} → ${offer.toName}`, offer.price, { icon: 'package' });
   if (penalty > 0) addTransaction('Pénalité de retard', -penalty, { icon: 'clock-alert' });
-  const electric = S.truck.energy === 'electric';
+  const electric = truck.energy === 'electric';
   addTransaction(electric ? 'Recharge' : 'Carburant', -costs.fuel, { icon: electric ? 'battery-charging' : 'fuel' });
   addTransaction('Péages', -costs.tolls, { icon: 'route' });
-  addTransaction('Chauffeur', -costs.driver, { icon: 'user-round' });
+  if (driver) addTransaction(`Chauffeur · ${driver.name}`, -costs.driver, { icon: 'user-round' });
 
   S.totals.missions += 1;
   S.totals.km += offer.distanceKm;
-  /* Une pièce par livraison, à dépenser dans la Boutique. */
   S.coins = (Number(S.coins) || 0) + 1;
   S.coinsEarned = (Number(S.coinsEarned) || 0) + 1;
 
-  S.truck.city = offer.toName;
-  S.truck.odoKm += offer.distanceKm;
-  S.truck.fuelL = clamp(S.truck.fuelL - costs.liters, 0, S.truck.tankL);
-  const trailer = activeTrailer();
+  truck.city = offer.toName;
+  truck.odoKm = (Number(truck.odoKm) || 0) + offer.distanceKm;
+  truck.fuelL = clamp((Number(truck.fuelL) || 0) - costs.liters, 0, truck.tankL);
+  if (truck.fuelL < truck.tankL * 0.18) {
+    const refill = truck.tankL - truck.fuelL;
+    const refillCost = refill * (truck.energyPrice || ECONOMY.fuelPrice);
+    addTransaction(electric ? 'Recharge complète' : 'Plein de carburant', -refillCost, { icon: electric ? 'battery-charging' : 'fuel' });
+    truck.fuelL = truck.tankL;
+  }
+  truck.wear = clamp((Number(truck.wear) || 0) + (offer.distanceKm / 1000) * ECONOMY.wearPer1000Km, 0, 100);
+  truck.status = 'idle';
   if (trailer) {
     trailer.city = offer.toName;
     trailer.odoKm = (Number(trailer.odoKm) || 0) + offer.distanceKm;
     trailer.wear = clamp((Number(trailer.wear) || 0) + (offer.distanceKm / 1000) * ECONOMY.wearPer1000Km, 0, 100);
     trailer.status = 'idle';
   }
-  if (S.truck.fuelL < S.truck.tankL * 0.18) {
-    const refill = S.truck.tankL - S.truck.fuelL;
-    const refillCost = refill * (S.truck.energyPrice || ECONOMY.fuelPrice);
-    addTransaction(electric ? 'Recharge complète' : 'Plein de carburant', -refillCost, { icon: electric ? 'battery-charging' : 'fuel' });
-    S.truck.fuelL = S.truck.tankL;
-  }
-  S.truck.wear = clamp(S.truck.wear + (offer.distanceKm / 1000) * ECONOMY.wearPer1000Km, 0, 100);
-  S.truck.status = 'idle';
+  if (driver) driver.status = 'assigned';
 
   const net = offer.price - penalty - costs.fuel - costs.tolls - costs.driver;
   const reputationBefore = reputationOf(S.company);
@@ -538,6 +655,11 @@ export function completeMission() {
   const reputationAfter = addReputation(S.company, reputationDelta);
   const record = {
     id: mission.id,
+    truckId: truck.id,
+    truckLabel: `${truck.brand} ${truck.model}`,
+    truckPlate: truck.plate || '',
+    driverId: driver ? driver.id : null,
+    driverName: driver ? driver.name : 'Vous',
     fromName: offer.fromName,
     toName: offer.toName,
     productName: offer.productName,
@@ -556,33 +678,33 @@ export function completeMission() {
     arrivedAt: S.gameMinutes
   };
   S.history.unshift(record);
-  if (S.history.length > 40) S.history.length = 40;
+  if (S.history.length > 80) S.history.length = 80;
 
-  S.mission = null;
-  S.truck.status = 'idle';
-  S.missionTab = 'active';
+  S.missions = S.missions.filter(item => item.id !== mission.id);
+  if (S.missionSelectedId === mission.id) S.missionSelectedId = S.missions[0] ? S.missions[0].id : null;
   S.routeFocused = false;
+  generateOffersForTruck(truck);
   drawMissionRoute();
   refreshTruckMarker();
-  generateOffers(S.truck.city);
+  updateTruckPosition();
 
   notify(
     'Livraison effectuée',
-    `${offer.fromName} → ${offer.toName} · ${offer.productName} · ${formatSignedMoney(net)} net.`,
+    `${offer.fromName} → ${offer.toName} · ${offer.productName}${driver ? ` · ${driver.name}` : ''} · ${formatSignedMoney(net)} net.`,
     'money'
   );
-
-  showDeliverySummary(record, offer);
+  if (mission.playerDriven) showDeliverySummary(record, offer, truck, driver);
   if (typeof S.onChange === 'function') S.onChange();
 }
 
-function showDeliverySummary(record, offer) {
+function showDeliverySummary(record, offer, truck, driver = null) {
   const late = record.lateMinutes > 0
     ? `<p class="text-[10px] font-semibold text-rose-600 mt-2">Livraison en retard de ${formatDuration(record.lateMinutes)} · pénalité ${formatMoney(record.penalty)}</p>`
     : `<p class="text-[10px] font-semibold text-emerald-700 mt-2">Livraison dans les délais.</p>`;
   const reputation = Number(record.reputationDelta) || 0;
   const reputationLine = `<div class="kv"><dt>Réputation</dt><dd class="${reputation >= 0 ? 'pos' : 'neg'}">${reputation >= 0 ? '+' : '−'}${Math.abs(reputation).toFixed(1)} · ${Math.round(record.reputationAfter || 0)}/100</dd></div>`;
   const image = productImage(offer.productName);
+  const costs = estimateMissionCost(offer, truck, !!driver);
 
   openModal({
     title: 'Livraison effectuée',
@@ -601,13 +723,15 @@ function showDeliverySummary(record, offer) {
         ${late}
       </div>
       <dl class="mt-3">
-        <div class="kv"><dt>Marchandise</dt><dd class="flex items-center justify-end gap-2">${image ? `<img src="${image}" alt="" class="summary-thumb">` : ''}<span>${offer.productName || offer.cargoLabel}</span></dd></div>
+        <div class="kv"><dt>Camion</dt><dd>${esc(truck.brand)} ${esc(truck.model)} · ${esc(truck.plate || '')}</dd></div>
+        <div class="kv"><dt>Conducteur</dt><dd>${driver ? esc(driver.name) : 'Vous'}</dd></div>
+        <div class="kv"><dt>Marchandise</dt><dd class="flex items-center justify-end gap-2">${image ? `<img src="${image}" alt="" class="summary-thumb">` : ''}<span>${esc(offer.productName || offer.cargoLabel)}</span></dd></div>
         <div class="kv"><dt>Prix du fret</dt><dd class="pos">${formatMoney(record.price)}</dd></div>
-        <div class="kv"><dt>Zone</dt><dd>${record.zoneLabel || 'Marché national'}</dd></div>
+        <div class="kv"><dt>Zone</dt><dd>${esc(record.zoneLabel || 'Marché national')}</dd></div>
         <div class="kv"><dt>Distance</dt><dd>${record.distanceKm.toLocaleString('fr-FR')} km</dd></div>
         ${reputationLine}
-        <div class="kv"><dt>${S.truck.energy === 'electric' ? 'Recharge' : 'Carburant'}</dt><dd class="neg">−${formatMoney(estimateMissionCost(offer).fuel)}</dd></div>
-        <div class="kv"><dt>Péages + chauffeur</dt><dd class="neg">−${formatMoney(estimateMissionCost(offer).tolls + estimateMissionCost(offer).driver)}</dd></div>
+        <div class="kv"><dt>${truck.energy === 'electric' ? 'Recharge' : 'Carburant'}</dt><dd class="neg">−${formatMoney(costs.fuel)}</dd></div>
+        <div class="kv"><dt>Péages + chauffeur</dt><dd class="neg">−${formatMoney(costs.tolls + costs.driver)}</dd></div>
         <div class="kv"><dt>Trésorerie</dt><dd>${formatMoney(S.money)}</dd></div>
       </dl>
     `,
@@ -617,11 +741,11 @@ function showDeliverySummary(record, offer) {
   });
 }
 
-export function missionProgress(mission = S.mission) {
+export function missionProgress(mission = playerMission()) {
   if (!mission) return 0;
   return clamp((S.gameMinutes - mission.departAt) / Math.max(1, mission.arriveAt - mission.departAt), 0, 1);
 }
 
-export function missionNetEstimate(offer) {
-  return missionNet(offer);
+export function missionNetEstimate(offer, truck = null) {
+  return missionNet(offer, truck);
 }

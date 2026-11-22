@@ -342,8 +342,9 @@ export function initMap() {
 
   setTimeout(() => {
     S.map.invalidateSize();
-    if (S.mission && S.mission.route) {
-      S.map.fitBounds(L.latLngBounds(S.mission.route.coords), { padding: [42, 42], maxZoom: 8, animate: false });
+    const routeCoords = (S.missions || []).flatMap(mission => mission.route ? mission.route.coords : []);
+    if (routeCoords.length) {
+      S.map.fitBounds(L.latLngBounds(routeCoords), { padding: [42, 42], maxZoom: 8, animate: false });
       S.routeFocused = true;
     } else {
       S.map.setView(startCity.coords, 5.5, { animate: false });
@@ -358,72 +359,104 @@ export function initMap() {
   S.mapReady = true;
 }
 
-/* Affiche un pointillé vers chaque destination disponible. */
+function missionOfTruck(truck) {
+  return (S.missions || []).find(mission => mission.truckId === (truck && truck.id)) || null;
+}
+
+function primaryMission() {
+  return (S.missions || []).find(mission => mission.playerDriven) || (S.missions || [])[0] || null;
+}
+
+/* Affiche un pointillé vers chaque destination disponible, depuis chaque camion. */
 export function drawOfferRoutes() {
-  if (!S.map || !S.layers.offerRoutes || !S.continent || !S.truck) return;
+  if (!S.map || !S.layers.offerRoutes || !S.continent) return;
   S.layers.offerRoutes.clearLayers();
-  if (S.mission) return;
-
-  const base = S.continent.cities.find(city => city.name === S.truck.city);
-  if (!base) return;
-
+  const seen = new Set();
   for (const offer of S.offers || []) {
+    const truck = (S.fleet || []).find(item => item.id === offer.truckId);
+    if (!truck) continue;
+    const base = S.continent.cities.find(city => city.name === truck.city);
     const destination = S.continent.cities.find(city => city.name === offer.toName);
-    if (!destination) continue;
+    if (!base || !destination) continue;
+    const key = `${truck.city}>${destination.name}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
     L.polyline([base.coords, destination.coords], {
-      color: '#b9a8c9',
-      weight: 1.2,
-      opacity: 0.72,
-      dashArray: '3 5',
-      interactive: false
+      color: '#b9a8c9', weight: 1.2, opacity: 0.72, dashArray: '3 5', interactive: false
     }).addTo(S.layers.offerRoutes);
   }
 }
 
 export function refreshTruckMarker() {
-  if (!S.map || !S.truck) return;
-  const mission = S.mission;
-  const moving = !!(mission && mission.phase === 'driving');
+  if (!S.map) return;
+  const fleet = S.fleet || [];
+  const alive = new Set(fleet.map(truck => truck.id));
+  S.vehicleMarkers.forEach((marker, id) => {
+    if (alive.has(id)) return;
+    if (S.map.hasLayer(marker)) S.map.removeLayer(marker);
+    S.vehicleMarkers.delete(id);
+  });
 
-  if (!S.truckMarker) {
-    S.truckMarker = L.marker(positionOfTruck(), {
-      icon: truckIcon(moving),
-      zIndexOffset: 2000,
-      riseOnHover: true,
-      title: 'Votre camion'
-    }).addTo(S.map);
-    S.truckMarker.bindPopup(truckPopup);
-    S.truckMarker.bindTooltip(
-      () => (S.mission ? `En route · ${S.mission.offer.toName}` : 'Votre camion'),
-      { direction: 'top', offset: [0, -22], className: 'truck-marker-tooltip', opacity: 1 }
-    );
-  } else {
-    S.truckMarker.setIcon(truckIcon(moving));
-    S.truckMarker.setLatLng(positionOfTruck());
+  for (const truck of fleet) {
+    const mission = missionOfTruck(truck);
+    const moving = !!(mission && mission.phase === 'driving');
+    const active = truck.id === S.activeVehicleId;
+    let marker = S.vehicleMarkers.get(truck.id);
+    if (!marker) {
+      marker = L.marker(vehiclePosition(truck), {
+        icon: truckIcon(moving),
+        zIndexOffset: active ? 2200 : 1800,
+        riseOnHover: true,
+        title: `${truck.plate || ''} · ${truck.brand} ${truck.model}`
+      }).addTo(S.map);
+      marker.bindPopup(() => truckPopup(truck));
+      marker.bindTooltip(
+        () => {
+          const current = missionOfTruck(truck);
+          return current
+            ? `${truck.plate || ''} · vers ${current.offer.toName}`
+            : `${truck.plate || ''} · ${truck.city || '—'}`;
+        },
+        { direction: 'top', offset: [0, -22], className: 'truck-marker-tooltip', opacity: 1 }
+      );
+      marker._moving = moving;
+      S.vehicleMarkers.set(truck.id, marker);
+    } else {
+      marker.setLatLng(vehiclePosition(truck));
+      if (marker._moving !== moving) {
+        marker.setIcon(truckIcon(moving));
+        marker._moving = moving;
+      }
+      marker.setZIndexOffset(active ? 2200 : 1800);
+    }
+    if (active) S.truckMarker = marker;
   }
+  if (!S.vehicleMarkers.has(S.activeVehicleId)) S.truckMarker = null;
 }
 
 export function updateTruckPosition() {
-  if (!S.map || !S.truckMarker) return;
-  S.truckMarker.setLatLng(positionOfTruck());
+  if (!S.map) return;
+  for (const truck of S.fleet || []) {
+    const marker = S.vehicleMarkers.get(truck.id);
+    if (marker) marker.setLatLng(vehiclePosition(truck));
+  }
 }
 
-function positionOfTruck() {
-  const mission = S.mission;
+function vehiclePosition(truck) {
+  const mission = missionOfTruck(truck);
   if (mission && mission.route && mission.phase === 'driving') {
-    const ratio = missionRatio();
-    const km = mission.route.distanceKm * ratio;
-    const point = pointOnRoute(mission.route, km);
+    const ratio = missionRatio(mission);
+    const point = pointOnRoute(mission.route, mission.route.distanceKm * ratio);
     if (point) return point;
   }
   if (mission && mission.route && mission.phase === 'loading') {
     return mission.route.coords[0];
   }
-  const city = S.continent && S.continent.cities.find(item => item.name === (S.truck && S.truck.city));
+  const city = S.continent && S.continent.cities.find(item => item.name === (truck && truck.city));
   return city ? city.coords : [46.6, 2.4];
 }
 
-export function missionRatio(mission = S.mission) {
+export function missionRatio(mission = primaryMission()) {
   if (!mission) return 0;
   const start = mission.departAt;
   const end = mission.arriveAt;
@@ -432,17 +465,21 @@ export function missionRatio(mission = S.mission) {
   return (S.gameMinutes - start) / Math.max(1, end - start);
 }
 
-function truckPopup() {
-  if (!S.truck) return '';
-  const mission = S.mission;
-  const city = S.continent && S.continent.cities.find(item => item.name === S.truck.city);
+function truckPopup(truck) {
+  if (!truck) return '';
+  const mission = missionOfTruck(truck);
+  const city = S.continent && S.continent.cities.find(item => item.name === truck.city);
+  const driver = mission && mission.driverId
+    ? (S.drivers || []).find(item => item.id === mission.driverId)
+    : null;
   return `
     <div class="city-popup">
-      <div class="city-popup__name">${S.truck.model}</div>
-      <div class="city-popup__region">${S.truck.plate} · ${city ? city.name : '—'}</div>
+      <div class="city-popup__name">${truck.brand} ${truck.model}</div>
+      <div class="city-popup__region">${truck.plate || ''} · ${city ? city.name : '—'}</div>
       ${mission ? `
         <div class="city-popup__row"><span>Mission</span><b>${mission.offer.fromName} → ${mission.offer.toName}</b></div>
-        <div class="city-popup__row"><span>Progression</span><b>${Math.round(missionRatio() * 100)} %</b></div>
+        <div class="city-popup__row"><span>Conducteur</span><b>${driver ? driver.name : 'Vous'}</b></div>
+        <div class="city-popup__row"><span>Progression</span><b>${Math.round(missionRatio(mission) * 100)} %</b></div>
         <div class="city-popup__row"><span>Arrivée estimée</span><b>${formatGameDateTime(mission.arriveAt)}</b></div>
       ` : `<div class="city-popup__row"><span>Statut</span><b>Disponible</b></div>`}
     </div>`;
@@ -452,34 +489,39 @@ export function drawMissionRoute() {
   if (!S.map) return;
   S.layers.route.clearLayers();
   S.routeLine = null;
-  const mission = S.mission;
-  if (!mission || !mission.route) return;
+  const missions = S.missions || [];
+  if (!missions.length) return;
 
-  L.polyline(mission.route.coords, {
-    color: '#ffffff', weight: 5, opacity: 0.9, lineCap: 'round', smoothFactor: 0, interactive: false
-  }).addTo(S.layers.route);
-
-  S.routeLine = L.polyline(mission.route.coords, {
-    color: '#2563eb', weight: 2.2, opacity: 0.95, lineCap: 'round', smoothFactor: 0, interactive: false
-  }).addTo(S.layers.route);
-
-  const start = mission.route.coords[0];
-  const end = mission.route.coords[mission.route.coords.length - 1];
-  L.circleMarker(start, {
-    radius: 4, color: '#047857', weight: 1.5, fillColor: '#ffffff', fillOpacity: 1, interactive: false
-  }).addTo(S.layers.route);
-  L.circleMarker(end, {
-    radius: 4, color: '#1d4ed8', weight: 1.5, fillColor: '#60a5fa', fillOpacity: 1, interactive: false
-  }).addTo(S.layers.route);
+  missions.forEach((mission, index) => {
+    if (!mission.route || !mission.route.coords) return;
+    const player = mission.playerDriven || !mission.driverId;
+    const color = player ? '#2563eb' : '#0d9488';
+    L.polyline(mission.route.coords, {
+      color: '#ffffff', weight: 5, opacity: 0.9, lineCap: 'round', smoothFactor: 0, interactive: false
+    }).addTo(S.layers.route);
+    const line = L.polyline(mission.route.coords, {
+      color, weight: 2.2, opacity: 0.95, lineCap: 'round', smoothFactor: 0, interactive: false
+    }).addTo(S.layers.route);
+    if (player) S.routeLine = line;
+    const start = mission.route.coords[0];
+    const end = mission.route.coords[mission.route.coords.length - 1];
+    L.circleMarker(start, {
+      radius: 4, color: '#047857', weight: 1.5, fillColor: '#ffffff', fillOpacity: 1, interactive: false
+    }).addTo(S.layers.route);
+    L.circleMarker(end, {
+      radius: 4, color, weight: 1.5, fillColor: '#ffffff', fillOpacity: 1, interactive: false
+    }).addTo(S.layers.route);
+  });
 
   refreshTruckMarker();
   updateTruckPosition();
 }
 
-export function focusMission() {
+export function focusMission(missionId = null) {
   if (!S.map) return;
-  if (S.mission && S.mission.route) {
-    S.map.fitBounds(L.latLngBounds(S.mission.route.coords), { padding: [42, 42], maxZoom: 8 });
+  const mission = (missionId && (S.missions || []).find(item => item.id === missionId)) || primaryMission();
+  if (mission && mission.route) {
+    S.map.fitBounds(L.latLngBounds(mission.route.coords), { padding: [42, 42], maxZoom: 8 });
   } else if (S.truck) {
     focusCity(S.truck.city, 7);
   }

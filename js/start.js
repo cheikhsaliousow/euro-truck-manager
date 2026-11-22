@@ -436,7 +436,8 @@ function createCompany() {
   S.history = [];
   S.notifications = [];
   S.unread = 0;
-  S.mission = null;
+  S.missions = [];
+  S.missionSelectedId = null;
   S.truck = null;
   S.fleet = [];
   S.activeVehicleId = null;
@@ -456,6 +457,7 @@ function createCompany() {
   ensureCandidateFlow(true);
   ensureRequests();
   S.mailFolder = 'demandes';
+  S.mailCountry = null;
   S.mailSelectedId = null;
 
   saveGame(target);
@@ -472,7 +474,7 @@ function createCompany() {
 export function enterGame() {
   document.getElementById('start-screen')?.classList.add('hidden');
   initMap();
-  if (S.mission) drawMissionRoute();
+  if (S.missions.length) drawMissionRoute();
   renderAll();
   if (!S.truck) {
     S.fleetTab = 'shop';

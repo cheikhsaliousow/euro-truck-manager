@@ -80,7 +80,7 @@ function snapshot() {
     trailers: S.trailers,
     activeTrailerId: S.activeTrailerId,
     truck: S.truck,
-    mission: S.mission,
+    missions: S.missions,
     offers: S.offers,
     history: S.history,
     notifications: S.notifications,
@@ -194,7 +194,15 @@ export function loadGame(slot = S.activeSaveSlot) {
   if (!S.trailers.some(trailer => trailer.id === S.activeTrailerId)) S.activeTrailerId = null;
   if (!S.truck || S.truck.family !== 'tracteur') S.activeTrailerId = null;
   S.trailerIndex = Math.max(0, S.trailers.findIndex(trailer => trailer.id === S.activeTrailerId));
-  S.mission = saved.mission || null;
+  S.missions = Array.isArray(saved.missions)
+    ? saved.missions.filter(Boolean)
+    : (saved.mission ? [{
+      ...saved.mission,
+      truckId: saved.mission.truckId || (S.truck && S.truck.id),
+      driverId: saved.mission.driverId || null,
+      playerDriven: saved.mission.playerDriven !== false
+    }] : []);
+  S.missionSelectedId = S.missions[0] ? S.missions[0].id : null;
   S.offers = Array.isArray(saved.offers) ? saved.offers : [];
   S.history = Array.isArray(saved.history) ? saved.history : [];
   S.notifications = Array.isArray(saved.notifications) ? saved.notifications : [];
@@ -208,22 +216,33 @@ export function loadGame(slot = S.activeSaveSlot) {
   ensureCandidateFlow();
   S.loan = saved.loan || null;
   S.mailFolder = 'demandes';
+  S.mailCountry = null;
   S.mailSearch = '';
   S.mailSelectedId = null;
   S.started = true;
-  if (!S.mission) S.missionTab = 'active';
+  if (!S.missions.length) S.missionTab = 'active';
 
   /* Retire les villes supprimées du réseau (îles) des offres et missions. */
   const continent = continentById(S.company.continent);
   const validNames = new Set(citiesOf(S.company.continent).map(city => city.name));
   if (!validNames.has(S.company.homeCity)) S.company.homeCity = continent.defaultCity;
-  S.offers = S.offers.filter(offer => validNames.has(offer.fromName) && validNames.has(offer.toName));
-  if (S.mission && (!validNames.has(S.mission.offer.fromName) || !validNames.has(S.mission.offer.toName))) {
-    S.mission = null;
-    S.truck.status = 'idle';
-  }
-  for (const vehicle of [...S.fleet, ...S.trailers]) {
+  const truckIds = new Set(S.fleet.map(vehicle => vehicle.id));
+  S.offers = S.offers
+    .filter(offer => validNames.has(offer.fromName) && validNames.has(offer.toName))
+    .map(offer => ({ ...offer, truckId: offer.truckId || (S.truck && S.truck.id) }))
+    .filter(offer => truckIds.has(offer.truckId));
+  S.missions = S.missions.filter(mission =>
+    mission && mission.offer && mission.truckId && truckIds.has(mission.truckId)
+    && validNames.has(mission.offer.fromName) && validNames.has(mission.offer.toName)
+  );
+  const busyTrucks = new Set(S.missions.map(mission => mission.truckId));
+  for (const vehicle of S.fleet) {
     if (!validNames.has(vehicle.city)) vehicle.city = continent.defaultCity;
+    if (busyTrucks.has(vehicle.id)) vehicle.status = S.gameMinutes >= (S.missions.find(m => m.truckId === vehicle.id)?.departAt || 0) ? 'driving' : 'loading';
+    else if (vehicle.status !== 'idle') vehicle.status = 'idle';
+  }
+  for (const trailer of S.trailers) {
+    if (!validNames.has(trailer.city)) trailer.city = continent.defaultCity;
   }
 
   /* Rattrapage du temps écoulé depuis la dernière sauvegarde. */
@@ -246,14 +265,11 @@ export function loadGame(slot = S.activeSaveSlot) {
   S.lastRealMs = Date.now();
   S.lastSaveMs = Date.now();
 
-  if (S.mission) {
-    if (S.gameMinutes >= S.mission.arriveAt) {
-      completeMission();
-    } else {
-      tickMissions();
-    }
+  for (const mission of [...S.missions]) {
+    if (S.gameMinutes >= mission.arriveAt) completeMission(mission.id);
   }
-  if (!S.mission) ensureRequests();
+  if (S.missions.length) tickMissions();
+  ensureRequests();
 
   return true;
 }

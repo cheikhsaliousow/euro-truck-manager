@@ -28,22 +28,23 @@ export function addTransaction(label, amount, options = {}) {
   return tx;
 }
 
-export function estimateMissionCost(offer) {
+export function estimateMissionCost(offer, selectedVehicle = null, includeDriver = true) {
   const distance = Number(offer.distanceKm) || 0;
-  const vehicle = S.truck || TRUCK_MODEL;
+  const vehicle = selectedVehicle || S.truck || TRUCK_MODEL;
   const lPer100 = vehicle.lPer100 || TRUCK_MODEL.lPer100;
   const energyPrice = vehicle.energyPrice || ECONOMY.fuelPrice;
   const liters = (distance * lPer100) / 100;
   return {
     fuel: liters * energyPrice,
     tolls: distance * ECONOMY.tollPerKm,
-    driver: distance * ECONOMY.driverPerKm,
+    driver: includeDriver ? distance * ECONOMY.driverPerKm : 0,
     liters
   };
 }
 
-export function missionNet(offer) {
-  const costs = estimateMissionCost(offer);
+export function missionNet(offer, vehicle = null) {
+  const includeDriver = !!offer.driverId;
+  const costs = estimateMissionCost(offer, vehicle, includeDriver);
   return {
     ...costs,
     revenue: offer.price,

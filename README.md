@@ -96,8 +96,12 @@ python -m http.server 8080
   **Candidatures** et **Chauffeurs**, groupés en Clients / Équipe. Les
   événements de partie (achats, prêts, livraisons) restent dans la cloche de
   **notifications** et n'encombrent plus la messagerie.
-  Le menu **Missions** sert au suivi : **En cours** (journal de mission :
-  départ, chargement, route, livraison) et **Historique** (filtrable par
+  Chaque camion possède **sa propre liste d'offres**. Le Mail affiche d'abord
+  les **pays où se trouvent les camions** ; en cliquant sur un pays, on voit
+  ses contrats, avec le camion et le chauffeur concernés. Les camions peuvent
+  être dans des pays différents et recevoir des offres en même temps.
+  Le menu **Missions** sert au suivi : **En cours** (liste des camions en
+  mission, journal du camion sélectionné) et **Historique** (filtrable par
   période et statut).
 - **Chauffeurs et ensembles** comme dans Euro Coach : les candidatures
   arrivent dans le Mail (dossier **Candidatures**), avec expérience, note,
@@ -108,14 +112,15 @@ python -m http.server 8080
   pas de catégorie de permis : dès que le tracteur est autorisé, toutes les
   remorques conviennent.
   Le dossier **Chauffeurs** et la page **Exploitation** permettent de confier
-  ou retirer le véhicule, de licencier et de suivre le salaire et la tournée.
+  ou retirer le véhicule, de licencier et de suivre le salaire et la disponibilité.
   L'affectation tient en une fenêtre : on choisit un **véhicule** (tous types
   libres et compatibles) puis, si c'est un tracteur, sa **remorque**. Seules
   les combinaisons valides sont proposées ; on confirme et le chauffeur a
   immédiatement l'accès.
-  Le salaire est prélevé chaque jour ; un véhicule confié effectue une tournée
-  et rapporte du fret (recette liée à la capacité de la remorque ou du véhicule,
-  usure prise en compte).
+  Le salaire est prélevé chaque jour. **Aucun chauffeur ne part tout seul** :
+  le joueur choisit chaque contrat, puis le chauffeur assigné conduit le camion.
+  Plusieurs camions avec chauffeurs peuvent rouler en même temps ; seul le
+  camion que vous conduisez personnellement est limité à une mission à la fois.
 - **Flotte** organisée comme Euro Coach Manager : onglets **Mes véhicules**,
   **Acheter un véhicule** et **Acheter remorque**, interrupteur
   **Camions / Remorques** dans le parc, carrousel avec compteur, grande

@@ -31,7 +31,7 @@ function boot() {
     updateCandidates();
     tickDriverPayroll();
     updateLiveUI();
-    if (S.mission && S.mission.phase === 'driving') updateTruckPosition();
+    if ((S.missions || []).some(mission => mission.phase === 'driving')) updateTruckPosition();
     autosave();
   }, 250);
 

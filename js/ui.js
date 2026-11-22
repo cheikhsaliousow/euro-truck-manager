@@ -11,7 +11,8 @@ import {
   updateClockUI
 } from './clock.js';
 import {
-  acceptOffer, cityByName, generateOffers, missionProgress, missionNetEstimate, refuseRequest
+  acceptOffer, cityByName, generateAllOffers, missionForTruck,
+  missionProgress, missionNetEstimate, refuseRequest
 } from './missions.js';
 import {
   formatDuration, formatKm, formatMoney, formatSignedMoney, formatTonnes, formatVolume,
@@ -24,7 +25,7 @@ import { buyVehicle, selectVehicle, sellVehicle, saleValue, maintenanceCost, mai
 import { saveNow, resetGame, loadGame } from './persistence.js';
 import { settings, setSetting, resetSettings } from './settings.js';
 import { BANKS, takeLoan, repayLoan, quote } from './bank.js';
-import { hireCandidate, refuseCandidate, fireDriver, assignEnsemble, unassignEnsemble, driverPermit, driverEnsemble, ensembleCompatible, freeVehicles, freeTrailers, trailerInUse, ensembleTourNet } from './drivers.js';
+import { hireCandidate, refuseCandidate, fireDriver, assignEnsemble, unassignEnsemble, driverPermit, driverEnsemble, ensembleCompatible, freeVehicles, freeTrailers, trailerInUse } from './drivers.js';
 import { objectivesSummary } from './objectives.js';
 import { NATIONAL_ZONE, ZONES, canOpenHub, canUnlockZone, reputationOf, zoneById } from './network.js';
 import {
@@ -94,7 +95,6 @@ function openEnsemblePicker(driverId) {
   if (!trailer) draft.trailerId = '';
 
   const ready = !!vehicle && (!isTractor || !!trailer);
-  const estimate = ready ? ensembleTourNet(vehicle, trailer, 220) : 0;
 
   const vehicleRow = item => {
     const selected = vehicle && vehicle.id === item.id;
@@ -132,14 +132,14 @@ function openEnsemblePicker(driverId) {
         <div class="vehicle-summary">
           <p class="text-[9px] font-bold uppercase tracking-wider text-emerald-800">Ensemble prêt</p>
           <p class="text-[11px] font-semibold text-slate-900 mt-0.5">${esc(vehicle.brand)} ${esc(vehicle.model)} + ${esc(trailer.brand)} ${esc(trailer.model)}</p>
-          <p class="text-[9px] text-slate-600">${formatTonnes(trailer.payloadKg)} · ${esc(trailer.type)} · tournée estimée +${formatMoney(estimate)}/jour</p>
+          <p class="text-[9px] text-slate-600">${formatTonnes(trailer.payloadKg)} · ${esc(trailer.type)} · le chauffeur attend vos contrats</p>
         </div>` : `
         <p class="mt-4 text-[10px] text-slate-500">Choisissez une remorque pour compléter l'ensemble.</p>`)
       : `
         <div class="vehicle-summary">
           <p class="text-[9px] font-bold uppercase tracking-wider text-emerald-800">Véhicule prêt</p>
           <p class="text-[11px] font-semibold text-slate-900 mt-0.5">${esc(vehicle.brand)} ${esc(vehicle.model)}</p>
-          <p class="text-[9px] text-slate-600">${esc(vehicle.type || '')} · ${formatTonnes(vehicle.payloadKg)} · travaille seul · tournée estimée +${formatMoney(estimate)}/jour</p>
+          <p class="text-[9px] text-slate-600">${esc(vehicle.type || '')} · ${formatTonnes(vehicle.payloadKg)} · le chauffeur attend vos contrats</p>
         </div>`;
 
   const body = `
@@ -401,7 +401,7 @@ export function showView(name) {
     setTimeout(() => {
       invalidateMap();
       updateTruckPosition();
-      if (S.mission && !S.routeFocused) {
+      if ((S.missions || []).length && !S.routeFocused) {
         focusMission();
         S.routeFocused = true;
       }
@@ -424,7 +424,7 @@ function renderHeader() {
 
   const missionsBadge = document.getElementById('missions-badge');
   if (missionsBadge) {
-    const count = S.mission ? 1 : S.offers.length;
+    const count = (S.missions || []).length || S.offers.length;
     missionsBadge.textContent = String(count);
     missionsBadge.classList.toggle('hidden', count === 0);
   }
@@ -460,7 +460,7 @@ export function renderMissions() {
   const tabs = document.getElementById('mission-tabs');
   if (tabs) {
     tabs.innerHTML = [
-      tabButton('active', 'En cours', S.mission ? 1 : 0),
+      tabButton('active', 'En cours', (S.missions || []).length),
       tabButton('history', 'Historique', (S.history || []).length)
     ].join('');
   }
@@ -474,12 +474,17 @@ export function renderMissions() {
   renderIcons();
 }
 
+function selectedMission() {
+  const missions = S.missions || [];
+  return missions.find(mission => mission.id === S.missionSelectedId) || missions[0] || null;
+}
+
 function renderMissionActive(host) {
-  const mission = S.mission;
-  if (!mission) {
+  const missions = S.missions || [];
+  if (!missions.length) {
     host.innerHTML = `
       <div class="panel-head">
-        <p class="panel-title">Mission en cours</p>
+        <p class="panel-title">Missions en cours</p>
         <p class="panel-sub">Journal de la journée</p>
       </div>
       ${emptyState('route', 'Aucune mission en cours. Les clients vous écrivent dans le Mail.')}
@@ -489,19 +494,41 @@ function renderMissionActive(host) {
     return;
   }
 
+  if (!missions.some(mission => mission.id === S.missionSelectedId)) {
+    S.missionSelectedId = missions[0].id;
+  }
+  const mission = selectedMission();
+  const missionTruck = (S.fleet || []).find(vehicle => vehicle.id === mission.truckId) || null;
+  const missionDriver = mission.driverId ? (S.drivers || []).find(driver => driver.id === mission.driverId) : null;
+  const switcher = missions.map(item => {
+    const itemTruck = (S.fleet || []).find(vehicle => vehicle.id === item.truckId) || null;
+    const itemDriver = item.driverId ? (S.drivers || []).find(driver => driver.id === item.driverId) : null;
+    const pct = Math.round(missionProgress(item) * 100);
+    return `<button type="button" class="mission-switch ${item.id === mission.id ? 'is-active' : ''}" data-action="mission-select" data-id="${item.id}">
+      <span class="mission-switch__dot ${item.phase === 'driving' ? 'is-driving' : ''}"></span>
+      <span class="min-w-0 flex-1 text-left">
+        <span class="block text-[8px] font-bold uppercase tracking-wider text-slate-500">${esc(itemTruck ? itemTruck.plate : '')} · ${esc(itemTruck ? `${itemTruck.brand} ${itemTruck.model}` : 'Camion')}</span>
+        <span class="block text-[10px] font-semibold text-slate-800 truncate">${esc(item.offer.fromName)} → ${esc(item.offer.toName)} · ${esc(itemDriver ? itemDriver.name : 'Vous')}</span>
+      </span>
+      <span class="text-[9px] font-bold text-slate-600 tabular-nums">${pct}%</span>
+    </button>`;
+  }).join('');
+
   const offer = mission.offer;
-  const ratio = Math.round(missionProgress() * 100);
+  const ratio = Math.round(missionProgress(mission) * 100);
   const remainingMin = Math.max(0, mission.arriveAt - S.gameMinutes);
   const remainingKm = Math.max(0, Math.round(offer.distanceKm * (1 - ratio / 100)));
-  const net = missionNetEstimate(offer);
+  const net = missionNetEstimate(offer, missionTruck);
   const loadingDone = S.gameMinutes >= mission.departAt;
   const driving = mission.phase === 'driving';
 
   host.innerHTML = `
     <div class="panel-head">
-      <p class="panel-title">Mission en cours</p>
-      <p class="panel-sub">${formatGameDate()} · chargement puis livraison</p>
+      <p class="panel-title">Missions en cours</p>
+      <p class="panel-sub">${missions.length} camion${missions.length > 1 ? 's' : ''} en service</p>
     </div>
+
+    <div class="mission-switcher">${switcher}</div>
 
     <div class="mission-journal">
       <div class="flex flex-wrap items-start justify-between gap-3">
@@ -511,6 +538,7 @@ function renderMissionActive(host) {
             <p class="text-[9px] font-bold uppercase tracking-wider text-slate-500">${offer.shipper}${offer.shipperSector ? ` · ${offer.shipperSector}` : ''}</p>
             <p class="text-[16px] font-semibold text-slate-900 mt-0.5 inline-flex items-center gap-1.5 flex-wrap">${cityFlagByName(offer.fromName, 12)}<span>${offer.fromName}</span><span class="text-slate-400">→</span>${cityFlagByName(offer.toName, 12)}<span>${offer.toName}</span></p>
             <p class="text-[10px] text-slate-500 mt-0.5">${offer.productName || offer.cargoLabel}${offer.zoneLabel ? ` · ${offer.zoneLabel}` : ''} · ${formatTonnes(offer.weightKg)} · ${formatKm(offer.distanceKm)}</p>
+            <p class="text-[9px] text-slate-500 mt-0.5">${missionTruck ? `${esc(missionTruck.plate)} · ${esc(missionTruck.brand)} ${esc(missionTruck.model)}` : 'Camion'} · ${missionDriver ? esc(missionDriver.name) : 'Vous'}</p>
           </div>
         </div>
         <div class="text-right shrink-0">
@@ -556,8 +584,8 @@ function renderMissionActive(host) {
       </div>
 
       <div class="flex flex-wrap gap-2 p-4">
-        <button type="button" class="btn-dark" data-action="focus-mission">${icon('map', 'w-4 h-4')} Voir sur la carte</button>
-        <button type="button" class="btn-light" data-action="mission-open">Détail de la mission</button>
+        <button type="button" class="btn-dark" data-action="focus-mission" data-id="${mission.id}">${icon('map', 'w-4 h-4')} Voir sur la carte</button>
+        <button type="button" class="btn-light" data-action="mission-open" data-id="${mission.id}">Détail de la mission</button>
       </div>
     </div>`;
 }
@@ -619,11 +647,12 @@ function emptyState(iconName, text) {
   return `<div class="empty-state">${icon(iconName, 'w-5 h-5 mx-auto mb-2')}<p>${text}</p></div>`;
 }
 
-function activeMissionDetail() {
-  const mission = S.mission;
+function activeMissionDetail(mission = selectedMission()) {
   if (!mission) return emptyState('route', 'Aucune mission en cours.');
   const offer = mission.offer;
-  const ratio = Math.round(missionProgress() * 100);
+  const truck = (S.fleet || []).find(vehicle => vehicle.id === mission.truckId) || null;
+  const driver = mission.driverId ? (S.drivers || []).find(item => item.id === mission.driverId) : null;
+  const ratio = Math.round(missionProgress(mission) * 100);
   const phase = mission.phase === 'loading' ? 'Chargement en cours' : 'En route';
   const remaining = Math.max(0, mission.arriveAt - S.gameMinutes);
 
@@ -651,6 +680,8 @@ function activeMissionDetail() {
     </div>
 
     <dl class="mt-3">
+      <div class="kv"><dt>Camion</dt><dd>${truck ? `${esc(truck.plate)} · ${esc(truck.brand)} ${esc(truck.model)}` : '—'}</dd></div>
+      <div class="kv"><dt>Conducteur</dt><dd>${driver ? esc(driver.name) : 'Vous'}</dd></div>
       <div class="kv"><dt>Expéditeur</dt><dd>${offer.shipper}${offer.shipperSector ? `<span class="block text-[9px] font-normal text-slate-400">${offer.shipperSector}</span>` : ''}</dd></div>
       <div class="kv"><dt>Marchandise</dt><dd>${offer.productName || offer.cargoLabel} · ${offer.cargoLabel}</dd></div>
       <div class="kv"><dt>Distance</dt><dd>${formatKm(offer.distanceKm)}</dd></div>
@@ -659,7 +690,7 @@ function activeMissionDetail() {
       <div class="kv"><dt>Livraison avant</dt><dd>${formatGameDateTime(offer.deadlineAt)}</dd></div>
     </dl>
 
-    <button type="button" class="btn-dark w-full mt-3" data-action="focus-mission">
+    <button type="button" class="btn-dark w-full mt-3" data-action="focus-mission" data-id="${mission.id}">
       ${icon('map', 'w-4 h-4')} Voir le véhicule sur la carte
     </button>`;
 }
@@ -1213,6 +1244,7 @@ export function renderFleet() {
 
   const driverUsing = (S.drivers || []).find(driver => driver.trailerId === vehicle.id) || null;
   const driverOfTractor = (S.drivers || []).find(driver => driver.tractorId === vehicle.id) || null;
+  const vehicleMission = missionForTruck(vehicle.id);
 
   if (status) {
     let label = 'Neuf';
@@ -1221,7 +1253,7 @@ export function renderFleet() {
       label = 'Neuf';
     } else if (isOwnedTrailers) {
       if (driverUsing) {
-        label = 'En exploitation';
+        label = 'Confiée à un chauffeur';
         tone = 'hub-chip--open';
       } else if (isAttached) {
         label = 'Attelée';
@@ -1230,15 +1262,15 @@ export function renderFleet() {
         label = 'Libre';
         tone = 'hub-chip--busy';
       }
+    } else if (vehicleMission) {
+      label = vehicleMission.phase === 'loading' ? 'Chargement' : 'En route';
+      tone = 'hub-chip--busy';
     } else if (driverOfTractor) {
       label = 'Confié à un chauffeur';
       tone = 'hub-chip--open';
     } else {
       if (isActive && S.truck.family === 'tracteur' && !S.activeTrailerId) {
         label = 'Sans remorque';
-        tone = 'hub-chip--busy';
-      } else if (isActive && S.mission) {
-        label = S.mission.phase === 'loading' ? 'Chargement' : 'En route';
         tone = 'hub-chip--busy';
       } else if (isActive) {
         label = 'Véhicule actif';
@@ -1281,11 +1313,11 @@ export function renderFleet() {
           <span class="text-slate-600">Position</span>
           <span class="font-medium text-slate-900">${city ? `${city.name}${city.country ? ` · ${countryName(city)}` : ''}` : `${vehicle.city}`}</span>
         </div>
-        ${isActive && S.mission ? `
+        ${vehicleMission ? `
           <div class="rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-2">
-            <p class="text-[8px] font-bold uppercase tracking-wider text-amber-800">Mission en cours</p>
-            <p class="text-[11px] font-semibold text-slate-900 mt-0.5">${S.mission.offer.fromName} → ${S.mission.offer.toName}</p>
-            <p class="text-[9px] text-slate-600">${formatMoney(S.mission.offer.price)} · arrive ${formatGameDateTime(S.mission.arriveAt)}</p>
+            <p class="text-[8px] font-bold uppercase tracking-wider text-amber-800">Mission en cours${driverOfTractor ? ` · ${esc(driverOfTractor.name)}` : ''}</p>
+            <p class="text-[11px] font-semibold text-slate-900 mt-0.5">${esc(vehicleMission.offer.fromName)} → ${esc(vehicleMission.offer.toName)}</p>
+            <p class="text-[9px] text-slate-600">${formatMoney(vehicleMission.offer.price)} · arrive ${formatGameDateTime(vehicleMission.arriveAt)}</p>
           </div>` : ''}
         ${showAttached && attached ? `
           <div class="rounded-lg border border-sky-200 bg-sky-50 px-2.5 py-2">
@@ -1455,14 +1487,15 @@ export function updateLiveUI() {
     updateTruckPosition();
   }
 
-  if (S.view === 'missions' && S.mission) {
-    const ratio = Math.round(missionProgress() * 100);
+  const mission = selectedMission();
+  if (S.view === 'missions' && mission) {
+    const ratio = Math.round(missionProgress(mission) * 100);
     const bar = document.getElementById('mission-progress-bar');
     const pct = document.getElementById('mission-pct');
     const eta = document.getElementById('mission-eta');
     if (bar) bar.style.width = `${ratio}%`;
     if (pct) pct.textContent = `${ratio} %`;
-    if (eta) eta.textContent = formatDuration(Math.max(0, S.mission.arriveAt - S.gameMinutes));
+    if (eta) eta.textContent = formatDuration(Math.max(0, mission.arriveAt - S.gameMinutes));
   }
 }
 
@@ -1529,10 +1562,11 @@ const ACTIONS = {
     S.mailSelectedId = null;
     S.mailCandidateId = null;
     S.mailDriverId = null;
-    /* Précharge l'itinéraire : l'acceptation devient instantanée. */
+    /* Précharge l'itinéraire du camion concerné. */
     const from = cityByName(offer.fromName);
     const to = cityByName(offer.toName);
-    if (from && to) loadRoute(from, to, S.truck ? S.truck.speedKmh : 80).catch(() => {});
+    const truck = (S.fleet || []).find(item => item.id === offer.truckId);
+    if (from && to) loadRoute(from, to, truck ? truck.speedKmh : 80).catch(() => {});
     renderMail();
     renderIcons();
   },
@@ -1545,13 +1579,19 @@ const ACTIONS = {
   },
   'request-accept': (el) => {
     const id = el.dataset.id;
-    acceptOffer(id).then(() => {
-      if (S.mission) {
+    acceptOffer(id).then(accepted => {
+      if (accepted) {
         S.mailRequestId = null;
         showView('missions');
         renderIcons();
       }
     });
+  },
+  'mail-country': (el) => {
+    S.mailCountry = el.dataset.country || null;
+    S.mailRequestId = null;
+    renderMail();
+    renderIcons();
   },
   'request-map': (el) => {
     const offer = (S.offers || []).find(item => item.id === el.dataset.id);
@@ -1569,17 +1609,24 @@ const ACTIONS = {
     S.histStatus = '';
     renderMissions();
   },
-  'mission-open': () => {
-    if (!S.mission) return;
+  'mission-select': (el) => {
+    if (!(S.missions || []).some(mission => mission.id === el.dataset.id)) return;
+    S.missionSelectedId = el.dataset.id;
+    renderMissions();
+    renderIcons();
+  },
+  'mission-open': (el) => {
+    const mission = (S.missions || []).find(item => item.id === el.dataset.id) || selectedMission();
+    if (!mission) return;
     openModal({
       title: 'Mission en cours',
-      sub: `${S.mission.offer.fromName} → ${S.mission.offer.toName}`,
-      body: activeMissionDetail(),
+      sub: `${mission.offer.fromName} → ${mission.offer.toName}`,
+      body: activeMissionDetail(mission),
       actions: [
         {
           label: 'Voir sur la carte',
           className: 'btn-dark',
-          onClick: () => { showView('carte'); setTimeout(focusMission, 160); }
+          onClick: () => { showView('carte'); setTimeout(() => focusMission(mission.id), 160); }
         },
         { label: 'Fermer', className: 'btn-light' }
       ]
@@ -1595,11 +1642,15 @@ const ACTIONS = {
       actions: [{ label: 'Fermer', className: 'btn-light' }]
     });
   },
-  'focus-mission': () => { showView('carte'); setTimeout(focusMission, 120); },
+  'focus-mission': (el) => {
+    showView('carte');
+    setTimeout(() => focusMission(el && el.dataset ? el.dataset.id : null), 120);
+  },
   'focus-truck': () => {
     showView('carte');
     setTimeout(() => {
-      if (S.mission) focusMission();
+      const mission = S.truck ? missionForTruck(S.truck.id) : null;
+      if (mission) focusMission(mission.id);
       else if (S.truck) focusCity(S.truck.city, 7);
     }, 140);
   },
@@ -1714,10 +1765,8 @@ const ACTIONS = {
       'fleet'
     );
     toast(`${zone.shortLabel} ouverte · ${formatMoney(zone.cost)}`, { icon: 'globe-2', tone: 'green' });
-    if (S.truck && S.truck.city) {
-      S.offers = [];
-      generateOffers(S.truck.city);
-    }
+    S.offers = [];
+    generateAllOffers();
     renderPlus();
     renderIcons();
   },
@@ -1742,10 +1791,8 @@ const ACTIONS = {
         S.company.hubs = [...new Set([...(S.company.hubs || []), cityName])];
         notify('Nouvelle agence', `Votre réseau s’étend à ${cityName}.`, 'fleet');
         toast(`Agence ouverte à ${cityName}`, { icon: 'building-2', tone: 'green' });
-        if (S.truck && S.truck.city) {
-          S.offers = [];
-          generateOffers(S.truck.city);
-        }
+        S.offers = [];
+        generateAllOffers();
         renderPlus();
         renderIcons();
       }

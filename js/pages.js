@@ -18,13 +18,13 @@ import { BANKS, currentLoan, loanProgress, quote } from './bank.js';
 import { objectives, objectivesSummary } from './objectives.js';
 import { settings } from './settings.js';
 import { countryFlagSVG, countryCodeFromName } from './country-flags.js';
-import { missionNetEstimate } from './missions.js';
+import { canAcceptOffer, missionNetEstimate } from './missions.js';
 import {
   NATIONAL_ZONE, ZONES, availableCountries, canOpenHub, canUnlockZone, hubBonus, hubCost,
   hubCountOutsideHome, reputationOf, reputationTier, zoneCountries
 } from './network.js';
 import {
-  driverPermit, driverEnsemble, ensembleTourNet
+  driverPermit, driverEnsemble
 } from './drivers.js';
 
 const icon = (name, cls = 'w-4 h-4') => `<i data-lucide="${name}" class="${cls}"></i>`;
@@ -146,12 +146,13 @@ function candidateRow(candidate) {
 function driverRow(driver) {
   const active = S.mailDriverId === driver.id;
   const { tractor, trailer, complete, solo } = driverEnsemble(driver);
+  const mission = (S.missions || []).find(item => item.driverId === driver.id) || null;
   const label = complete
     ? solo
       ? `${tractor.brand} ${tractor.model} · véhicule seul`
       : `${tractor.brand} ${tractor.model} + ${trailer.brand} ${trailer.model}`
     : tractor ? 'Tracteur sans remorque' : 'Sans véhicule';
-  const chip = complete ? 'chip--green' : 'chip--amber';
+  const chip = mission ? 'chip--blue' : complete ? 'chip--green' : 'chip--amber';
   return `
     <button type="button" class="mail-row ${active ? 'active' : ''}" data-action="driver-select" data-id="${driver.id}">
       <span class="flex items-start gap-2.5">
@@ -163,7 +164,7 @@ function driverRow(driver) {
           </span>
           <span class="block text-[10px] text-slate-600 truncate mt-0.5">${esc(label)}</span>
           <span class="flex items-center gap-1.5 mt-1 min-w-0">
-            <span class="chip ${chip} chip--date">${complete ? 'En exploitation' : 'Ensemble incomplet'}</span>
+            <span class="chip ${chip} chip--date">${mission ? `En mission · ${esc(mission.offer.toName)}` : complete ? 'Prêt à conduire' : 'Ensemble incomplet'}</span>
             <span class="text-[8px] text-slate-500 truncate">${driver.experience} ans · permis ${driverPermit(driver)}</span>
           </span>
         </span>
@@ -185,6 +186,7 @@ function requestRow(offer) {
             <span class="text-[8px] text-slate-500 shrink-0">${formatGameTime(offer.receivedAt || S.gameMinutes)}</span>
           </span>
           <span class="block text-[10px] text-slate-600 truncate mt-0.5 inline-flex items-center gap-1">${cityFlag(offer.fromName)}<span class="truncate">${esc(offer.fromName)}</span><span class="text-slate-400">→</span>${cityFlag(offer.toName)}<span class="truncate">${esc(offer.toName)}</span></span>
+          <span class="block text-[8px] text-sky-700 font-semibold truncate mt-0.5">${icon('truck', 'w-3 h-3 inline-block mr-0.5')} ${esc(offer.truckPlate || '')} · ${esc(offer.truckLabel || 'Camion')}${offer.driverName ? ` · ${esc(offer.driverName)}` : ' · vous'}</span>
           <span class="flex items-center gap-1.5 mt-1 min-w-0">
             ${unread ? '<span class="mail-unread-dot"></span>' : ''}
             <span class="text-[8px] font-semibold text-slate-600 truncate">${esc(offer.productName || offer.cargoLabel)}</span>
@@ -197,15 +199,72 @@ function requestRow(offer) {
     </button>`;
 }
 
+function offerCountryCode(offer) {
+  const continent = S.company && S.company.continent || 'europe';
+  const city = citiesOf(continent).find(item => item.name === offer.fromName);
+  return city ? (city.country || 'FR') : null;
+}
+
+function requestCountries(requests) {
+  const groups = new Map();
+  const continent = S.company && S.company.continent || 'europe';
+  /* Tous les camions comptent, même ceux en mission ou sans offre. */
+  for (const truck of S.fleet || []) {
+    const city = citiesOf(continent).find(item => item.name === truck.city);
+    const code = city ? (city.country || 'FR') : null;
+    if (!code) continue;
+    const entry = groups.get(code) || { code, offers: 0, trucks: new Set() };
+    entry.trucks.add(truck.id);
+    groups.set(code, entry);
+  }
+  for (const offer of requests || []) {
+    const code = offerCountryCode(offer);
+    if (!code) continue;
+    const entry = groups.get(code) || { code, offers: 0, trucks: new Set() };
+    entry.offers += 1;
+    if (offer.truckId) entry.trucks.add(offer.truckId);
+    groups.set(code, entry);
+  }
+  return [...groups.values()].sort((a, b) => b.offers - a.offers
+    || networkCountryName(a.code).localeCompare(networkCountryName(b.code), 'fr'));
+}
+
+function renderRequestCountries(requests) {
+  const host = document.getElementById('mail-country-filter');
+  if (!host) return;
+  const groups = requestCountries(requests);
+  if (!groups.length) {
+    host.innerHTML = '';
+    S.mailCountry = null;
+    return;
+  }
+  if (!S.mailCountry || !groups.some(group => group.code === S.mailCountry)) {
+    S.mailCountry = groups[0].code;
+  }
+  host.innerHTML = `<div class="mail-country-list">
+    ${groups.map(group => `
+      <button type="button" class="mail-country ${S.mailCountry === group.code ? 'is-active' : ''}" data-action="mail-country" data-country="${group.code}">
+        ${countryFlagSVG(group.code, 11)}
+        <span class="truncate">${esc(countryName({ country: group.code }) || group.code)}</span>
+        <b>${group.offers}</b>
+        <small>${group.trucks.size} camion${group.trucks.size > 1 ? 's' : ''}</small>
+      </button>`).join('')}
+  </div>`;
+}
+
 function renderRequestsPane() {
   const list = document.getElementById('mail-list');
-  const requests = (S.offers || []).slice().sort((a, b) => (Number(b.receivedAt) || 0) - (Number(a.receivedAt) || 0));
+  const all = (S.offers || []).slice().sort((a, b) => (Number(b.receivedAt) || 0) - (Number(a.receivedAt) || 0));
+  renderRequestCountries(all);
+  const requests = S.mailCountry
+    ? all.filter(offer => offerCountryCode(offer) === S.mailCountry)
+    : all;
   if (!requests.some(offer => offer.id === S.mailRequestId)) S.mailRequestId = null;
   setMailPaneHeading('Demandes de fret', requests.length, 'demande');
   if (list) {
     list.innerHTML = requests.length
       ? requests.map(requestRow).join('')
-      : `<div class="mail-empty">${icon('mail-open', 'w-6 h-6 mx-auto mb-2')}Aucune demande en attente.<br>Les clients écrivent régulièrement.</div>`;
+      : `<div class="mail-empty">${icon('mail-open', 'w-6 h-6 mx-auto mb-2')}Aucune demande dans ce pays.<br>Les clients écrivent régulièrement.</div>`;
   }
   renderRequestDetail();
   if (window.lucide) window.lucide.createIcons();
@@ -222,10 +281,12 @@ function renderRequestDetail() {
     return;
   }
   if (app) app.classList.add('mail-reading');
-  const net = missionNetEstimate(offer);
+  const truck = (S.fleet || []).find(item => item.id === offer.truckId) || null;
+  const net = missionNetEstimate(offer, truck);
   const margin = offer.price > 0 ? Math.round((net.net / offer.price) * 100) : 0;
   const minutes = Math.max(1, Math.round((Number(offer.expiresAt) || S.gameMinutes) - S.gameMinutes));
-  const canAccept = !!S.truck && !S.mission && (S.truck.family !== 'tracteur' || !!S.activeTrailerId);
+  const acceptCheck = canAcceptOffer(offer);
+  const canAccept = acceptCheck.ok;
   detail.innerHTML = `
     ${mailBackBar('Demandes')}
     <div class="p-4 sm:p-6">
@@ -236,6 +297,7 @@ function renderRequestDetail() {
           ${offer.shipperSector ? `<p class="text-[9px] font-semibold uppercase tracking-wider text-indigo-600 mt-0.5">${esc(offer.shipperSector)}</p>` : ''}
           <p class="text-[10px] text-slate-500 mt-0.5">${esc(offer.subject || '')}</p>
           ${offer.zoneLabel ? `<p class="inline-flex items-center gap-1 mt-1 text-[9px] font-semibold text-sky-700">${icon('globe-2', 'w-3 h-3')} ${esc(offer.zoneLabel)}${offer.international ? ' · international' : ''}</p>` : ''}
+          <p class="inline-flex items-center gap-1 mt-1 text-[9px] font-semibold text-slate-600">${icon('truck', 'w-3 h-3')} ${esc(offer.truckPlate || '')} · ${esc(offer.truckLabel || 'Camion')}${offer.driverName ? ` · ${esc(offer.driverName)}` : ' · vous conduisez'}</p>
           <p class="text-[9px] text-slate-400 mt-1">Reçu à ${formatGameTime(offer.receivedAt || S.gameMinutes)} · expire dans ${minutes} min</p>
         </div>
         <span class="chip chip--green shrink-0">${formatMoney(offer.price)}</span>
@@ -275,14 +337,8 @@ function renderRequestDetail() {
         <button type="button" class="btn-danger" data-action="request-refuse" data-id="${offer.id}">Refuser</button>
         <button type="button" class="btn-light" data-action="request-map" data-id="${offer.id}">${icon('map', 'w-4 h-4')} Carte</button>
       </div>
-      <p class="text-[9px] text-slate-400 mt-2">
-        ${!S.truck
-          ? 'Achetez un véhicule dans Flotte pour accepter cette demande.'
-          : S.mission
-            ? 'Une mission est déjà en cours.'
-            : S.truck.family === 'tracteur' && !S.activeTrailerId
-              ? 'Attachez une remorque à votre tracteur pour accepter ce fret.'
-              : 'Chargement 30 min, puis trajet calculé sur le réseau routier.'}
+      <p class="text-[9px] ${canAccept ? 'text-slate-400' : 'text-amber-700 font-semibold'} mt-2">
+        ${canAccept ? 'Chargement 30 min, puis trajet calculé sur le réseau routier.' : esc(acceptCheck.reason || 'Mission indisponible.')}
       </p>
     </div>`;
 }
@@ -383,9 +439,7 @@ function renderDriverDetail() {
   if (app) app.classList.add('mail-reading');
   const permit = driverPermit(driver);
   const current = driverEnsemble(driver);
-  const currentEstimate = current.complete
-    ? ensembleTourNet(current.tractor, current.trailer, 220)
-    : 0;
+  const driverMission = (S.missions || []).find(mission => mission.driverId === driver.id) || null;
 
   detail.innerHTML = `
     ${mailBackBar('Chauffeurs')}
@@ -430,7 +484,7 @@ function renderDriverDetail() {
               <span class="block text-[9px] text-slate-600 truncate">${current.solo
                 ? `${esc(current.tractor.type || '')} · ${formatTonnes(current.tractor.payloadKg)}`
                 : `${formatTonnes(current.trailer.payloadKg)} · ${esc(current.trailer.type)}`} · ${esc(current.tractor.city || '')}</span>
-              <span class="block text-[9px] font-semibold text-emerald-700">Tournée estimée +${formatMoney(currentEstimate)} / jour</span>
+              <span class="block text-[9px] font-semibold ${driverMission ? 'text-sky-700' : 'text-slate-500'}">${driverMission ? `En mission · ${esc(driverMission.offer.fromName)} → ${esc(driverMission.offer.toName)}` : 'Prêt à conduire · choisissez son contrat'}</span>
             </span>
           </div>
         ` : `
@@ -446,7 +500,7 @@ function renderDriverDetail() {
       </div>
 
       <button type="button" class="btn-danger w-full mt-4" data-action="driver-fire" data-id="${driver.id}">Licencier ce chauffeur</button>
-      <p class="text-[9px] text-slate-400 mt-2">Un ensemble complet (tracteur + remorque) effectue une tournée par jour. Le salaire est prélevé chaque jour, même sans ensemble.</p>
+      <p class="text-[9px] text-slate-400 mt-2">Aucun chauffeur ne part tout seul : vous choisissez le contrat de chaque camion. Le salaire est prélevé chaque jour.</p>
     </div>`;
 }
 
@@ -939,15 +993,16 @@ export function renderOperations() {
   if (!host) return;
   const drivers = S.drivers || [];
   const assigned = drivers.filter(driver => driverEnsemble(driver).complete).length;
+  const onMission = drivers.filter(driver => (S.missions || []).some(mission => mission.driverId === driver.id)).length;
 
   if (summary) {
     summary.innerHTML = `
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div>
           <p class="text-[13px] font-semibold text-slate-900">${drivers.length} chauffeur${drivers.length > 1 ? 's' : ''}</p>
-          <p class="text-[11px] text-slate-500 mt-0.5">${assigned} ensemble${assigned > 1 ? 's' : ''} en service · salaires ${formatMoney(drivers.reduce((sum, d) => sum + (Number(d.salary) || 0), 0))} / jour</p>
+          <p class="text-[11px] text-slate-500 mt-0.5">${assigned} ensemble${assigned > 1 ? 's' : ''} prêt${assigned > 1 ? 's' : ''} · ${onMission} en mission · salaires ${formatMoney(drivers.reduce((sum, d) => sum + (Number(d.salary) || 0), 0))} / jour</p>
         </div>
-        <span class="chip chip--green">${assigned}/${drivers.length || 0} en exploitation</span>
+        <span class="chip ${onMission ? 'chip--blue' : 'chip--green'}">${onMission ? `${onMission} en mission` : `${assigned}/${drivers.length || 0} prêts`}</span>
       </div>`;
   }
 
@@ -962,7 +1017,7 @@ export function renderOperations() {
   host.innerHTML = drivers.map(driver => {
     const { tractor, trailer, complete, solo } = driverEnsemble(driver);
     const permit = driverPermit(driver);
-    const estimate = complete ? ensembleTourNet(tractor, trailer, 220) : 0;
+    const mission = (S.missions || []).find(item => item.driverId === driver.id) || null;
     return `
       <div class="fleet-maintenance-row">
         <div class="mail-row-icon" style="background:${driver.color || '#0f172a'};color:#fff;font-size:10px;font-weight:700">${esc(driver.initials || '')}</div>
@@ -975,13 +1030,13 @@ export function renderOperations() {
               ? `${esc(tractor.brand)} ${esc(tractor.model)} · véhicule seul`
               : `${esc(tractor.brand)} ${esc(tractor.model)} + ${esc(trailer.brand)} ${esc(trailer.model)}`
             : tractor ? 'Tracteur sans remorque' : 'Sans véhicule'}</p>
-          <span class="chip ${complete ? 'chip--green' : 'chip--amber'} chip--date mt-1">${complete ? 'En exploitation' : 'Incomplet'}</span>
+          <span class="chip ${mission ? 'chip--blue' : complete ? 'chip--green' : 'chip--amber'} chip--date mt-1">${mission ? `En mission · ${esc(mission.offer.toName)}` : complete ? 'Prêt à conduire' : 'Incomplet'}</span>
         </div>
         <div class="text-right shrink-0">
           <p class="text-[9px] text-slate-500">Salaire</p>
           <p class="text-[11px] font-semibold text-rose-700 tabular-nums">−${formatMoney(driver.salary)}</p>
-          <p class="text-[9px] text-slate-500 mt-1">Tournée</p>
-          <p class="text-[11px] font-semibold ${estimate ? 'text-emerald-700' : 'text-slate-400'} tabular-nums">${estimate ? `+${formatMoney(estimate)}` : '—'}</p>
+          <p class="text-[9px] text-slate-500 mt-1">Statut</p>
+          <p class="text-[11px] font-semibold ${mission ? 'text-sky-700' : 'text-slate-500'}">${mission ? 'En route' : 'Disponible'}</p>
         </div>
         <div class="flex flex-col gap-1 shrink-0">
           <button type="button" class="btn-light" data-action="open-driver" data-id="${driver.id}">Gérer</button>

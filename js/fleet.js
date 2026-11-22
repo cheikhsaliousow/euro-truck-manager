@@ -9,7 +9,7 @@ import { vehicleById } from './data.js';
 import { uid } from './utils.js';
 import { addTransaction } from './finance.js';
 import { toast, notify } from './feedback.js';
-import { generateOffers, activeTrailer } from './missions.js';
+import { generateOffersForTruck, generateAllOffers, hasPlayerMission, missionForTruck } from './missions.js';
 import { tractorInUse, trailerInUse } from './drivers.js';
 import { refreshTruckMarker, drawMissionRoute } from './map.js';
 
@@ -67,9 +67,8 @@ export function buyVehicle(modelId) {
     S.trailers.push(vehicle);
     if (!S.activeTrailerId && S.truck && S.truck.family === 'tracteur') {
       S.activeTrailerId = vehicle.id;
-      S.offers = [];
       S.selectedOfferId = null;
-      generateOffers(S.truck.city);
+      generateOffersForTruck(S.truck);
     }
     S.trailerIndex = S.trailers.length - 1;
     notify(
@@ -91,8 +90,10 @@ export function buyVehicle(modelId) {
   if (!S.truck) {
     S.truck = vehicle;
     S.activeVehicleId = vehicle.id;
-    generateOffers(vehicle.city);
+    generateOffersForTruck(vehicle);
     refreshTruckMarker();
+  } else {
+    generateOffersForTruck(vehicle);
   }
 
   notify(
@@ -116,7 +117,7 @@ export function attachTrailer(id) {
     });
     return false;
   }
-  if (S.mission) {
+  if (missionForTruck(S.truck.id)) {
     toast('Terminez la mission en cours avant de changer de remorque.', {
       icon: 'alert-triangle', tone: 'amber'
     });
@@ -135,9 +136,8 @@ export function attachTrailer(id) {
     return false;
   }
   S.activeTrailerId = id;
-  S.offers = [];
   S.selectedOfferId = null;
-  generateOffers(S.truck.city);
+  generateOffersForTruck(S.truck);
   toast(`${trailer.brand} ${trailer.model} attelée au ${S.truck.brand} ${S.truck.model}.`, {
     icon: 'check', tone: 'green'
   });
@@ -146,7 +146,7 @@ export function attachTrailer(id) {
 }
 
 export function detachTrailer() {
-  if (S.mission) {
+  if (S.truck && missionForTruck(S.truck.id)) {
     toast('Terminez la mission en cours avant de dételer.', {
       icon: 'alert-triangle', tone: 'amber'
     });
@@ -154,9 +154,8 @@ export function detachTrailer() {
   }
   S.activeTrailerId = null;
   if (S.truck) {
-    S.offers = [];
     S.selectedOfferId = null;
-    generateOffers(S.truck.city);
+    generateOffersForTruck(S.truck);
   }
   toast('Remorque détélée.', { icon: 'check', tone: 'blue' });
   if (typeof S.onChange === 'function') S.onChange();
@@ -166,8 +165,8 @@ export function detachTrailer() {
 export function selectVehicle(id) {
   const target = (S.fleet || []).find(vehicle => vehicle.id === id);
   if (!target) return false;
-  if (S.mission) {
-    toast('Terminez la mission en cours avant de changer de véhicule.', {
+  if (hasPlayerMission()) {
+    toast('Terminez votre mission en cours avant de changer de véhicule.', {
       icon: 'alert-triangle', tone: 'amber'
     });
     return false;
@@ -179,16 +178,18 @@ export function selectVehicle(id) {
     });
     return false;
   }
+  if (missionForTruck(target.id)) {
+    toast('Ce camion est en mission.', { icon: 'alert-triangle', tone: 'amber' });
+    return false;
+  }
 
   S.truck = target;
   S.activeVehicleId = target.id;
   target.status = 'idle';
   /* Changer de tracteur impose de réatteler une remorque. */
   S.activeTrailerId = null;
-  S.offers = [];
   S.selectedOfferId = null;
   S.missionTab = 'active';
-  generateOffers(target.city);
   refreshTruckMarker();
   drawMissionRoute();
 
@@ -219,7 +220,7 @@ export function maintenanceDueKm(vehicle) {
 export function serviceVehicle(id) {
   const vehicle = [...(S.fleet || []), ...(S.trailers || [])].find(item => item.id === id);
   if (!vehicle) return false;
-  if (S.mission && S.truck && S.truck.id === id) {
+  if (missionForTruck(id)) {
     toast('Terminez la mission en cours avant de réviser ce véhicule.', {
       icon: 'alert-triangle', tone: 'amber'
     });
@@ -249,7 +250,7 @@ export function sellVehicle(id) {
     toast('Vous devez conserver au moins un véhicule.', { icon: 'alert-triangle', tone: 'amber' });
     return false;
   }
-  if (S.mission && S.truck && S.truck.id === id) {
+  if (missionForTruck(id)) {
     toast('Terminez la mission en cours avant de vendre ce véhicule.', {
       icon: 'alert-triangle', tone: 'amber'
     });
@@ -268,6 +269,7 @@ export function sellVehicle(id) {
   addTransaction(`Vente · ${vehicle.brand} ${vehicle.model}`, value, { icon: 'banknote' });
 
   S.fleet.splice(index, 1);
+  S.offers = (S.offers || []).filter(offer => offer.truckId !== id);
   S.fleetIndex = Math.max(0, Math.min(S.fleetIndex, S.fleet.length - 1));
 
   if (wasActive) {
@@ -287,7 +289,7 @@ export function sellVehicle(id) {
 export function sellTrailer(id) {
   const index = (S.trailers || []).findIndex(trailer => trailer.id === id);
   if (index < 0) return false;
-  if (S.mission && S.activeTrailerId === id) {
+  if ((S.missions || []).some(mission => mission.trailerId === id)) {
     toast('Terminez la mission en cours avant de vendre cette remorque.', {
       icon: 'alert-triangle', tone: 'amber'
     });
@@ -315,10 +317,7 @@ export function sellTrailer(id) {
 
   if (wasActive) {
     S.activeTrailerId = null;
-    if (S.truck) {
-      S.offers = [];
-      generateOffers(S.truck.city);
-    }
+    if (S.truck) generateOffersForTruck(S.truck);
   }
   toast(`${trailer.brand} ${trailer.model} vendue · ${value.toLocaleString('fr-FR')} €`, {
     icon: 'banknote', tone: 'green'
