@@ -876,3 +876,16 @@ body[data-background="mail"] #appBackground::after {
 .mission-step.is-done .mission-step-dot { background: #0f172a; border-color: #0f172a; color: #fff; }
 .mission-step.is-current .mission-step-dot { background: #fffbeb; border-color: #f59e0b; color: #b45309; }
 
+
+/* Icône produit dans les tableaux Missions */
+.mt-cargo { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.cargo-ico {
+  width: 24px; height: 24px; border-radius: 7px;
+  display: grid; place-items: center; flex: none; overflow: hidden;
+  background: #f8fafc; border: 1px solid #eef2f6;
+}
+.cargo-ico img { width: 92%; height: 92%; object-fit: contain; display: block; }
+.cargo-name {
+  font-size: 10px; font-weight: 600; color: #334155;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}

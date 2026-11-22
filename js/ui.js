@@ -172,6 +172,16 @@ function productThumb(item, size = 'sm') {
   return `<div class="${cls}"><img src="${src}" alt="" loading="lazy"></div>`;
 }
 
+/* Icône produit compacte pour les tableaux d'offres et d'historique. */
+function cargoIconHtml(item) {
+  const name = item && (item.productName || item.cargoLabel);
+  const src = name ? productImage(name) : null;
+  if (src) {
+    return `<span class="cargo-ico"><img src="${src}" alt="" loading="lazy" decoding="async"></span>`;
+  }
+  return `<span class="cargo-ico">${icon(item && item.cargoIcon ? item.cargoIcon : 'package', 'w-3.5 h-3.5 text-slate-400')}</span>`;
+}
+
 function cargoChipClass(id) {
   return {
     frais: 'chip--blue',
@@ -404,7 +414,7 @@ function renderMissionOffers(host) {
                 <span class="mt-cities">${offer.fromName} ${icon('arrow-right', 'w-3 h-3 inline-block')} ${offer.toName}</span>
                 <span class="mt-sub">${offer.shipper}</span>
               </span>
-              <span class="mt-cargo"><span class="chip ${cargoChipClass(offer.cargoId)} chip--product">${offer.productName || offer.cargoLabel}</span></span>
+              <span class="mt-cargo">${cargoIconHtml(offer)}<span class="cargo-name">${offer.productName || offer.cargoLabel}</span></span>
               <span class="mt-charge">${formatTonnes(offer.weightKg)}</span>
               <span class="mt-distance">${formatKm(offer.distanceKm)}</span>
               <span class="mt-eta">
@@ -552,7 +562,7 @@ function renderMissionHistory(host) {
           <button type="button" class="mission-table-row mission-table-row--history" data-action="history-open" data-id="${record.id}">
             <span class="mt-date">${formatGameDateCompact(record.arrivedAt)}<small>${formatGameTime(record.arrivedAt)}</small></span>
             <span class="mt-route"><span class="mt-cities">${record.fromName} ${icon('arrow-right', 'w-3 h-3 inline-block')} ${record.toName}</span></span>
-            <span class="mt-cargo"><span class="chip chip--product">${record.productName || record.cargoLabel}</span></span>
+            <span class="mt-cargo">${cargoIconHtml(record)}<span class="cargo-name">${record.productName || record.cargoLabel}</span></span>
             <span class="mt-distance">${formatKm(record.distanceKm)}</span>
             <span class="mt-eta">${Number(record.lateMinutes) > 0 ? `<span class="chip chip--rose">${formatDuration(record.lateMinutes)}</span>` : '<span class="chip chip--green">À l’heure</span>'}</span>
             <span class="mt-price ${record.net >= 0 ? '' : 'text-rose-700'}"><b>${formatSignedMoney(record.net)}</b><small>net</small></span>
