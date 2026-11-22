@@ -24,7 +24,7 @@ import { buyVehicle, selectVehicle, sellVehicle, saleValue, maintenanceCost, mai
 import { saveNow, resetGame, loadGame } from './persistence.js';
 import { settings, setSetting, resetSettings } from './settings.js';
 import { BANKS, takeLoan, repayLoan, quote } from './bank.js';
-import { hireCandidate, refuseCandidate, fireDriver, assignEnsemble, unassignEnsemble, driverPermit, requiredPermit, ensembleCompatible, freeTractors, freeTrailers, trailerInUse } from './drivers.js';
+import { hireCandidate, refuseCandidate, fireDriver, assignEnsemble, unassignEnsemble, driverPermit, ensembleCompatible, freeTractors, freeTrailers, trailerInUse, ensembleTourNet } from './drivers.js';
 import { objectivesSummary } from './objectives.js';
 import {
   renderMail, renderBank, renderBankSimulator, renderStats, renderObjectivesPage,
@@ -51,31 +51,6 @@ function cityFlagByName(name, height = 11) {
 }
 
 /* Carte de choix d'un véhicule dans les fenêtres de sélection. */
-function vehiclePickCard(vehicle, options = {}) {
-  const photo = photoOf(vehicle);
-  const kind = options.kind || 'tractor';
-  const compatible = options.compatible;
-  const canPick = options.canPick !== false;
-  return `
-    <div class="vehicle-pick-card ${canPick ? '' : 'is-disabled'}">
-      <div class="vehicle-pick-photo">
-        ${photo ? `<img src="${photo}" alt="" loading="lazy" decoding="async">` : icon('truck', 'w-8 h-8 text-slate-300')}
-      </div>
-      <div class="min-w-0 flex-1">
-        <p class="text-[8px] font-bold uppercase tracking-wider text-slate-500">${esc(vehicle.plate || '')} · classe ${esc(vehicle.class || '—')}</p>
-        <p class="text-[12px] font-bold text-slate-900 truncate">${esc(vehicle.brand)} ${esc(vehicle.model)}</p>
-        <p class="text-[9px] text-slate-600 truncate">${esc(vehicle.type || '')}</p>
-        <p class="text-[9px] text-slate-500 truncate">${esc(vehicle.city || '')} · ${kind === 'trailer' ? formatTonnes(vehicle.payloadKg) : `${formatTonnes(vehicle.payloadKg)} · ${formatKm(vehicle.odoKm || 0)}`}</p>
-        ${compatible === false ? `<span class="chip chip--rose chip--date mt-1">Permis ${options.required || '—'} requis</span>` : ''}
-        ${compatible === true ? `<span class="chip chip--green chip--date mt-1">Compatible</span>` : ''}
-      </div>
-      <button type="button" class="btn-dark shrink-0" data-action="${options.action || 'driver-pick-set'}"
-        data-kind="${kind}" data-id="${vehicle.id}" ${options.driverId ? `data-driver="${options.driverId}"` : ''} ${canPick ? '' : 'disabled'}>
-        Choisir
-      </button>
-    </div>`;
-}
-
 function ensureDriverDraft(driverId) {
   if (S.driverDraft && S.driverDraft.driverId === driverId) return S.driverDraft;
   const driver = (S.drivers || []).find(item => item.id === driverId);
@@ -85,6 +60,109 @@ function ensureDriverDraft(driverId) {
     trailerId: driver ? (driver.trailerId || '') : ''
   };
   return S.driverDraft;
+}
+
+/* Choix d'un ensemble en une seule fenêtre : tracteur puis remorque. */
+function openEnsemblePicker(driverId) {
+  const driver = (S.drivers || []).find(item => item.id === driverId);
+  if (!driver) return;
+  const draft = ensureDriverDraft(driverId);
+  const tractors = freeTractors(driverId);
+  const trailers = freeTrailers(driverId);
+
+  let tractor = tractors.find(item => item.id === draft.tractorId) || null;
+  if (!tractor && tractors.length === 1) {
+    tractor = tractors[0];
+    draft.tractorId = tractor.id;
+  }
+  const compatibleTrailers = tractor
+    ? trailers.filter(trailer =>
+      (!tractor.city || !trailer.city || tractor.city === trailer.city)
+      && ensembleCompatible(driver, tractor, trailer))
+    : [];
+  let trailer = compatibleTrailers.find(item => item.id === draft.trailerId) || null;
+  if (!trailer && compatibleTrailers.length === 1) {
+    trailer = compatibleTrailers[0];
+    draft.trailerId = trailer.id;
+  }
+  if (!trailer) draft.trailerId = '';
+
+  const tractorRow = vehicle => {
+    const selected = tractor && tractor.id === vehicle.id;
+    return `
+      <button type="button" class="vehicle-pick-card ${selected ? 'is-selected' : ''}" data-action="ensemble-pick-tractor" data-id="${vehicle.id}">
+        <span class="vehicle-pick-photo">${photoOf(vehicle) ? `<img src="${photoOf(vehicle)}" alt="" loading="lazy" decoding="async">` : icon('truck', 'w-7 h-7 text-slate-300')}</span>
+        <span class="min-w-0 flex-1 text-left">
+          <span class="block text-[8px] font-semibold uppercase tracking-wider text-slate-500">${esc(vehicle.plate || '')} · classe ${esc(vehicle.class || '—')}</span>
+          <span class="block text-[12px] font-bold text-slate-900 truncate">${esc(vehicle.brand)} ${esc(vehicle.model)}</span>
+          <span class="block text-[9px] text-slate-500 truncate">${esc(vehicle.city || '')}</span>
+        </span>
+        ${selected ? `<span class="chip chip--green chip--date">Choisi</span>` : `<span class="text-slate-400">${icon('chevron-right', 'w-4 h-4')}</span>`}
+      </button>`;
+  };
+
+  const trailerRow = trailerItem => {
+    const selected = trailer && trailer.id === trailerItem.id;
+    return `
+      <button type="button" class="vehicle-pick-card ${selected ? 'is-selected' : ''}" data-action="ensemble-pick-trailer" data-id="${trailerItem.id}">
+        <span class="vehicle-pick-photo">${photoOf(trailerItem) ? `<img src="${photoOf(trailerItem)}" alt="" loading="lazy" decoding="async">` : icon('container', 'w-7 h-7 text-slate-300')}</span>
+        <span class="min-w-0 flex-1 text-left">
+          <span class="block text-[8px] font-semibold uppercase tracking-wider text-slate-500">${esc(trailerItem.plate || '')} · classe ${esc(trailerItem.class || '—')}</span>
+          <span class="block text-[12px] font-bold text-slate-900 truncate">${esc(trailerItem.brand)} ${esc(trailerItem.model)}</span>
+          <span class="block text-[9px] text-slate-500 truncate">${esc(trailerItem.type || '')} · ${formatTonnes(trailerItem.payloadKg)}</span>
+        </span>
+        ${selected ? `<span class="chip chip--green chip--date">Choisie</span>` : `<span class="text-slate-400">${icon('chevron-right', 'w-4 h-4')}</span>`}
+      </button>`;
+  };
+
+  const estimate = tractor && trailer ? ensembleTourNet(tractor, trailer, 220) : 0;
+  const body = `
+    <p class="text-[9px] font-bold uppercase tracking-wider text-slate-500">1 · Tracteur</p>
+    <div class="space-y-2 mt-1.5">
+      ${tractors.length ? tractors.map(tractorRow).join('') : `<div class="empty-state">${icon('truck', 'w-5 h-5 mx-auto mb-2')}<p>Aucun tracteur libre. Il doit être garé, non confié et différent de votre véhicule actif.</p></div>`}
+    </div>
+
+    <p class="text-[9px] font-bold uppercase tracking-wider text-slate-500 mt-4">2 · Remorque</p>
+    <div class="space-y-2 mt-1.5">
+      ${!tractor
+        ? `<p class="text-[10px] text-slate-500">Choisissez d'abord un tracteur.</p>`
+        : compatibleTrailers.length
+          ? compatibleTrailers.map(trailerRow).join('')
+          : `<div class="empty-state">${icon('container', 'w-5 h-5 mx-auto mb-2')}<p>Aucune remorque libre compatible dans la ville du tracteur (${esc(tractor.city || '—')}).</p></div>`}
+    </div>
+
+    ${tractor && trailer ? `
+      <div class="mt-4 rounded-xl border border-emerald-200 bg-emerald-50/60 px-3 py-2.5">
+        <p class="text-[9px] font-bold uppercase tracking-wider text-emerald-800">Ensemble prêt</p>
+        <p class="text-[11px] font-semibold text-slate-900 mt-0.5">${esc(tractor.brand)} ${esc(tractor.model)} + ${esc(trailer.brand)} ${esc(trailer.model)}</p>
+        <p class="text-[9px] text-slate-600">${formatTonnes(trailer.payloadKg)} · ${esc(trailer.type)} · tournée estimée +${formatMoney(estimate)}/jour</p>
+      </div>` : `
+      <p class="mt-4 text-[10px] text-slate-500">Le chauffeur reçoit l'accès à l'ensemble dès que le tracteur et la remorque sont choisis.</p>`}`;
+
+  openModal({
+    title: `Ensemble de ${driver.name}`,
+    sub: `Permis ${driverPermit(driver)} · tracteur + remorque`,
+    body,
+    actions: [
+      { label: 'Annuler', className: 'btn-light' },
+      {
+        label: 'Confier l’ensemble',
+        className: 'btn-dark',
+        onClick: () => {
+          if (!draft.tractorId || !draft.trailerId) {
+            toast('Choisissez un tracteur et une remorque.', { icon: 'alert-triangle', tone: 'amber' });
+            return;
+          }
+          if (assignEnsemble(driverId, draft.tractorId, draft.trailerId)) {
+            S.driverDraft = null;
+            renderMail();
+            renderIcons();
+          }
+        }
+      }
+    ]
+  });
+  renderIcons();
 }
 
 /* Préchargement raisonné : uniquement les photos voisines du véhicule
@@ -1707,33 +1785,28 @@ const ACTIONS = {
     renderMail();
     renderIcons();
   },
-  'driver-draft': (el) => {
-    const driverId = el.dataset.id;
-    if (!S.driverDraft || S.driverDraft.driverId !== driverId) {
-      S.driverDraft = { driverId, tractorId: '', trailerId: '' };
-      const driver = (S.drivers || []).find(item => item.id === driverId);
-      if (driver) {
-        S.driverDraft.tractorId = driver.tractorId || '';
-        S.driverDraft.trailerId = driver.trailerId || '';
-      }
-    }
-    if (el.dataset.field === 'tractor') S.driverDraft.tractorId = el.value;
-    else S.driverDraft.trailerId = el.value;
-    renderMail();
-    renderIcons();
+  'driver-assign-open': (el) => {
+    openEnsemblePicker(el.dataset.id);
   },
-  'driver-ensemble': (el) => {
-    const driverId = el.dataset.id;
+  'ensemble-pick-tractor': (el) => {
+    const driverId = el.dataset.driver || (S.driverDraft && S.driverDraft.driverId);
     const draft = ensureDriverDraft(driverId);
-    if (!draft.tractorId || !draft.trailerId) {
-      toast('Choisissez un tracteur et une remorque.', { icon: 'alert-triangle', tone: 'amber' });
-      return;
+    draft.tractorId = el.dataset.id;
+    const tractor = (S.fleet || []).find(item => item.id === draft.tractorId);
+    const trailer = (S.trailers || []).find(item => item.id === draft.trailerId);
+    const driver = (S.drivers || []).find(item => item.id === driverId);
+    if (!tractor || !trailer || !driver
+      || (tractor.city && trailer.city && tractor.city !== trailer.city)
+      || !ensembleCompatible(driver, tractor, trailer)) {
+      draft.trailerId = '';
     }
-    if (assignEnsemble(driverId, draft.tractorId, draft.trailerId)) {
-      S.driverDraft = null;
-      renderMail();
-      renderIcons();
-    }
+    openEnsemblePicker(driverId);
+  },
+  'ensemble-pick-trailer': (el) => {
+    const driverId = el.dataset.driver || (S.driverDraft && S.driverDraft.driverId);
+    const draft = ensureDriverDraft(driverId);
+    draft.trailerId = el.dataset.id;
+    openEnsemblePicker(driverId);
   },
   'driver-unassign': (el) => {
     if (unassignEnsemble(el.dataset.id)) {
@@ -1753,78 +1826,6 @@ const ACTIONS = {
     S.mailDriverId = el.dataset.id;
     S.mailSelectedId = null;
     showView('mail');
-  },
-  'driver-pick-tractor': (el) => {
-    const driverId = el.dataset.id;
-    const driver = (S.drivers || []).find(item => item.id === driverId);
-    if (!driver) return;
-    const draft = ensureDriverDraft(driverId);
-    const tractors = freeTractors(driverId);
-    const draftTrailer = (S.trailers || []).find(item => item.id === draft.trailerId) || null;
-    const body = tractors.length
-      ? `<div class="space-y-2">${tractors.map(tractor => {
-        const compatible = draftTrailer ? ensembleCompatible(driver, tractor, draftTrailer) : true;
-        return vehiclePickCard(tractor, {
-          kind: 'tractor',
-          driverId,
-          compatible: draftTrailer ? compatible : undefined,
-          required: draftTrailer ? requiredPermit(tractor, draftTrailer) : '',
-          canPick: true
-        });
-      }).join('')}</div>`
-      : `<div class="empty-state">${icon('truck', 'w-5 h-5 mx-auto mb-2')}<p>Aucun tracteur libre. Il doit être garé, non confié et différent de votre véhicule actif.</p></div>`;
-    openModal({
-      title: 'Choisir un tracteur',
-      sub: 'Tracteurs libres de votre flotte',
-      body,
-      actions: [{ label: 'Fermer', className: 'btn-light' }]
-    });
-    renderIcons();
-  },
-  'driver-pick-trailer': (el) => {
-    const driverId = el.dataset.id;
-    const driver = (S.drivers || []).find(item => item.id === driverId);
-    if (!driver) return;
-    const draft = ensureDriverDraft(driverId);
-    const trailers = freeTrailers(driverId);
-    const draftTractor = (S.fleet || []).find(item => item.id === draft.tractorId) || null;
-    const body = trailers.length
-      ? `<div class="space-y-2">${trailers.map(trailer => {
-        const compatible = draftTractor ? ensembleCompatible(driver, draftTractor, trailer) : true;
-        return vehiclePickCard(trailer, {
-          kind: 'trailer',
-          driverId,
-          compatible: draftTractor ? compatible : undefined,
-          required: draftTractor ? requiredPermit(draftTractor, trailer) : '',
-          canPick: true
-        });
-      }).join('')}</div>`
-      : `<div class="empty-state">${icon('container', 'w-5 h-5 mx-auto mb-2')}<p>Aucune remorque libre. Elle doit être détachée et non confiée.</p></div>`;
-    openModal({
-      title: 'Choisir une remorque',
-      sub: 'Remorques libres de votre flotte',
-      body,
-      actions: [{ label: 'Fermer', className: 'btn-light' }]
-    });
-    renderIcons();
-  },
-  'driver-pick-set': (el) => {
-    const driverId = el.dataset.driver;
-    if (!driverId) return;
-    const draft = ensureDriverDraft(driverId);
-    if (el.dataset.kind === 'trailer') draft.trailerId = el.dataset.id;
-    else draft.tractorId = el.dataset.id;
-    closeModal();
-    renderMail();
-    renderIcons();
-  },
-  'driver-ensemble-pair': (el) => {
-    if (assignEnsemble(el.dataset.id, el.dataset.tractor, el.dataset.trailer)) {
-      S.driverDraft = null;
-      renderMail();
-      renderIcons();
-      if (S.view === 'exploitation') renderOperations();
-    }
   },
   'fleet-attach-picker': () => {
     if (!S.truck || S.truck.family !== 'tracteur') {

@@ -20,8 +20,7 @@ import { settings } from './settings.js';
 import { countryFlagSVG, countryCodeFromName } from './country-flags.js';
 import { missionNetEstimate } from './missions.js';
 import {
-  driverPermit, requiredPermit, ensembleCompatible, driverEnsemble,
-  freeTractors, freeTrailers, ensembleTourNet
+  driverPermit, driverEnsemble, ensembleTourNet
 } from './drivers.js';
 
 const icon = (name, cls = 'w-4 h-4') => `<i data-lucide="${name}" class="${cls}"></i>`;
@@ -431,36 +430,9 @@ function renderDriverDetail() {
   if (app) app.classList.add('mail-reading');
   const permit = driverPermit(driver);
   const current = driverEnsemble(driver);
-  const draft = S.driverDraft && S.driverDraft.driverId === driver.id
-    ? S.driverDraft
-    : { tractorId: driver.tractorId || '', trailerId: driver.trailerId || '' };
-  const tractors = freeTractors(driver.id);
-  const trailers = freeTrailers(driver.id);
-  const selectedTractor = tractors.find(vehicle => vehicle.id === draft.tractorId)
-    || (S.fleet || []).find(vehicle => vehicle.id === draft.tractorId)
-    || null;
-  const selectedTrailer = trailers.find(trailer => trailer.id === draft.trailerId)
-    || (S.trailers || []).find(trailer => trailer.id === draft.trailerId)
-    || null;
-  const compatible = ensembleCompatible(driver, selectedTractor, selectedTrailer);
-  const needed = requiredPermit(selectedTractor, selectedTrailer);
-  const estimate = selectedTractor && selectedTrailer && compatible
-    ? ensembleTourNet(selectedTractor, selectedTrailer, 220)
+  const currentEstimate = current.complete
+    ? ensembleTourNet(current.tractor, current.trailer, 220)
     : 0;
-  const assignment = current.complete
-    ? `${esc(current.tractor.brand)} ${esc(current.tractor.model)} + ${esc(current.trailer.brand)} ${esc(current.trailer.model)}`
-    : 'Aucun ensemble complet';
-
-  const suggestedPairs = [];
-  tractors.forEach(tractor => {
-    trailers.forEach(trailer => {
-      if ((tractor.city || '') !== (trailer.city || '')) return;
-      if (!ensembleCompatible(driver, tractor, trailer)) return;
-      if (driver.tractorId === tractor.id && driver.trailerId === trailer.id) return;
-      suggestedPairs.push({ tractor, trailer });
-    });
-  });
-  const suggested = suggestedPairs.slice(0, 3);
 
   detail.innerHTML = `
     ${mailBackBar('Chauffeurs')}
@@ -488,77 +460,33 @@ function renderDriverDetail() {
         </div>
       </div>
 
-      ${suggested.length ? `
-        <div class="mt-3 rounded-xl border border-emerald-200 bg-emerald-50/40 p-3">
-          <p class="text-[9px] font-bold uppercase tracking-wider text-emerald-800">Ensembles prêts</p>
-          <p class="text-[9px] text-slate-500 mt-0.5">Compatible avec le permis ${permit}, même ville.</p>
-          <div class="space-y-2 mt-2">
-            ${suggested.map(pair => `
-              <div class="vehicle-pick-card">
-                <div class="vehicle-pick-photo">
-                  ${photoOf(pair.tractor) ? `<img src="${photoOf(pair.tractor)}" alt="" loading="lazy" decoding="async">` : icon('truck', 'w-8 h-8 text-slate-300')}
-                </div>
-                <div class="min-w-0 flex-1">
-                  <p class="text-[8px] font-bold uppercase tracking-wider text-slate-500">${esc(pair.tractor.plate || '')} + ${esc(pair.trailer.plate || '')}</p>
-                  <p class="text-[12px] font-bold text-slate-900 truncate">${esc(pair.tractor.brand)} ${esc(pair.tractor.model)} + ${esc(pair.trailer.brand)} ${esc(pair.trailer.model)}</p>
-                  <p class="text-[9px] text-slate-600 truncate">${formatTonnes(pair.trailer.payloadKg)} · ${esc(pair.trailer.type)} · ${esc(pair.tractor.city || '')}</p>
-                </div>
-                <button type="button" class="btn-dark shrink-0" data-action="driver-ensemble-pair"
-                  data-id="${driver.id}" data-tractor="${pair.tractor.id}" data-trailer="${pair.trailer.id}">Confier</button>
-              </div>`).join('')}
-          </div>
-        </div>` : ''}
-
       <div class="mt-3 rounded-xl border border-slate-200 p-3">
         <div class="flex items-center justify-between gap-2">
-          <p class="text-[9px] font-bold uppercase tracking-wider text-slate-500">Choisir manuellement</p>
-          <span class="chip ${compatible ? 'chip--green' : 'chip--amber'} chip--date">${selectedTractor && selectedTrailer ? (compatible ? 'Compatible' : `Permis ${needed} requis`) : 'À compléter'}</span>
+          <p class="text-[9px] font-bold uppercase tracking-wider text-slate-500">Ensemble tracteur + remorque</p>
+          <span class="chip ${current.complete ? 'chip--green' : 'chip--amber'} chip--date">${current.complete ? 'En service' : 'Aucun ensemble'}</span>
         </div>
-        <p class="text-[10px] text-slate-600 mt-1">${current.complete ? `En service : ${assignment}` : assignment}</p>
 
-        <button type="button" class="vehicle-picker ${selectedTractor ? 'is-filled' : ''}" data-action="driver-pick-tractor" data-id="${driver.id}">
-          ${selectedTractor ? `
-            <span class="vehicle-picker-thumb">
-              ${photoOf(selectedTractor) ? `<img src="${photoOf(selectedTractor)}" alt="" loading="lazy" decoding="async">` : icon('truck', 'w-5 h-5 text-slate-400')}
+        ${current.complete ? `
+          <div class="vehicle-pick-card mt-2">
+            <span class="vehicle-pick-photo">
+              ${photoOf(current.tractor) ? `<img src="${photoOf(current.tractor)}" alt="" loading="lazy" decoding="async">` : icon('truck', 'w-7 h-7 text-slate-300')}
             </span>
-            <span class="min-w-0 flex-1 text-left">
-              <span class="block text-[8px] font-semibold uppercase tracking-wider text-slate-500">${esc(selectedTractor.plate || '')} · classe ${esc(selectedTractor.class || '—')}</span>
-              <span class="block text-[11px] font-semibold text-slate-900 truncate">${esc(selectedTractor.brand)} ${esc(selectedTractor.model)}</span>
-              <span class="block text-[9px] text-slate-500 truncate">${esc(selectedTractor.city || '')}</span>
+            <span class="min-w-0 flex-1">
+              <span class="block text-[8px] font-bold uppercase tracking-wider text-slate-500">${esc(current.tractor.plate || '')} + ${esc(current.trailer.plate || '')}</span>
+              <span class="block text-[12px] font-bold text-slate-900 truncate">${esc(current.tractor.brand)} ${esc(current.tractor.model)} + ${esc(current.trailer.brand)} ${esc(current.trailer.model)}</span>
+              <span class="block text-[9px] text-slate-600 truncate">${formatTonnes(current.trailer.payloadKg)} · ${esc(current.trailer.type)} · ${esc(current.tractor.city || '')}</span>
+              <span class="block text-[9px] font-semibold text-emerald-700">Tournée estimée +${formatMoney(currentEstimate)} / jour</span>
             </span>
-            <span class="text-[9px] font-semibold text-slate-500 shrink-0">Changer</span>
-          ` : `
-            <span class="vehicle-picker-thumb">${icon('truck', 'w-5 h-5 text-slate-400')}</span>
-            <span class="min-w-0 flex-1 text-left"><span class="block text-[11px] font-semibold text-slate-700">Choisir un tracteur</span><span class="block text-[9px] text-slate-500">Parmi vos tracteurs libres</span></span>
-            <span class="text-slate-400">${icon('chevron-right', 'w-4 h-4')}</span>
-          `}
-        </button>
-
-        <button type="button" class="vehicle-picker ${selectedTrailer ? 'is-filled' : ''}" data-action="driver-pick-trailer" data-id="${driver.id}">
-          ${selectedTrailer ? `
-            <span class="vehicle-picker-thumb">
-              ${photoOf(selectedTrailer) ? `<img src="${photoOf(selectedTrailer)}" alt="" loading="lazy" decoding="async">` : icon('container', 'w-5 h-5 text-slate-400')}
-            </span>
-            <span class="min-w-0 flex-1 text-left">
-              <span class="block text-[8px] font-semibold uppercase tracking-wider text-slate-500">${esc(selectedTrailer.plate || '')} · classe ${esc(selectedTrailer.class || '—')}</span>
-              <span class="block text-[11px] font-semibold text-slate-900 truncate">${esc(selectedTrailer.brand)} ${esc(selectedTrailer.model)}</span>
-              <span class="block text-[9px] text-slate-500 truncate">${esc(selectedTrailer.type || '')}</span>
-            </span>
-            <span class="text-[9px] font-semibold text-slate-500 shrink-0">Changer</span>
-          ` : `
-            <span class="vehicle-picker-thumb">${icon('container', 'w-5 h-5 text-slate-400')}</span>
-            <span class="min-w-0 flex-1 text-left"><span class="block text-[11px] font-semibold text-slate-700">Choisir une remorque</span><span class="block text-[9px] text-slate-500">Parmi vos remorques libres</span></span>
-            <span class="text-slate-400">${icon('chevron-right', 'w-4 h-4')}</span>
-          `}
-        </button>
-
-        ${selectedTractor && selectedTrailer && !compatible ? `<p class="text-[9px] font-semibold text-rose-600 mt-1.5">Permis ${needed} requis, ce chauffeur a le permis ${permit}.</p>` : ''}
-        ${estimate ? `<p class="text-[9px] font-semibold text-emerald-700 mt-1.5">Tournée estimée : +${formatMoney(estimate)} / jour (220 km).</p>` : ''}
+          </div>
+        ` : `
+          <p class="text-[10px] text-slate-600 mt-1.5">Le chauffeur est disponible. Assignez-lui un tracteur et une remorque : il aura immédiatement l'accès à l'ensemble.</p>
+        `}
 
         <div class="flex flex-wrap gap-2 mt-2.5">
-          <button type="button" class="btn-dark flex-1" data-action="driver-ensemble" data-id="${driver.id}"
-            ${(!selectedTractor || !selectedTrailer || !compatible) ? 'disabled' : ''}>Confier l'ensemble</button>
-          ${(driver.tractorId || driver.trailerId) ? `<button type="button" class="btn-light" data-action="driver-unassign" data-id="${driver.id}">Retirer</button>` : ''}
+          <button type="button" class="btn-dark flex-1" data-action="driver-assign-open" data-id="${driver.id}">
+            ${current.complete ? 'Changer d’ensemble' : 'Assigner un ensemble'}
+          </button>
+          ${current.complete ? `<button type="button" class="btn-light" data-action="driver-unassign" data-id="${driver.id}">Retirer</button>` : ''}
         </div>
       </div>
 

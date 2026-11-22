@@ -94,9 +94,10 @@ python -m http.server 8080
   **ensemble tracteur + remorque** compatible (permis ≥ classe de l'ensemble).
   Le dossier **Chauffeurs** et la page **Exploitation** permettent de confier
   ou retirer l'ensemble, de licencier et de suivre le salaire et la tournée.
-  Les ensembles compatibles sont **proposés en un clic** ; le choix manuel
-  ouvre des **fiches véhicules** (photo, plaque, classe, ville) au lieu de
-  menus déroulants, avec la compatibilité du permis affichée.
+  L'affectation tient en une fenêtre : on choisit le **tracteur** puis la
+  **remorque** (fiches avec photo, plaque, classe, ville, seules les paires
+  compatibles sont proposées), on confirme, et le chauffeur a immédiatement
+  l'accès à l'ensemble.
   Le salaire est prélevé chaque jour ; seul un ensemble complet effectue une
   tournée et rapporte du fret (recette liée à la capacité de la remorque, usure
   du tracteur et de la remorque).
