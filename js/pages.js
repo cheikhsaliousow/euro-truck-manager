@@ -257,17 +257,24 @@ function renderRequestDetail() {
         </div>
       </div>
 
-      <div class="net-summary ${net.net >= 0 ? '' : 'is-loss'}">
-        <div class="net-summary__main">
-          <span class="net-summary__icon">${icon(net.net >= 0 ? 'trending-up' : 'trending-down', 'w-4 h-4')}</span>
+      <div class="payout-card ${net.net >= 0 ? '' : 'is-loss'}">
+        <div class="payout-card__top">
           <div class="min-w-0">
-            <p class="net-summary__label">Revenu net estimé</p>
-            <p class="net-summary__sub">Carburant ${formatMoney(net.fuel)} · Péages ${formatMoney(net.tolls)} · Chauffeur ${formatMoney(net.driver)}</p>
+            <p class="payout-card__label">Revenu net estimé</p>
+            <p class="payout-card__value">${formatSignedMoney(net.net)}</p>
+            <p class="payout-card__hint">Après carburant, péages et chauffeur</p>
+          </div>
+          <div class="payout-ring" style="--p:${Math.max(0, Math.min(100, margin))}%">
+            <div class="payout-ring__inner">
+              <b>${margin}%</b>
+              <span>marge</span>
+            </div>
           </div>
         </div>
-        <div class="net-summary__amount">
-          <p class="net-summary__value">${formatSignedMoney(net.net)}</p>
-          <span class="net-summary__margin">${net.net >= 0 ? `Marge ${margin} %` : 'Non rentable'}</span>
+        <div class="payout-card__costs">
+          <span>Carburant <b>${formatMoney(net.fuel)}</b></span>
+          <span>Péages <b>${formatMoney(net.tolls)}</b></span>
+          <span>Chauffeur <b>${formatMoney(net.driver)}</b></span>
         </div>
       </div>
 

@@ -90,8 +90,8 @@ python -m http.server 8080
   autorisées du véhicule ; **197 produits** répartis en 6 catégories, chacun
   avec sa vignette, son poids, son volume, son prix, son délai et sa pénalité.
   Les citernes ne reçoivent que des produits liquides. La fiche d'une demande
-  affiche un **revenu net compact** : montant, marge et rappel carburant /
-  péages / chauffeur sur une seule ligne.
+  affiche une **carte revenu net sombre** : montant net, anneau de marge et
+  rappel carburant / péages / chauffeur.
   Le **Mail** ne contient que les échanges utiles : **Demandes de fret**,
   **Candidatures** et **Chauffeurs**, groupés en Clients / Équipe. Les
   événements de partie (achats, prêts, livraisons) restent dans la cloche de
