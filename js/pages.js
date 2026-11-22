@@ -175,6 +175,8 @@ function setMailPaneHeading(title, count, suffix) {
 
 function candidateRow(candidate) {
   const active = S.mailCandidateId === candidate.id;
+  const permit = driverPermit(candidate);
+  const permitTone = { A: 'chip--green', B: 'chip--blue', C: 'chip--amber', D: 'chip--slate' }[permit] || 'chip--slate';
   return `
     <button type="button" class="mail-row ${active ? 'active' : ''} unread" data-action="cand-select" data-id="${candidate.id}">
       <span class="flex items-start gap-2.5">
@@ -187,6 +189,7 @@ function candidateRow(candidate) {
           <span class="block text-[10px] text-slate-600 truncate mt-0.5">${esc(candidate.message || '')}</span>
           <span class="flex items-center gap-1.5 mt-1 min-w-0">
             <span class="mail-unread-dot"></span>
+            <span class="chip ${permitTone} chip--date shrink-0">Permis ${permit}</span>
             <span class="text-[8px] text-slate-500 truncate">${candidate.experience} ans · ${candidate.rating}/5 · ${candidate.skill}/100</span>
           </span>
         </span>
@@ -362,6 +365,7 @@ function renderApplicantDetail() {
     return;
   }
   if (app) app.classList.add('mail-reading');
+  const permit = driverPermit(candidate);
   detail.innerHTML = `
     ${mailBackBar('Candidatures')}
     <div class="p-4 sm:p-6">
@@ -369,7 +373,7 @@ function renderApplicantDetail() {
         ${mailAvatar(candidate, 46)}
         <div class="min-w-0 flex-1">
           <p class="text-[15px] font-semibold text-slate-900 leading-snug">${esc(candidate.name)}</p>
-          <p class="text-[10px] text-slate-500 mt-0.5">Candidature spontanée · chauffeur poids lourd</p>
+          <p class="text-[10px] text-slate-500 mt-0.5">Candidature spontanée · permis ${permit} · chauffeur poids lourd</p>
         </div>
       </div>
 
