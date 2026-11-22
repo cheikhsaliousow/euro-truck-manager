@@ -110,7 +110,9 @@ python -m http.server 8080
   libre, dans la même ville, depuis sa fiche. Une remorque confiée à un
   chauffeur n'est plus disponible pour le joueur. Un bloc **Premiers pas**
   guide la mise en route en 5 étapes (tracteur, remorque, attelage,
-  chauffeur, ensemble) et disparaît une fois l'ensemble en service.
+  chauffeur, ensemble) et disparaît une fois l'ensemble en service. Il peut
+  être masqué (croix) et reste réduit à un bouton « Premiers pas x/5 »,
+  mémorisé avec la partie.
   La boutique
   « Acheter un véhicule » mélange tous les véhicules (hors remorques) dans une
   seule liste, du moins cher au plus cher, avec la même transition fondu/zoom

@@ -93,6 +93,7 @@ function snapshot() {
     drivers: S.drivers,
     nextCandidateAt: S.nextCandidateAt,
     driverPayrollAt: S.driverPayrollAt,
+    onboardingDismissed: !!S.onboardingDismissed,
     savedAt: Date.now(),
     lastRealMs: Date.now()
   };
@@ -207,6 +208,7 @@ export function loadGame(slot = S.activeSaveSlot) {
   S.drivers = Array.isArray(saved.drivers) ? saved.drivers : [];
   S.nextCandidateAt = Number(saved.nextCandidateAt) || 0;
   S.driverPayrollAt = Number(saved.driverPayrollAt) || 0;
+  S.onboardingDismissed = !!saved.onboardingDismissed;
   ensureCandidateFlow();
   S.loan = saved.loan || null;
   S.mailFolder = 'all';

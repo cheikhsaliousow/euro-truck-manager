@@ -413,6 +413,7 @@ function createCompany() {
   S.drivers = [];
   S.candidates = [];
   S.driverPayrollAt = 0;
+  S.onboardingDismissed = false;
   ensureCandidateFlow(true);
   ensureRequests();
   S.mailFolder = 'all';

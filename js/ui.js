@@ -1040,6 +1040,12 @@ function renderOnboarding() {
     host.innerHTML = '';
     return;
   }
+  if (S.onboardingDismissed) {
+    host.innerHTML = `<button type="button" data-action="onboarding-show" class="inline-flex items-center gap-2 rounded-lg border border-white/70 bg-white/70 px-3 py-1.5 text-[10px] font-semibold text-slate-600 hover:bg-white transition">
+      ${icon('clipboard-list', 'w-3.5 h-3.5')} Premiers pas · ${doneCount}/${steps.length}
+    </button>`;
+    return;
+  }
 
   host.innerHTML = `
     <div class="panel p-4">
@@ -1048,7 +1054,12 @@ function renderOnboarding() {
           <p class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Premiers pas</p>
           <p class="text-[10px] text-slate-500 mt-0.5">Mettez un ensemble en route, étape par étape.</p>
         </div>
-        <span class="chip chip--blue">${doneCount}/${steps.length}</span>
+        <div class="flex items-center gap-2">
+          <span class="chip chip--blue">${doneCount}/${steps.length}</span>
+          <button type="button" data-action="onboarding-hide" class="w-7 h-7 rounded-lg border border-slate-200 bg-white/80 hover:bg-white grid place-items-center transition" aria-label="Masquer les premiers pas">
+            ${icon('x', 'w-3.5 h-3.5 text-slate-500')}
+          </button>
+        </div>
       </div>
       <div class="mt-3 grid grid-cols-1 md:grid-cols-2 gap-2">
         ${steps.map((step, index) => `
@@ -1859,6 +1870,14 @@ const ACTIONS = {
     S.mailFolder = 'applicants';
     S.mailCandidateId = null;
     showView('mail');
+  },
+  'onboarding-hide': () => {
+    S.onboardingDismissed = true;
+    renderFleet();
+  },
+  'onboarding-show': () => {
+    S.onboardingDismissed = false;
+    renderFleet();
   },
   'open-operations': () => showView('exploitation'),
   'driver-fire': (el) => {
