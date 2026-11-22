@@ -9,15 +9,16 @@ import { S } from './store.js';
 import { citiesOf } from './continents.js';
 import { ECONOMY, START_MODES } from './data.js';
 import {
-  formatGameDate, formatGameDateCompact, formatGameTime
+  formatGameDate, formatGameDateCompact, formatGameDateTime, formatGameTime
 } from './clock.js';
 import {
-  formatDuration, formatKm, formatMoney, formatSignedMoney, escapeHtml as esc, clamp
+  formatDuration, formatKm, formatMoney, formatSignedMoney, formatTonnes, escapeHtml as esc, clamp
 } from './utils.js';
 import { BANKS, currentLoan, loanProgress, quote } from './bank.js';
 import { objectives, objectivesSummary } from './objectives.js';
 import { settings } from './settings.js';
 import { countryFlagSVG, countryCodeFromName } from './country-flags.js';
+import { missionNetEstimate } from './missions.js';
 
 const icon = (name, cls = 'w-4 h-4') => `<i data-lucide="${name}" class="${cls}"></i>`;
 
@@ -44,6 +45,7 @@ const MAIL_FOLDERS = [
   { id: 'all', label: 'Tous les messages', icon: 'inbox' },
   { id: 'unread', label: 'Non lus', icon: 'mail' },
   { id: 'applicants', label: 'Candidatures', icon: 'user-plus' },
+  { id: 'demandes', label: 'Demandes de fret', icon: 'mail-open' },
   { id: 'drivers', label: 'Chauffeurs', icon: 'users' },
   { id: 'finance', label: 'Finance', icon: 'landmark' },
   { id: 'fleet', label: 'Flotte', icon: 'truck' },
@@ -85,7 +87,8 @@ export function renderMail() {
       all: (S.notifications || []).length,
       unread: (S.notifications || []).filter(item => !item.read).length,
       applicants: (S.candidates || []).length,
-      drivers: (S.drivers || []).length
+      drivers: (S.drivers || []).length,
+      demandes: (S.offers || []).length
     };
     MAIL_FOLDERS.forEach(folder => {
       if (!(folder.id in counts)) counts[folder.id] = (S.notifications || []).filter(item => mailCategory(item) === folder.id).length;
@@ -104,6 +107,7 @@ export function renderMail() {
 
   const folder = S.mailFolder || 'all';
   if (folder === 'applicants') { renderApplicantsPane(); return; }
+  if (folder === 'demandes') { renderRequestsPane(); return; }
   if (folder === 'drivers') { renderDriversPane(); return; }
 
   const list = document.getElementById('mail-list');
@@ -200,6 +204,114 @@ function driverRow(driver) {
         </span>
       </span>
     </button>`;
+}
+
+function requestRow(offer) {
+  const unread = offer.read !== true;
+  const active = S.mailRequestId === offer.id;
+  const minutes = Math.max(1, Math.round((Number(offer.expiresAt) || S.gameMinutes) - S.gameMinutes));
+  return `
+    <button type="button" class="mail-row ${active ? 'active' : ''} ${unread ? 'unread' : ''}" data-action="request-select" data-id="${offer.id}">
+      <span class="flex items-start gap-2.5">
+        <span class="mail-row-icon" style="background:#eef2ff;color:#4338ca">${icon('package', 'w-4 h-4')}</span>
+        <span class="min-w-0 flex-1">
+          <span class="flex items-center justify-between gap-2">
+            <span class="mail-row-title text-[11px] font-semibold text-slate-800 truncate">${esc(offer.shipper || 'Client')}</span>
+            <span class="text-[8px] text-slate-500 shrink-0">${formatGameTime(offer.receivedAt || S.gameMinutes)}</span>
+          </span>
+          <span class="block text-[10px] text-slate-600 truncate mt-0.5">${esc(offer.subject || `${offer.productName} · ${offer.fromName} → ${offer.toName}`)}</span>
+          <span class="flex items-center gap-1.5 mt-1 min-w-0">
+            ${unread ? '<span class="mail-unread-dot"></span>' : ''}
+            <span class="text-[8px] font-semibold text-emerald-700">${formatMoney(offer.price)}</span>
+            <span class="text-[8px] text-slate-500">· ${formatKm(offer.distanceKm)}</span>
+            <span class="text-[8px] ${minutes <= 3 ? 'text-rose-600 font-semibold' : 'text-slate-400'}">· expire dans ${minutes} min</span>
+          </span>
+        </span>
+      </span>
+    </button>`;
+}
+
+function renderRequestsPane() {
+  const list = document.getElementById('mail-list');
+  const requests = (S.offers || []).slice().sort((a, b) => (Number(b.receivedAt) || 0) - (Number(a.receivedAt) || 0));
+  if (!requests.some(offer => offer.id === S.mailRequestId)) S.mailRequestId = null;
+  setMailPaneHeading('Demandes de fret', requests.length, 'demande');
+  if (list) {
+    list.innerHTML = requests.length
+      ? requests.map(requestRow).join('')
+      : `<div class="mail-empty">${icon('mail-open', 'w-6 h-6 mx-auto mb-2')}Aucune demande en attente.<br>Les clients écrivent régulièrement.</div>`;
+  }
+  renderRequestDetail();
+  if (window.lucide) window.lucide.createIcons();
+}
+
+function renderRequestDetail() {
+  const detail = document.getElementById('mail-detail');
+  if (!detail) return;
+  const app = document.getElementById('mail-app');
+  const offer = (S.offers || []).find(item => item.id === S.mailRequestId);
+  if (!offer) {
+    if (app) app.classList.remove('mail-reading');
+    detail.innerHTML = `<div class="mail-empty">${icon('mail-open', 'w-6 h-6 mx-auto mb-2')}Sélectionnez une demande pour lire le message.</div>`;
+    return;
+  }
+  if (app) app.classList.add('mail-reading');
+  const net = missionNetEstimate(offer);
+  const minutes = Math.max(1, Math.round((Number(offer.expiresAt) || S.gameMinutes) - S.gameMinutes));
+  const canAccept = !!S.truck && !S.mission;
+  detail.innerHTML = `
+    ${mailBackBar('Demandes')}
+    <div class="p-4 sm:p-6">
+      <div class="flex items-start gap-3">
+        <span class="mail-row-icon" style="background:#eef2ff;color:#4338ca;width:42px;height:42px;border-radius:13px">${icon('package', 'w-5 h-5')}</span>
+        <div class="min-w-0 flex-1">
+          <p class="text-[15px] font-semibold text-slate-900 leading-snug">${esc(offer.shipper || 'Client')}</p>
+          <p class="text-[10px] text-slate-500 mt-0.5">${esc(offer.subject || '')}</p>
+          <p class="text-[9px] text-slate-400 mt-1">Reçu à ${formatGameTime(offer.receivedAt || S.gameMinutes)} · expire dans ${minutes} min</p>
+        </div>
+        <span class="chip chip--green shrink-0">${formatMoney(offer.price)}</span>
+      </div>
+
+      <p class="mail-email-body">${esc(offer.message || '')}</p>
+
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-4">
+        <div class="rounded-xl border border-slate-200 p-3">
+          <p class="text-[8px] uppercase tracking-wider text-slate-500">Trajet</p>
+          <p class="text-[12px] font-semibold text-slate-900 mt-0.5">${esc(offer.fromName)} → ${esc(offer.toName)}</p>
+        </div>
+        <div class="rounded-xl border border-slate-200 p-3">
+          <p class="text-[8px] uppercase tracking-wider text-slate-500">Charge</p>
+          <p class="text-[12px] font-semibold text-slate-900 mt-0.5">${formatTonnes(offer.weightKg)}</p>
+        </div>
+        <div class="rounded-xl border border-slate-200 p-3">
+          <p class="text-[8px] uppercase tracking-wider text-slate-500">Distance</p>
+          <p class="text-[12px] font-semibold text-slate-900 mt-0.5">${formatKm(offer.distanceKm)}</p>
+        </div>
+        <div class="rounded-xl border border-slate-200 p-3">
+          <p class="text-[8px] uppercase tracking-wider text-slate-500">Livraison avant</p>
+          <p class="text-[12px] font-semibold text-slate-900 mt-0.5">${formatGameDateCompact(offer.deadlineAt)} ${formatGameTime(offer.deadlineAt)}</p>
+        </div>
+      </div>
+
+      <div class="mt-3 rounded-xl border border-emerald-100 bg-emerald-50/60 px-3 py-2 flex items-center justify-between gap-3">
+        <div>
+          <p class="text-[9px] font-bold uppercase tracking-wider text-emerald-800">Revenu net estimé</p>
+          <p class="text-[9px] text-slate-500">Après carburant, péages et chauffeur</p>
+        </div>
+        <p class="text-[16px] font-extrabold ${net.net >= 0 ? 'text-emerald-800' : 'text-rose-700'} tabular-nums">${formatSignedMoney(net.net)}</p>
+      </div>
+
+      <div class="flex flex-wrap gap-2 mt-4">
+        <button type="button" class="btn-dark flex-1" data-action="request-accept" data-id="${offer.id}" ${canAccept ? '' : 'disabled'}>
+          ${icon('check', 'w-4 h-4')} Accepter la mission
+        </button>
+        <button type="button" class="btn-danger" data-action="request-refuse" data-id="${offer.id}">Refuser</button>
+        <button type="button" class="btn-light" data-action="request-map" data-id="${offer.id}">${icon('map', 'w-4 h-4')} Carte</button>
+      </div>
+      <p class="text-[9px] text-slate-400 mt-2">
+        ${!S.truck ? 'Achetez un véhicule dans Flotte pour accepter cette demande.' : S.mission ? 'Une mission est déjà en cours.' : 'Chargement 30 min, puis trajet calculé sur le réseau routier.'}
+      </p>
+    </div>`;
 }
 
 function renderApplicantsPane() {

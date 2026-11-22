@@ -889,3 +889,12 @@ body[data-background="mail"] #appBackground::after {
   font-size: 10px; font-weight: 600; color: #334155;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
+
+/* Corps des mails clients */
+.mail-email-body {
+  margin-top: 14px;
+  font-size: 11.5px;
+  line-height: 1.7;
+  color: #334155;
+  white-space: pre-line;
+}

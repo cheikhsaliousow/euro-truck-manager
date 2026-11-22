@@ -37,7 +37,7 @@ export const S = {
 
   /* Interface */
   view: 'carte',
-  missionTab: 'available',
+  missionTab: 'active',
   fleetTab: 'mine',
   parkTab: 'trucks',
   fleetIndex: 0,

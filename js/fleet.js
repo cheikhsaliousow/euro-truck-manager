@@ -165,7 +165,7 @@ export function selectVehicle(id) {
   if (target.family !== 'tracteur') S.activeTrailerId = null;
   S.offers = [];
   S.selectedOfferId = null;
-  S.missionTab = 'available';
+  S.missionTab = 'active';
   generateOffers(target.city);
   refreshTruckMarker();
   drawMissionRoute();

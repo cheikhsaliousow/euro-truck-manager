@@ -7,7 +7,7 @@ import { initUI, updateLiveUI } from './ui.js';
 import { initStart } from './start.js';
 import { saveGame, autosave } from './persistence.js';
 import { advanceRealTime } from './clock.js';
-import { tickMissions, tickMarket } from './missions.js';
+import { tickMissions, tickMarket, tickRequests } from './missions.js';
 import { tickLoan } from './bank.js';
 import { updateCandidates, tickDriverPayroll } from './drivers.js';
 import { invalidateMap, updateTruckPosition } from './map.js';
@@ -26,6 +26,7 @@ function boot() {
     advanceRealTime(delta);
     tickMissions();
     tickMarket();
+    tickRequests();
     tickLoan();
     updateCandidates();
     tickDriverPayroll();

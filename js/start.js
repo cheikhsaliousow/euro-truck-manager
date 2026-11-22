@@ -19,6 +19,7 @@ import { formatMoney } from './utils.js';
 import { formatGameDate } from './clock.js';
 import { countryFlagSVG } from './country-flags.js';
 import { ensureCandidateFlow } from './drivers.js';
+import { ensureRequests } from './missions.js';
 
 const form = {
   firstName: '',
@@ -405,7 +406,7 @@ function createCompany() {
   S.started = true;
   S.activeSaveSlot = target;
   S.selectedOfferId = null;
-  S.missionTab = 'available';
+  S.missionTab = 'active';
   S.loan = null;
   S.coins = 10;
   S.coinsEarned = 0;
@@ -413,6 +414,7 @@ function createCompany() {
   S.candidates = [];
   S.driverPayrollAt = 0;
   ensureCandidateFlow(true);
+  ensureRequests();
   S.mailFolder = 'all';
   S.mailSelectedId = null;
 

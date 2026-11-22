@@ -11,7 +11,7 @@ import {
   speedLabel, updateClockUI
 } from './clock.js';
 import {
-  acceptOffer, missionProgress, missionNetEstimate, refreshOffers
+  acceptOffer, cityByName, missionProgress, missionNetEstimate, refuseRequest
 } from './missions.js';
 import {
   formatDuration, formatKm, formatMoney, formatSignedMoney, formatTonnes, formatVolume,
@@ -139,7 +139,7 @@ export function trailerShopList() {
 
 const VIEW_META = {
   carte: ['Carte du réseau', 'Votre véhicule et les routes de votre continent'],
-  missions: ['Missions de fret', 'Offres, mission en cours et historique'],
+  missions: ['Missions de fret', 'Mission en cours et historique'],
   flotte: ['Flotte', 'Le véhicule, son état et son équipement'],
   mail: ['Mail', 'Les nouvelles de votre entreprise'],
   plus: ['Plus', 'Banque, statistiques et réglages'],
@@ -295,23 +295,6 @@ function tabButton(tab, label, count) {
   </button>`;
 }
 
-function deadlineLabel(at) {
-  const day = Math.floor(Number(at) / 1440);
-  const today = Math.floor(S.gameMinutes / 1440);
-  const time = formatGameTime(at);
-  if (day === today) return `Aujourd’hui · ${time}`;
-  if (day === today + 1) return `Demain · ${time}`;
-  return `${formatGameDateCompact(at)} · ${time}`;
-}
-
-function offerNet(offer) {
-  return missionNetEstimate(offer).net;
-}
-
-function sortedOffers() {
-  return Array.from(S.offers || []).sort((a, b) => offerNet(b) - offerNet(a));
-}
-
 function missionKpi(label, value, tone = 'text-slate-900') {
   return `<div class="stat-tile"><p class="stat-label">${label}</p><p class="stat-value ${tone}">${value}</p></div>`;
 }
@@ -320,7 +303,6 @@ export function renderMissions() {
   const tabs = document.getElementById('mission-tabs');
   if (tabs) {
     tabs.innerHTML = [
-      tabButton('available', 'Bourse', (S.offers || []).length),
       tabButton('active', 'En cours', S.mission ? 1 : 0),
       tabButton('history', 'Historique', (S.history || []).length)
     ].join('');
@@ -329,76 +311,10 @@ export function renderMissions() {
   const host = document.getElementById('missions-content');
   if (!host) return;
 
-  if (S.missionTab === 'active') renderMissionActive(host);
-  else if (S.missionTab === 'history') renderMissionHistory(host);
-  else renderMissionOffers(host);
+  if (S.missionTab === 'history') renderMissionHistory(host);
+  else renderMissionActive(host);
 
   renderIcons();
-}
-
-function renderMissionOffers(host) {
-  if (!S.truck) {
-    host.innerHTML = `
-      <div class="panel-head">
-        <p class="panel-title">Bourse de fret</p>
-        <p class="panel-sub">Aucun véhicule</p>
-      </div>
-      ${emptyState('truck', 'Achetez un camion dans Flotte pour accéder aux offres.')}
-      <div class="p-4 pt-0 text-center">
-        <button type="button" data-view="flotte" class="btn-dark">Ouvrir la flotte</button>
-      </div>`;
-    return;
-  }
-
-  const offers = Array.from(S.offers || []);
-  const list = sortedOffers();
-  const best = offers.length ? Math.max(...offers.map(offer => offerNet(offer))) : 0;
-  const avgPrice = offers.length ? Math.round(offers.reduce((sum, offer) => sum + offer.price, 0) / offers.length) : 0;
-  const avgKm = offers.length ? Math.round(offers.reduce((sum, offer) => sum + offer.distanceKm, 0) / offers.length) : 0;
-
-  host.innerHTML = `
-    <div class="panel-head">
-      <p class="panel-title">Bourse de fret</p>
-      <p class="panel-sub">${offers.length} offre${offers.length > 1 ? 's' : ''} depuis ${S.truck.city} · ${formatGameDate()}</p>
-    </div>
-
-    <div class="grid grid-cols-2 sm:grid-cols-4 border-b border-slate-100">
-      ${missionKpi('Offres', String(list.length))}
-      ${missionKpi('Meilleure offre', offers.length ? formatSignedMoney(best) : '—', 'text-emerald-700')}
-      ${missionKpi('Prix moyen', offers.length ? formatMoney(avgPrice) : '—')}
-      ${missionKpi('Distance moyenne', offers.length ? formatKm(avgKm) : '—')}
-    </div>
-
-    ${list.length ? `
-      <div class="mission-table-head">
-        <span>Trajet</span><span>Marchandise</span><span>Charge</span><span>Distance</span><span>Échéance</span><span class="text-right">Prix net</span><span></span>
-      </div>
-      <div>
-        ${list.map(offer => {
-          const net = missionNetEstimate(offer);
-          const remaining = Math.max(0, offer.deadlineAt - S.gameMinutes);
-          const urgent = remaining <= 120;
-          return `
-            <button type="button" class="mission-table-row" data-action="offer-open" data-id="${offer.id}">
-              <span class="mt-route">
-                <span class="mt-cities">${offer.fromName} ${icon('arrow-right', 'w-3 h-3 inline-block')} ${offer.toName}</span>
-                <span class="mt-sub">${offer.shipper}</span>
-              </span>
-              <span class="mt-cargo">${cargoIconHtml(offer)}<span class="cargo-name">${offer.productName || offer.cargoLabel}</span></span>
-              <span class="mt-charge">${formatTonnes(offer.weightKg)}</span>
-              <span class="mt-distance">${formatKm(offer.distanceKm)}</span>
-              <span class="mt-eta">
-                <span>${deadlineLabel(offer.deadlineAt)}</span>
-                ${urgent ? '<span class="chip chip--rose">Urgent</span>' : ''}
-              </span>
-              <span class="mt-price"><b>${formatSignedMoney(net.net)}</b><small>${formatMoney(offer.price)} brut</small></span>
-              <span class="mt-chevron">${icon('chevron-right', 'w-4 h-4')}</span>
-            </button>`;
-        }).join('')}
-      </div>`
-      : emptyState('package', offers.length
-        ? 'Aucune offre ne correspond aux filtres.'
-        : 'Aucune offre pour le moment. Actualisez la bourse de fret.')}`;
 }
 
 function renderMissionActive(host) {
@@ -409,9 +325,9 @@ function renderMissionActive(host) {
         <p class="panel-title">Mission en cours</p>
         <p class="panel-sub">Journal de la journée</p>
       </div>
-      ${emptyState('route', 'Aucune mission en cours. Choisissez une offre dans la bourse de fret.')}
+      ${emptyState('route', 'Aucune mission en cours. Les clients vous écrivent dans le Mail.')}
       <div class="p-4 pt-0 text-center">
-        <button type="button" data-mtab="available" class="btn-dark">Ouvrir la bourse de fret</button>
+        <button type="button" data-action="open-requests" class="btn-dark">Voir les demandes de fret</button>
       </div>`;
     return;
   }
@@ -544,62 +460,6 @@ function renderMissionHistory(host) {
 
 function emptyState(iconName, text) {
   return `<div class="empty-state">${icon(iconName, 'w-5 h-5 mx-auto mb-2')}<p>${text}</p></div>`;
-}
-
-function offerDetail(offer) {
-  if (!offer) return emptyState('handshake', 'Sélectionnez une offre pour voir son détail.');
-  const net = missionNetEstimate(offer);
-  const busy = !!S.mission;
-  return `
-    <div class="detail-hero">
-      <div class="flex items-start justify-between gap-3">
-        <div class="flex items-start gap-3 min-w-0">
-          ${productThumb(offer, 'lg')}
-          <div class="min-w-0">
-            <p class="text-[9px] font-bold uppercase tracking-wider text-slate-500">Offre de fret</p>
-            <div class="detail-route mt-1">
-              <span class="detail-city">${offer.fromName}</span>
-              <span class="detail-arrow">${icon('arrow-right', 'w-4 h-4')}</span>
-              <span class="detail-city">${offer.toName}</span>
-            </div>
-            <p class="text-[10px] text-slate-500 mt-1">${offer.shipper}</p>
-          </div>
-        </div>
-        <div class="text-right shrink-0">
-          <p class="text-[22px] font-extrabold text-emerald-700 tabular-nums leading-none">${formatMoney(offer.price)}</p>
-          <p class="text-[9px] font-semibold text-slate-500 mt-1">${round(offer.price / Math.max(1, offer.distanceKm), 2).toFixed(2)} €/km brut</p>
-        </div>
-      </div>
-    </div>
-
-    <dl class="mt-3">
-      <div class="kv"><dt>Distance routière</dt><dd>${formatKm(offer.distanceKm)}</dd></div>
-      <div class="kv"><dt>Durée estimée</dt><dd>${formatDuration(offer.travelMin)}</dd></div>
-      <div class="kv"><dt>Marchandise</dt><dd>${offer.productName || offer.cargoLabel}</dd></div>
-      <div class="kv"><dt>Catégorie</dt><dd>${offer.cargoLabel}</dd></div>
-      <div class="kv"><dt>Poids / volume</dt><dd>${formatTonnes(offer.weightKg)} · ${formatVolume(offer.volumeM3)}</dd></div>
-      <div class="kv"><dt>Transport adapté</dt><dd>${offer.cargoNeeds}</dd></div>
-      <div class="kv"><dt>Chargement</dt><dd>${formatGameDateTime(S.gameMinutes + 30)}</dd></div>
-      <div class="kv"><dt>Livraison avant</dt><dd>${formatGameDateTime(offer.deadlineAt)}</dd></div>
-      <div class="kv"><dt>Pénalité de retard</dt><dd class="neg">2,5 %/h · max 60 %</dd></div>
-    </dl>
-
-    <div class="mt-3 rounded-xl border border-emerald-100 bg-emerald-50/60 p-3">
-      <div class="flex items-center justify-between">
-        <p class="text-[10px] font-bold uppercase tracking-wider text-emerald-800">Revenu net estimé</p>
-        <p class="text-[16px] font-extrabold text-emerald-800 tabular-nums">${formatSignedMoney(net.net)}</p>
-      </div>
-      <div class="mt-2 grid grid-cols-3 gap-2 text-[9px] text-slate-600">
-        <div><span class="block text-slate-400">${S.truck.energy === 'electric' ? 'Recharge' : 'Carburant'}</span><b class="text-rose-700">−${formatMoney(net.fuel)}</b></div>
-        <div><span class="block text-slate-400">Péages</span><b class="text-rose-700">−${formatMoney(net.tolls)}</b></div>
-        <div><span class="block text-slate-400">Chauffeur</span><b class="text-rose-700">−${formatMoney(net.driver)}</b></div>
-      </div>
-    </div>
-
-    <button type="button" class="btn-amber w-full mt-3" data-action="offer-accept" data-id="${offer.id}" ${busy ? 'disabled' : ''}>
-      ${icon('check', 'w-4 h-4')} ${busy ? 'Véhicule en mission' : 'Accepter la mission'}
-    </button>
-    <p class="text-[9px] text-slate-400 mt-2 text-center">Chargement 30 min, puis trajet calculé sur le réseau routier.</p>`;
 }
 
 function activeMissionDetail() {
@@ -1355,7 +1215,8 @@ export function updateLiveUI() {
   if (wallet) wallet.textContent = formatMoney(S.money);
 
   const unread = S.unread || 0;
-  const mailCount = unread + (S.candidates || []).length;
+  const unreadRequests = (S.offers || []).filter(offer => offer.read !== true).length;
+  const mailCount = unread + (S.candidates || []).length + unreadRequests;
   const coinsEl = document.getElementById('coinAmount');
   if (coinsEl) coinsEl.textContent = String(S.coins || 0);
   document.querySelectorAll('.mail-badge').forEach(badge => {
@@ -1428,48 +1289,48 @@ const ACTIONS = {
   'notifications-open': () => openNotifications(),
   'modal-close': () => closeModal(),
   'open-history': () => { S.missionTab = 'history'; showView('missions'); },
-  'open-offers': () => { S.missionTab = 'available'; showView('missions'); },
-  'missions-refresh': () => refreshOffers(),
-  'offer-select': (el) => {
-    S.selectedOfferId = el.dataset.id;
-    renderMissions();
+  'open-requests': () => {
+    S.mailFolder = 'demandes';
+    S.mailRequestId = null;
+    showView('mail');
   },
-  'offer-open': (el) => {
+  'request-select': (el) => {
     const offer = (S.offers || []).find(item => item.id === el.dataset.id);
     if (!offer) return;
-    S.selectedOfferId = offer.id;
+    S.mailRequestId = offer.id;
+    offer.read = true;
+    S.mailSelectedId = null;
+    S.mailCandidateId = null;
+    S.mailDriverId = null;
     /* Précharge l'itinéraire : l'acceptation devient instantanée. */
-    const from = currentCity();
-    const to = offer.toName && S.continent
-      ? S.continent.cities.find(city => city.name === offer.toName)
-      : null;
+    const from = cityByName(offer.fromName);
+    const to = cityByName(offer.toName);
     if (from && to) loadRoute(from, to, S.truck ? S.truck.speedKmh : 80).catch(() => {});
-    openModal({
-      title: `${offer.fromName} → ${offer.toName}`,
-      sub: `${offer.shipper} · ${offer.productName || offer.cargoLabel}`,
-      body: offerDetail(offer),
-      actions: [
-        {
-          label: 'Voir sur la carte',
-          className: 'btn-light',
-          onClick: () => {
-            showView('carte');
-            setTimeout(() => focusCity(offer.toName, 7), 160);
-          }
-        },
-        { label: 'Fermer', className: 'btn-light' }
-      ]
-    });
+    renderMail();
+    renderIcons();
   },
-  'offer-accept': (el) => {
-    closeModal();
-    const hadMission = !!S.mission;
-    acceptOffer(el.dataset.id).then(() => {
-      if (!hadMission && S.mission) {
-        S.missionTab = 'active';
-        renderAll();
+  'request-refuse': (el) => {
+    if (refuseRequest(el.dataset.id)) {
+      S.mailRequestId = null;
+      renderMail();
+      renderIcons();
+    }
+  },
+  'request-accept': (el) => {
+    const id = el.dataset.id;
+    acceptOffer(id).then(() => {
+      if (S.mission) {
+        S.mailRequestId = null;
+        showView('missions');
+        renderIcons();
       }
     });
+  },
+  'request-map': (el) => {
+    const offer = (S.offers || []).find(item => item.id === el.dataset.id);
+    if (!offer) return;
+    showView('carte');
+    setTimeout(() => focusCity(offer.toName, 7), 160);
   },
   'history-filter': (el) => {
     if (el.dataset.field === 'period') S.histPeriod = Number(el.value) || 0;
@@ -1615,6 +1476,7 @@ const ACTIONS = {
     S.mailSelectedId = null;
     S.mailCandidateId = null;
     S.mailDriverId = null;
+    S.mailRequestId = null;
     renderMail();
     renderIcons();
   },
@@ -1622,6 +1484,7 @@ const ACTIONS = {
     S.mailSelectedId = el.dataset.id;
     S.mailCandidateId = null;
     S.mailDriverId = null;
+    S.mailRequestId = null;
     const item = (S.notifications || []).find(entry => entry.id === el.dataset.id);
     if (item && !item.read) {
       item.read = true;
@@ -1634,6 +1497,7 @@ const ACTIONS = {
     S.mailSelectedId = null;
     S.mailCandidateId = null;
     S.mailDriverId = null;
+    S.mailRequestId = null;
     renderMail();
     renderIcons();
   },
@@ -1828,6 +1692,9 @@ const ACTIONS = {
 
 export function initUI() {
   S.onChange = () => renderAll();
+  S.onRequests = () => {
+    if (S.view === 'mail' && S.mailFolder === 'demandes') renderMail();
+  };
   S.onNotify = () => {
     if (!document.getElementById('modal') || document.getElementById('modal').classList.contains('hidden')) return;
     if (document.getElementById('modal-title').textContent === 'Notifications') openNotifications();

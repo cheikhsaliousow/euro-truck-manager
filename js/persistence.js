@@ -7,7 +7,7 @@ import { S } from './store.js';
 import { settings } from './settings.js';
 import { citiesOf, continentById } from './continents.js';
 import { catchUpOffline, formatGameTime } from './clock.js';
-import { completeMission, generateOffers, tickMissions } from './missions.js';
+import { completeMission, ensureRequests, tickMissions } from './missions.js';
 import { toast } from './feedback.js';
 import { ensureCandidateFlow } from './drivers.js';
 import { formatMoney } from './utils.js';
@@ -201,7 +201,7 @@ export function loadGame(slot = S.activeSaveSlot) {
   S.history = Array.isArray(saved.history) ? saved.history : [];
   S.notifications = Array.isArray(saved.notifications) ? saved.notifications : [];
   S.unread = Number(saved.unread) || 0;
-  S.missionTab = saved.missionTab || 'available';
+  S.missionTab = saved.missionTab === 'history' ? 'history' : 'active';
   S.selectedOfferId = saved.selectedOfferId || null;
   S.candidates = Array.isArray(saved.candidates) ? saved.candidates : [];
   S.drivers = Array.isArray(saved.drivers) ? saved.drivers : [];
@@ -213,7 +213,7 @@ export function loadGame(slot = S.activeSaveSlot) {
   S.mailSearch = '';
   S.mailSelectedId = null;
   S.started = true;
-  if (!S.mission) S.missionTab = 'available';
+  if (!S.mission) S.missionTab = 'active';
 
   /* Retire les villes supprimées du réseau (îles) des offres et missions. */
   const continent = continentById(S.company.continent);
@@ -255,9 +255,7 @@ export function loadGame(slot = S.activeSaveSlot) {
       tickMissions();
     }
   }
-  if (S.truck && !S.mission && (!S.offers.length || S.offers.some(offer => !offer.productName))) {
-    generateOffers(S.truck.city);
-  }
+  if (!S.mission) ensureRequests();
 
   return true;
 }

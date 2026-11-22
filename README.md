@@ -72,21 +72,21 @@ python -m http.server 8080
   Chaque véhicule possède une **photo réelle** dans
   `assets/vehicles/`, optimisée en WebP 1280×853 (66 photos, ~6 Mo au total)
   et préchargée à la demande (véhicule affiché et voisins).
-- **Bourse de fret** : **8 offres** générées depuis la ville du véhicule,
-  adaptées à sa charge, son volume et ses marchandises autorisées, avec un
-  repli vers les villes inutilisées les plus proches dans les zones peu
-  denses. Distances de 20 à 450 km en camionnette, de 30 à 900 km en fourgon,
-  de 150 à 2 600 km en tracteur (ou avec remorque), de 20 à 400 km en benne,
-  de 30 à 850 km en frigorifique, de 30 à 1 100 km en bétaillère, de 30 à
-  1 200 km en citerne — avec **197 produits** répartis en 6 catégories (frais,
-  général, fragile, ADR, animaux vivants, hors gabarit), chacun avec sa
-  vignette, son poids, son volume, son prix, son délai et sa pénalité. Les
-  citernes ne reçoivent que des produits liquides.
-  Le menu **Missions** reprend la mise en page du **Planning** d'Euro Coach :
-  onglets Bourse / En cours / Historique, 4 tuiles de synthèse, tableau
-  cliquable et fiche de l'offre dans une fenêtre avec « Voir sur la carte ».
-  L'onglet En cours affiche le journal de mission (départ, chargement, route,
-  livraison) et l'historique se filtre par période et statut.
+- **Demandes de fret par mail** : les clients écrivent directement à
+  l'entreprise dans **Mail → Demandes de fret** (« Bonjour Transit Company,
+  nous souhaitons expédier 300 kg de bananes de Paris à Madrid… ») avec le
+  poids, le trajet, l'échéance et le **prix proposé**. Jusqu'à **24 demandes**
+  en attente, qui **expirent après 8 à 14 minutes de jeu** et sont renouvelées
+  en continu (une nouvelle toutes les 20 à 50 secondes). Le joueur compare les
+  mails lui-même, puis **accepte** (la mission démarre) ou **refuse** (le mail
+  est supprimé). Sans camion, les demandes arrivent mais l'acceptation est
+  bloquée. Les offres sont adaptées à la charge, au volume et aux marchandises
+  autorisées du véhicule ; **197 produits** répartis en 6 catégories, chacun
+  avec sa vignette, son poids, son volume, son prix, son délai et sa pénalité.
+  Les citernes ne reçoivent que des produits liquides.
+  Le menu **Missions** sert au suivi : **En cours** (journal de mission :
+  départ, chargement, route, livraison) et **Historique** (filtrable par
+  période et statut).
 - **Chauffeurs** recrutés comme dans Euro Coach : les candidatures arrivent
   dans le Mail (dossier **Candidatures**), avec expérience, note, compétence et
   salaire journalier. On recrute ou on refuse depuis la fiche ; les profils

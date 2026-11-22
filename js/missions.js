@@ -15,6 +15,30 @@ import { formatGameDateTime } from './clock.js';
 import { productImage } from './product-images.js';
 import { drawMissionRoute, refreshTruckMarker, updateTruckPosition } from './map.js';
 
+/* Demandes de fret reçues par mail. */
+export const REQUEST_CAP = 24;
+const REQUEST_TTL_MIN = 8;
+const REQUEST_TTL_JITTER = 6;
+const REQUEST_INTERVAL_MIN = 0.3;
+const REQUEST_INTERVAL_JITTER = 0.5;
+
+function requestCity() {
+  return (S.truck && S.truck.city) || (S.company && S.company.homeCity) || null;
+}
+
+function requestsChanged() {
+  if (typeof S.onRequests === 'function') S.onRequests();
+}
+
+/* Un mail doit être lisible : pas de caractère de remplacement ni de contrôle. */
+function cleanMailText(offer) {
+  const subject = String(offer.subject || '');
+  const message = String(offer.message || '');
+  return !/[\u0000-\u001f\u007f\ufffd]/.test(subject)
+    && !message.includes('\ufffd')
+    && !/\u00c3|\u00e2\u20ac/.test(subject + message);
+}
+
 export function cityByName(name) {
   if (!S.company) return null;
   return citiesOf(S.company.continent).find(city => city.name === name) || null;
@@ -177,11 +201,26 @@ function buildOffer(from, destination, index) {
   else if (spec.family === 'fourgon') needs = spec.energy === 'electric' ? 'Fourgon électrique' : 'Fourgon';
   else needs = spec.energy === 'electric' ? 'Camionnette électrique' : 'Camionnette';
 
+  const shipper = pickShipper(product.name);
+  const companyName = (S.company && S.company.name) || 'notre entreprise';
+  const weightLabel = weightKg >= 1000
+    ? `${(weightKg / 1000).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} t`
+    : `${weightKg} kg`;
+  const productLabel = product.name.toLowerCase();
+  const receivedAt = S.gameMinutes;
+  const expiresAt = receivedAt + REQUEST_TTL_MIN + Math.random() * REQUEST_TTL_JITTER;
+  const message = `Bonjour ${companyName},\n\nNous souhaitons expédier ${weightLabel} de ${productLabel} de ${from.name} à ${destination.city.name}.\n\nEnlèvement souhaité avant ${formatGameDateTime(deadlineAt)}.\nNous vous proposons ${formatMoney(price)} pour ce transport.\n\nCordialement,\n${shipper}\nService logistique`;
+
   return {
     id: uid(`offer${index}`),
     fromName: from.name,
     toName: destination.city.name,
-    shipper: pickShipper(product.name),
+    shipper,
+    subject: `${weightLabel} de ${productLabel} — ${from.name} → ${destination.city.name}`,
+    message,
+    receivedAt,
+    expiresAt,
+    read: false,
     productName: product.name,
     productDensity: product.density,
     cargoId: cargo.id,
@@ -199,28 +238,92 @@ function buildOffer(from, destination, index) {
   };
 }
 
-export function generateOffers(cityName = S.truck ? S.truck.city : null, count = 8) {
+export function generateOffers(cityName = requestCity(), count = 18) {
   const from = cityByName(cityName);
   if (!from) return [];
-  const offers = [];
-  const used = new Set([from.name]);
-
-  for (let index = 0; index < count; index += 1) {
-    let destination = chooseDestination(from, used);
-    let guard = 0;
-    while (destination && used.has(destination.city.name) && guard < 40) {
-      destination = chooseDestination(from, used);
-      guard += 1;
-    }
-    if (!destination || used.has(destination.city.name)) continue;
-    used.add(destination.city.name);
-    offers.push(buildOffer(from, destination, index));
+  const now = S.gameMinutes;
+  /* On ne garde que les demandes encore valables venant de cette ville. */
+  S.offers = (S.offers || []).filter(offer =>
+    offer.fromName === from.name && (Number(offer.expiresAt) || now + 1) > now
+  );
+  const target = Math.min(REQUEST_CAP, Math.max(1, count));
+  let guard = 0;
+  while (S.offers.length < target && guard < 80) {
+    guard += 1;
+    const destination = chooseDestination(from, new Set([from.name]));
+    if (!destination) break;
+    S.offers.push(buildOffer(from, destination, S.offers.length));
   }
+  S.offers.sort((a, b) => a.distanceKm - b.distanceKm);
+  S.selectedOfferId = null;
+  if (!Number(S.nextRequestAt) || S.nextRequestAt < now) {
+    S.nextRequestAt = now + REQUEST_INTERVAL_MIN;
+  }
+  requestsChanged();
+  return S.offers;
+}
 
-  S.offers = offers.sort((a, b) => a.distanceKm - b.distanceKm);
-  S.selectedOfferId = offers.length ? offers[0].id : null;
-  if (typeof S.onChange === 'function') S.onChange();
-  return offers;
+export function ensureRequests() {
+  const city = requestCity();
+  if (!city) return;
+  const now = S.gameMinutes;
+  S.offers = Array.isArray(S.offers)
+    ? S.offers.filter(offer =>
+      (Number(offer.expiresAt) || now + 1) > now
+      && offer.fromName === city
+      && cleanMailText(offer)
+    )
+    : [];
+  if (S.offers.length < 12) generateOffers(city, 18);
+  if (!Number(S.nextRequestAt)) S.nextRequestAt = now + REQUEST_INTERVAL_MIN;
+}
+
+export function addRequests(count = 1) {
+  const from = cityByName(requestCity());
+  if (!from) return 0;
+  let added = 0;
+  for (let index = 0; index < count; index += 1) {
+    if (S.offers.length >= REQUEST_CAP) break;
+    const destination = chooseDestination(from, new Set([from.name]));
+    if (!destination) break;
+    S.offers.push(buildOffer(from, destination, S.offers.length));
+    added += 1;
+  }
+  if (added) {
+    S.offers.sort((a, b) => a.distanceKm - b.distanceKm);
+    requestsChanged();
+  }
+  return added;
+}
+
+export function refuseRequest(id) {
+  const offer = (S.offers || []).find(item => item.id === id);
+  if (!offer) return false;
+  S.offers = S.offers.filter(item => item.id !== id);
+  toast(`Demande de ${offer.shipper} refusée.`, { icon: 'mail-x', tone: 'amber' });
+  requestsChanged();
+  return true;
+}
+
+/* Appelé par la boucle : expiration des demandes puis arrivée d'une nouvelle. */
+export function tickRequests() {
+  if (!S.started) return;
+  const now = S.gameMinutes;
+  const before = (S.offers || []).length;
+  S.offers = (S.offers || []).filter(offer =>
+    (Number(offer.expiresAt) || now + 1) > now && cleanMailText(offer)
+  );
+  let changed = S.offers.length !== before;
+
+  if (!Number(S.nextRequestAt)) S.nextRequestAt = now + REQUEST_INTERVAL_MIN;
+  if (now >= S.nextRequestAt) {
+    if (S.offers.length < REQUEST_CAP && requestCity()) {
+      addRequests(1);
+      changed = false; /* addRequests s'occupe déjà du rafraîchissement */
+    }
+    S.nextRequestAt = now + REQUEST_INTERVAL_MIN + Math.random() * REQUEST_INTERVAL_JITTER;
+  }
+  if (changed) requestsChanged();
 }
 
 export function selectedOffer() {
@@ -294,7 +397,7 @@ export async function acceptOffer(offerId) {
     startedAt: S.gameMinutes
   };
   S.truck.status = 'loading';
-  S.offers = [];
+  S.offers = (S.offers || []).filter(item => item.id !== offer.id);
   S.selectedOfferId = null;
   S.missionTab = 'active';
   S.routeFocused = false;
@@ -400,7 +503,7 @@ export function completeMission() {
 
   S.mission = null;
   S.truck.status = 'idle';
-  S.missionTab = 'available';
+  S.missionTab = 'active';
   S.routeFocused = false;
   drawMissionRoute();
   refreshTruckMarker();
@@ -448,7 +551,7 @@ function showDeliverySummary(record, offer) {
       </dl>
     `,
     actions: [
-      { label: 'Voir les nouvelles offres', className: 'btn-dark', onClick: () => { S.missionTab = 'available'; if (S.onChange) S.onChange(); } }
+      { label: 'Fermer', className: 'btn-dark' }
     ]
   });
 }
