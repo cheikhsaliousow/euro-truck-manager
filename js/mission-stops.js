@@ -2,10 +2,11 @@
    Arrêts en cours de mission.
    Le camion avance sur son itinéraire, s'arrête au point prévu,
    rejoint la station ou le garage, fait le plein ou la révision,
-   puis reprend exactement au point d'arrêt — jamais en arrière.
+   puis quitte le site et rejoint la route plus loin vers la
+   destination — sans revenir au point d'arrêt.
    ============================================================ */
 
-import { nearestRoutePoint } from './routing.js';
+import { haversine, nearestRoutePoint, pointOnRoute } from './routing.js';
 
 export const MAX_STOP_DETOUR_KM = 60;
 export const STATION_SERVICE_MINUTES = 10;
@@ -44,6 +45,17 @@ export function ensureMissionProgress(mission, now = 0) {
   if (mission.stop && !['pending', 'detour', 'service', 'return'].includes(mission.stop.state)) {
     mission.stop = null;
   }
+  if (mission.stop && !Number.isFinite(Number(mission.stop.rejoinKm))) {
+    mission.stop.rejoinKm = Math.min(total, (Number(mission.stop.km) || 0) + 8);
+    mission.stop.connectorMinutes = Number(mission.stop.connectorMinutes) || Number(mission.stop.detourMinutes) || 3;
+    mission.stop.connectorKm = Number(mission.stop.connectorKm) || 0;
+    if (mission.stop.state !== 'pending') {
+      mission.stop.returnEnd = Math.max(
+        Number(mission.stop.returnEnd) || 0,
+        (Number(mission.stop.serviceEnd) || 0) + mission.stop.connectorMinutes
+      );
+    }
+  }
   return mission;
 }
 
@@ -65,6 +77,14 @@ export function stopPlanForSite(mission, site, now = 0) {
   const detourKm = near.distanceKm * 1.2;
   const detourMinutes = Math.max(1, Math.round((detourKm / speed) * 60) + 2);
   const serviceMinutes = site.kind === 'garage' ? GARAGE_SERVICE_MINUTES : STATION_SERVICE_MINUTES;
+
+  /* Après le service, le camion ne revient pas au point d'arrêt : il
+     rejoint la route plus loin, dans le sens de la destination. */
+  const rejoinKm = Math.min(total, near.km + Math.max(8, detourKm * 1.5));
+  const rejoinPoint = pointOnRoute(mission.route, rejoinKm) || near.point;
+  const connectorKm = Math.max(0.2, haversine(site.coords, rejoinPoint) * 1.2);
+  const connectorMinutes = Math.max(1, Math.round((connectorKm / speed) * 60) + 2);
+
   return {
     siteId: site.id,
     siteName: site.name,
@@ -74,7 +94,10 @@ export function stopPlanForSite(mission, site, now = 0) {
     detourKm,
     detourMinutes,
     serviceMinutes,
-    totalMinutes: detourMinutes * 2 + serviceMinutes,
+    rejoinKm,
+    connectorKm,
+    connectorMinutes,
+    totalMinutes: detourMinutes + serviceMinutes + connectorMinutes,
     kmAhead: near.km - currentKm
   };
 }
@@ -119,12 +142,17 @@ export function missionEta(mission, now = 0) {
   }
   if (!mission.stop) return now + driveMinutes;
   if (mission.stop.state === 'pending') {
-    return now + driveMinutes + (Number(mission.stop.totalMinutes) || 0);
+    const kmToStop = Math.max(0, Number(mission.stop.km) - (Number(mission.routeKm) || 0));
+    const afterRejoin = Math.max(0, total - (Number(mission.stop.rejoinKm) || 0));
+    return now + ((kmToStop + afterRejoin) / speed) * 60
+      + (Number(mission.stop.totalMinutes) || 0);
   }
-  /* Détour, service et retour font partie du même arrêt : l'ETA
-     reste calée sur la fin du retour, puis la route reprend. */
+  /* Pendant le détour, le service et le trajet vers la route, l'ETA
+     se cale sur la fin du raccordement puis repart depuis le point
+     de réinsertion, plus loin devant. */
   const until = Number(mission.stop.returnEnd);
-  return Math.max(now, until || now) + driveMinutes;
+  const afterRejoin = Math.max(0, total - (Number(mission.stop.rejoinKm) || 0));
+  return Math.max(now, until || now) + (afterRejoin / speed) * 60;
 }
 
 /* Fait avancer la mission jusqu'à `now`. `onService` est appelé une
@@ -170,7 +198,7 @@ export function advanceMissionProgress(mission, now, onService = null) {
         stop.startedAt = startAt;
         stop.detourEnd = startAt + Number(stop.detourMinutes || 0);
         stop.serviceEnd = stop.detourEnd + Number(stop.serviceMinutes || 0);
-        stop.returnEnd = stop.serviceEnd + Number(stop.detourMinutes || 0);
+        stop.returnEnd = stop.serviceEnd + Number(stop.connectorMinutes || stop.detourMinutes || 0);
         result.changed = true;
         result.events.push({ type: 'stop-start', stop: { ...stop } });
         continue;
@@ -206,6 +234,9 @@ export function advanceMissionProgress(mission, now, onService = null) {
       }
       if (stop.state === 'return') {
         const finished = { ...stop, finishedAt: until };
+        /* On reprend la route au point de réinsertion, devant le camion.
+           Il ne revient jamais au point où il a quitté l'itinéraire. */
+        mission.routeKm = Math.max(mission.routeKm, Math.min(total, Number(stop.rejoinKm) || mission.routeKm));
         mission.stops.push(finished);
         mission.stop = null;
         result.changed = true;

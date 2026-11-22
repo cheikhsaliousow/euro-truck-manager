@@ -56,7 +56,7 @@ function rng(seed = 123456789) {
   };
 }
 
-test('un arrêt au milieu du trajet gèle la progression puis reprend au même point', () => {
+test('un arrêt au milieu du trajet gèle la progression puis reprend plus loin', () => {
   const mission = makeMission({ total: 100, speed: 60 });
   const site = siteAt(mission.route, 0.5);
   const plan = stopPlanForSite(mission, site, 0);
@@ -84,12 +84,15 @@ test('un arrêt au milieu du trajet gèle la progression puis reprend au même p
   assert.ok(Math.abs(mission.routeKm - 50) < 0.001);
 
   const returnEnd = mission.stop.returnEnd;
+  const rejoinKm = mission.stop.rejoinKm;
+  assert.ok(rejoinKm > 50, 'la réinsertion doit être devant le point d’arrêt');
   advanceMissionProgress(mission, returnEnd, () => {});
   assert.equal(mission.stop, null);
-  assert.ok(mission.routeKm >= 50);
+  assert.ok(Math.abs(mission.routeKm - rejoinKm) < 1e-6);
+  assert.ok(mission.routeKm > 50, 'le camion ne revient pas au point d’arrêt');
 
   advanceMissionProgress(mission, returnEnd + 10, () => {});
-  assert.ok(mission.routeKm > 50);
+  assert.ok(mission.routeKm > rejoinKm);
   assert.ok(mission.routeKm <= 100);
 });
 
@@ -142,7 +145,7 @@ test('500 simulations aléatoires ne font jamais reculer le camion', () => {
     plan.detourKm = random() * 25;
     plan.detourMinutes = Math.max(1, Math.round((plan.detourKm / speed) * 60));
     plan.serviceMinutes = plan.kind === 'garage' ? GARAGE_SERVICE_MINUTES : 10;
-    plan.totalMinutes = plan.detourMinutes * 2 + plan.serviceMinutes;
+    plan.totalMinutes = plan.detourMinutes + plan.serviceMinutes + plan.connectorMinutes;
     startStop(mission, plan, 0);
 
     let now = 0;
@@ -159,7 +162,7 @@ test('500 simulations aléatoires ne font jamais reculer le camion', () => {
         assert.ok(mission.routeKm <= mission.stop.km + 1e-6, `run ${run} : progression pendant l’arrêt`);
       }
       if (!mission.stop && mission.routeKm > 0) {
-        assert.ok(mission.routeKm >= plan.km - 1e-6, `run ${run} : reprise avant le point d’arrêt`);
+        assert.ok(mission.routeKm >= plan.rejoinKm - 1e-6, `run ${run} : reprise avant la réinsertion`);
       }
       const eta = missionEta(mission, now);
       assert.ok(eta >= previousEta - 1.1, `run ${run} : ETA en recul`);

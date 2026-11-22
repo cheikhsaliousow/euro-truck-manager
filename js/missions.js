@@ -380,7 +380,7 @@ export function scheduleMissionStop(missionId, siteId) {
     'mission'
   );
   toast(
-    `Arrêt prévu à ${plan.siteName} · ${Math.round(plan.kmAhead)} km · reprise au même point`,
+    `Arrêt prévu à ${plan.siteName} · ${Math.round(plan.kmAhead)} km · reprise plus loin sur la route`,
     { icon: plan.kind === 'garage' ? 'wrench' : 'fuel', tone: 'blue' }
   );
   if (typeof S.onChange === 'function') S.onChange();
@@ -416,7 +416,7 @@ function applyMissionStopService(mission, stop) {
       stop.result = `Révision · ${formatMoney(cost)}`;
       notify(
         'Garage en route',
-        `${truck.brand} ${truck.model} révisé à ${site.city} · ${formatMoney(cost)}. La mission reprend au point d’arrêt.`,
+        `${truck.brand} ${truck.model} révisé à ${site.city} · ${formatMoney(cost)}. Le camion repart vers la destination sans revenir au point d’arrêt.`,
         'fleet'
       );
     } else {
@@ -460,7 +460,7 @@ function applyMissionStopService(mission, stop) {
   stop.result = `${electric ? 'Recharge' : 'Plein'} · ${Math.round(liters)} ${unit} · ${formatMoney(cost)}`;
   notify(
     'Station en route',
-    `${truck.brand} ${truck.model} a ${electric ? 'rechargé' : 'fait le plein'} à ${site.city} · ${formatMoney(cost)}. La mission reprend au point d’arrêt.`,
+    `${truck.brand} ${truck.model} a ${electric ? 'rechargé' : 'fait le plein'} à ${site.city} · ${formatMoney(cost)}. Le camion repart vers la destination sans revenir au point d’arrêt.`,
     'fleet'
   );
 }
@@ -943,7 +943,7 @@ export function tickMissions(silent = false) {
         } else if (event.type === 'stop-end') {
           notify(
             'Reprise de la route',
-            `${truck ? `${truck.brand} ${truck.model}` : 'Le camion'} reprend sa mission au point d’arrêt, sans revenir en arrière.`,
+            `${truck ? `${truck.brand} ${truck.model}` : 'Le camion'} quitte le site et reprend vers la destination, sans revenir au point d’arrêt.`,
             'mission'
           );
         }

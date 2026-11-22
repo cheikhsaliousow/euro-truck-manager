@@ -578,28 +578,29 @@ function missionPosition(mission) {
   if (!mission || !mission.route) return null;
   const stop = mission.stop;
   if (stop && Number(stop.startedAt)) {
-    const routePoint = pointOnRoute(mission.route, Number(stop.km) || 0);
+    const leavePoint = pointOnRoute(mission.route, Number(stop.km) || 0);
+    const rejoinPoint = pointOnRoute(mission.route, Number(stop.rejoinKm) || Number(stop.km) || 0);
     const site = siteById(stop.siteId);
-    if (routePoint && site) {
+    if (leavePoint && site) {
       if (stop.state === 'detour') {
         const ratio = Math.max(0, Math.min(1,
           (S.gameMinutes - Number(stop.startedAt))
           / Math.max(1, Number(stop.detourEnd) - Number(stop.startedAt))
         ));
         return [
-          routePoint[0] + (site.coords[0] - routePoint[0]) * ratio,
-          routePoint[1] + (site.coords[1] - routePoint[1]) * ratio
+          leavePoint[0] + (site.coords[0] - leavePoint[0]) * ratio,
+          leavePoint[1] + (site.coords[1] - leavePoint[1]) * ratio
         ];
       }
       if (stop.state === 'service') return site.coords;
-      if (stop.state === 'return') {
+      if (stop.state === 'return' && rejoinPoint) {
         const ratio = Math.max(0, Math.min(1,
           (S.gameMinutes - Number(stop.serviceEnd))
           / Math.max(1, Number(stop.returnEnd) - Number(stop.serviceEnd))
         ));
         return [
-          site.coords[0] + (routePoint[0] - site.coords[0]) * ratio,
-          site.coords[1] + (routePoint[1] - site.coords[1]) * ratio
+          site.coords[0] + (rejoinPoint[0] - site.coords[0]) * ratio,
+          site.coords[1] + (rejoinPoint[1] - site.coords[1]) * ratio
         ];
       }
     }
@@ -657,7 +658,7 @@ function truckPopup(truck) {
       ` : mission ? `
         <div class="city-popup__row"><span>Mission</span><b>${mission.offer.fromName} → ${mission.offer.toName}</b></div>
         <div class="city-popup__row"><span>Chauffeur</span><b>${driver ? driver.name : 'Sans chauffeur'}</b></div>
-        ${mission.stop ? `<div class="city-popup__row"><span>Arrêt</span><b>${esc(mission.stop.siteName)} · ${mission.stop.state === 'pending' ? 'prévu' : mission.stop.state === 'detour' ? 'détour' : mission.stop.state === 'service' ? 'service' : 'reprise'}</b></div>` : ''}
+        ${mission.stop ? `<div class="city-popup__row"><span>Arrêt</span><b>${esc(mission.stop.siteName)} · ${mission.stop.state === 'pending' ? 'prévu' : mission.stop.state === 'detour' ? 'détour' : mission.stop.state === 'service' ? 'service' : 'départ vers la destination'}</b></div>` : ''}
         <div class="city-popup__row"><span>Progression</span><b>${Math.round(missionRatio(mission) * 100)} %</b></div>
         <div class="city-popup__row"><span>Arrivée estimée</span><b>${formatGameDateTime(mission.arriveAt)}</b></div>
       ` : `<div class="city-popup__row"><span>Statut</span><b>${truck.status === 'maintenance' ? 'À l’atelier' : 'Disponible'}</b></div>`}
@@ -693,11 +694,17 @@ export function drawMissionRoute() {
 
     if (mission.stop && Number(mission.stop.startedAt)) {
       const stopPoint = pointOnRoute(mission.route, Number(mission.stop.km) || 0);
+      const rejoinPoint = pointOnRoute(mission.route, Number(mission.stop.rejoinKm) || Number(mission.stop.km) || 0);
       const site = siteById(mission.stop.siteId);
       if (stopPoint && site) {
         L.polyline([stopPoint, site.coords], {
           color: '#f59e0b', weight: 1.6, opacity: 0.9, dashArray: '3 5', interactive: false
         }).addTo(S.layers.route);
+        if (rejoinPoint) {
+          L.polyline([site.coords, rejoinPoint], {
+            color: '#0d9488', weight: 1.6, opacity: 0.9, dashArray: '3 5', interactive: false
+          }).addTo(S.layers.route);
+        }
         L.circleMarker(site.coords, {
           radius: 4, color: '#d97706', weight: 1.5, fillColor: '#fef3c7', fillOpacity: 1, interactive: false
         }).addTo(S.layers.route);

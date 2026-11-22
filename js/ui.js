@@ -522,7 +522,10 @@ function renderMissionActive(host) {
   const ratio = Math.round(missionProgress(mission) * 100);
   const remainingMin = Math.max(0, mission.arriveAt - S.gameMinutes);
   const routeDistance = Number(mission.route && mission.route.distanceKm) || offer.distanceKm;
-  const remainingKm = Math.max(0, Math.round(routeDistance * (1 - ratio / 100)));
+  const effectiveKm = mission.stop && Number(mission.stop.rejoinKm)
+    ? Number(mission.stop.rejoinKm)
+    : Number(mission.routeKm) || 0;
+  const remainingKm = Math.max(0, Math.round(routeDistance - effectiveKm));
   const net = missionNetEstimate(offer, missionTruck);
   const loadingDone = S.gameMinutes >= mission.departAt;
   const driving = mission.phase === 'driving';
@@ -661,7 +664,7 @@ function missionStopsBlock(mission) {
     const stateLabel = stop.state === 'pending' ? 'Arrêt prévu'
       : stop.state === 'detour' ? 'Détour vers le site'
         : stop.state === 'service' ? 'Service en cours'
-          : 'Reprise de la route';
+          : 'Départ du site vers la destination';
     return `
       <div class="mt-4 rounded-xl border border-sky-200 bg-sky-50/60 p-3">
         <div class="flex items-start justify-between gap-2">
@@ -669,8 +672,9 @@ function missionStopsBlock(mission) {
             <p class="text-[9px] font-bold uppercase tracking-wider text-sky-800">${stateLabel}</p>
             <p class="text-[12px] font-semibold text-slate-900 mt-0.5">${esc(stop.siteName)} · ${esc(stop.city)}</p>
             <p class="text-[9px] text-slate-600 mt-0.5">Arrêt au km ${Math.round(stop.km)} · détour ${formatKm(Math.round(stop.detourKm))} · ${formatDuration(stop.totalMinutes)}</p>
+            <p class="text-[9px] text-slate-600 mt-0.5">Réinsertion ${Math.round((Number(stop.rejoinKm) || 0) - (Number(stop.km) || 0))} km plus loin, vers la destination.</p>
             ${stop.result ? `<p class="text-[9px] font-semibold text-sky-800 mt-1">${esc(stop.result)}</p>` : ''}
-            <p class="text-[9px] text-slate-500 mt-1">Le camion reprendra sa mission au point d’arrêt, jamais en arrière.</p>
+            <p class="text-[9px] text-slate-500 mt-1">Après le service, le camion quitte le site et rejoint la route plus loin, sans revenir au point d’arrêt.</p>
           </div>
           ${stop.state === 'pending' ? `<button type="button" class="btn-light shrink-0" data-action="mission-stop-cancel" data-id="${mission.id}">Annuler</button>` : ''}
         </div>
@@ -684,7 +688,7 @@ function missionStopsBlock(mission) {
         <p class="text-[9px] font-bold uppercase tracking-wider text-slate-500">S’arrêter en route</p>
         <span class="text-[9px] text-slate-400">${proposals.length} site${proposals.length > 1 ? 's' : ''} devant</span>
       </div>
-      <p class="text-[9px] text-slate-500 mt-1">Choisissez une station ou un garage devant le camion. Il continuera jusqu’au point prévu, fera le plein ou la révision, puis reprendra au même point.</p>
+      <p class="text-[9px] text-slate-500 mt-1">Choisissez une station ou un garage devant le camion. Il continuera jusqu’au point prévu, fera le plein ou la révision, puis quittera le site pour reprendre plus loin vers la destination.</p>
       ${proposals.length ? `<div class="mt-2 grid grid-cols-1 gap-1.5">
         ${proposals.slice(0, 6).map(plan => `
           <button type="button" class="site-action" data-action="mission-stop-add" data-id="${mission.id}" data-site="${plan.siteId}">

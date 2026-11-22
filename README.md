@@ -182,8 +182,9 @@ python -m http.server 8080
 - **Arrêts en cours de mission** : une station ou un garage situé devant le
   camion peut être programmé depuis l’écran **Missions**. Le camion continue
   sa route jusqu’au point d’arrêt, rejoint le site (détour si nécessaire),
-  fait le plein ou la révision, puis **reprend exactement au point d’arrêt**.
-  Il ne revient jamais en arrière et sa progression ne recule pas. Le carburant
+  fait le plein ou la révision, puis **quitte le site et rejoint la route
+  plus loin vers la destination**. Il ne revient jamais au point d’arrêt et
+  sa progression ne recule pas. Le carburant
   acheté en route est déjà payé et n’est pas facturé deux fois à la livraison.
   Les arrêts sont contrôlés par `node --test tests/mission-stops.test.mjs`
   (500 simulations aléatoires).
@@ -282,7 +283,7 @@ js/
   map-vector.js       style et couche vectorielle PMTiles (5 continents)
   map-tiles.js        cache IndexedDB des tuiles OSM (secours)
   missions.js         offres, acceptation, trajet, livraison
-  mission-stops.js    arrêts en route, détours et reprise au point d’arrêt
+  mission-stops.js    arrêts en route, détours et réinsertion plus loin
   finance.js          trésorerie et coûts
   bank.js             banques, prêts et échéances quotidiennes
   drivers.js          candidatures, embauche, affectation et salaires
