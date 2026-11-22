@@ -1126,7 +1126,7 @@ export function renderFleet() {
   const showAttached = (isActive || isOwnedTrailers) && S.truck && S.truck.family === 'tracteur';
 
   const conditionBlock = isBuying
-    ? `<p class="text-[11px] text-slate-600 leading-relaxed">${family === 'remorque' ? 'Remorque neuve' : 'Véhicule neuf'}, livré dans votre ville actuelle (${(S.truck && S.truck.city) || (S.company && S.company.homeCity) || '—'}).</p>`
+    ? ''
     : `<div class="space-y-2.5 pb-4 border-b border-slate-100">
         <div class="flex justify-between text-[12px]">
           <span class="text-slate-600">Position</span>
