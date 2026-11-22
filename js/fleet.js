@@ -71,8 +71,6 @@ export function buyVehicle(modelId) {
       S.selectedOfferId = null;
       generateOffers(S.truck.city);
     }
-    S.fleetTab = 'mine';
-    S.parkTab = 'trailers';
     S.trailerIndex = S.trailers.length - 1;
     notify(
       'Nouvelle remorque',
@@ -87,7 +85,6 @@ export function buyVehicle(modelId) {
   }
 
   S.fleet.push(vehicle);
-  S.fleetTab = 'mine';
   S.fleetIndex = S.fleet.length - 1;
 
   /* Premier achat : le véhicule devient actif et la bourse de fret s'ouvre. */

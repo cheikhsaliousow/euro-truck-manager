@@ -226,10 +226,12 @@ export function trailerInUse(trailerId, exceptDriverId = null) {
   );
 }
 
-/* Tous les véhicules libres : tracteurs et véhicules rigides. */
-export function freeVehicles(driverId = null) {
+/* Tous les véhicules libres : tracteurs et véhicules rigides.
+   includeActive permet de les afficher dans les listes de choix (grisés). */
+export function freeVehicles(driverId = null, includeActive = false) {
   return (S.fleet || []).filter(vehicle =>
-    vehicle.id !== S.activeVehicleId && !tractorInUse(vehicle.id, driverId)
+    (includeActive || vehicle.id !== S.activeVehicleId)
+    && !tractorInUse(vehicle.id, driverId)
   );
 }
 
