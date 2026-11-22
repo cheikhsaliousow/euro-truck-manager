@@ -83,11 +83,18 @@ python -m http.server 8080
   vignette, son poids, son volume, son prix, son délai et sa pénalité. Les
   citernes ne reçoivent que des produits liquides.
   Le menu **Missions** reprend la mise en page du **Planning** d'Euro Coach :
-  onglets Bourse / En cours / Historique, filtres (destination, marchandise,
-  tri), 4 tuiles de synthèse, tableau cliquable et fiche de l'offre dans une
-  fenêtre avec « Voir sur la carte ». L'onglet En cours affiche le journal de
-  mission (départ, chargement, route, livraison) et l'historique se filtre par
-  période et statut.
+  onglets Bourse / En cours / Historique, 4 tuiles de synthèse, tableau
+  cliquable et fiche de l'offre dans une fenêtre avec « Voir sur la carte ».
+  L'onglet En cours affiche le journal de mission (départ, chargement, route,
+  livraison) et l'historique se filtre par période et statut.
+- **Chauffeurs** recrutés comme dans Euro Coach : les candidatures arrivent
+  dans le Mail (dossier **Candidatures**), avec expérience, note, compétence et
+  salaire journalier. On recrute ou on refuse depuis la fiche ; les profils
+  non traités expirent au bout de 45 minutes et de nouveaux arrivent
+  régulièrement. Le dossier **Chauffeurs** permet d'affecter un chauffeur à un
+  camion (hors véhicule du joueur), de le licencier et de suivre son salaire.
+  Le salaire est prélevé chaque jour de jeu ; un chauffeur affecté réalise une
+  tournée simulée qui rapporte du fret.
 - **Flotte** organisée comme Euro Coach Manager : onglets **Mes véhicules**,
   **Acheter un véhicule** et **Acheter remorque**, interrupteur
   **Camions / Remorques** dans le parc, carrousel avec compteur, grande
@@ -150,6 +157,7 @@ js/
   missions.js         offres, acceptation, trajet, livraison
   finance.js          trésorerie et coûts
   bank.js             banques, prêts et échéances quotidiennes
+  drivers.js          candidatures, embauche, affectation et salaires
   objectives.js       objectifs calculés depuis la progression
   settings.js         réglages généraux (sauvegarde auto, qualité, mails)
   pages.js            Mail, Banque, Statistiques, Objectifs, Compte,

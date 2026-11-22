@@ -9,6 +9,7 @@ import { citiesOf, continentById } from './continents.js';
 import { catchUpOffline, formatGameTime } from './clock.js';
 import { completeMission, generateOffers, tickMissions } from './missions.js';
 import { toast } from './feedback.js';
+import { ensureCandidateFlow } from './drivers.js';
 import { formatMoney } from './utils.js';
 
 const SAVE_PREFIX = 'etm.save.v1.slot';
@@ -88,6 +89,10 @@ function snapshot() {
     missionTab: S.missionTab,
     selectedOfferId: S.selectedOfferId,
     loan: S.loan || null,
+    candidates: S.candidates,
+    drivers: S.drivers,
+    nextCandidateAt: S.nextCandidateAt,
+    driverPayrollAt: S.driverPayrollAt,
     savedAt: Date.now(),
     lastRealMs: Date.now()
   };
@@ -198,6 +203,11 @@ export function loadGame(slot = S.activeSaveSlot) {
   S.unread = Number(saved.unread) || 0;
   S.missionTab = saved.missionTab || 'available';
   S.selectedOfferId = saved.selectedOfferId || null;
+  S.candidates = Array.isArray(saved.candidates) ? saved.candidates : [];
+  S.drivers = Array.isArray(saved.drivers) ? saved.drivers : [];
+  S.nextCandidateAt = Number(saved.nextCandidateAt) || 0;
+  S.driverPayrollAt = Number(saved.driverPayrollAt) || 0;
+  ensureCandidateFlow();
   S.loan = saved.loan || null;
   S.mailFolder = 'all';
   S.mailSearch = '';

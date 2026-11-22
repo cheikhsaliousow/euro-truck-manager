@@ -17,6 +17,7 @@ import './finance.js';
 import './feedback.js';
 import './settings.js';
 import './bank.js';
+import './drivers.js';
 import './objectives.js';
 import './missions.js';
 import './pages.js';

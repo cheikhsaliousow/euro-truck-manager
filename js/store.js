@@ -44,9 +44,10 @@ export const S = {
   trailerIndex: 0,
   trailerShop: false,
   selectedOfferId: null,
-  offerDest: '',
-  offerCargo: '',
-  offerSort: 'net',
+  candidates: [],
+  drivers: [],
+  nextCandidateAt: 0,
+  driverPayrollAt: 0,
   histPeriod: 7,
   histStatus: '',
   notifications: [],
@@ -54,6 +55,8 @@ export const S = {
   mailFolder: 'all',
   mailSearch: '',
   mailSelectedId: null,
+  mailCandidateId: null,
+  mailDriverId: null,
 
   /* Banque */
   loan: null,

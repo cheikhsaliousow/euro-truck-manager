@@ -24,6 +24,7 @@ import { buyVehicle, selectVehicle, sellVehicle, saleValue, maintenanceCost, mai
 import { saveNow, resetGame, loadGame } from './persistence.js';
 import { settings, setSetting, resetSettings } from './settings.js';
 import { BANKS, takeLoan, repayLoan, quote } from './bank.js';
+import { hireCandidate, refuseCandidate, fireDriver, assignDriver } from './drivers.js';
 import { objectivesSummary } from './objectives.js';
 import {
   renderMail, renderBank, renderBankSimulator, renderStats, renderObjectivesPage,
@@ -307,17 +308,8 @@ function offerNet(offer) {
   return missionNetEstimate(offer).net;
 }
 
-function filteredOffers() {
-  let list = Array.from(S.offers || []);
-  if (S.offerDest) list = list.filter(offer => offer.toName === S.offerDest);
-  if (S.offerCargo) list = list.filter(offer => (offer.productName || offer.cargoLabel) === S.offerCargo);
-  const sort = S.offerSort || 'net';
-  return list.sort((a, b) => {
-    if (sort === 'distance') return a.distanceKm - b.distanceKm;
-    if (sort === 'price') return b.price - a.price;
-    if (sort === 'rate') return (b.price / Math.max(1, b.distanceKm)) - (a.price / Math.max(1, a.distanceKm));
-    return offerNet(b) - offerNet(a);
-  });
+function sortedOffers() {
+  return Array.from(S.offers || []).sort((a, b) => offerNet(b) - offerNet(a));
 }
 
 function missionKpi(label, value, tone = 'text-slate-900') {
@@ -359,9 +351,7 @@ function renderMissionOffers(host) {
   }
 
   const offers = Array.from(S.offers || []);
-  const list = filteredOffers();
-  const destinations = Array.from(new Set(offers.map(offer => offer.toName))).sort((a, b) => a.localeCompare(b, 'fr'));
-  const cargos = Array.from(new Set(offers.map(offer => offer.productName || offer.cargoLabel))).sort((a, b) => a.localeCompare(b, 'fr'));
+  const list = sortedOffers();
   const best = offers.length ? Math.max(...offers.map(offer => offerNet(offer))) : 0;
   const avgPrice = offers.length ? Math.round(offers.reduce((sum, offer) => sum + offer.price, 0) / offers.length) : 0;
   const avgKm = offers.length ? Math.round(offers.reduce((sum, offer) => sum + offer.distanceKm, 0) / offers.length) : 0;
@@ -377,26 +367,6 @@ function renderMissionOffers(host) {
       ${missionKpi('Meilleure offre', offers.length ? formatSignedMoney(best) : '—', 'text-emerald-700')}
       ${missionKpi('Prix moyen', offers.length ? formatMoney(avgPrice) : '—')}
       ${missionKpi('Distance moyenne', offers.length ? formatKm(avgKm) : '—')}
-    </div>
-
-    <div class="mission-toolbar">
-      <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5 text-slate-500"></i>
-      <select data-action="offer-filter" data-field="dest" data-action-on="change" class="mission-filter">
-        <option value="">Toutes les destinations</option>
-        ${destinations.map(name => `<option value="${name}" ${S.offerDest === name ? 'selected' : ''}>${name}</option>`).join('')}
-      </select>
-      <select data-action="offer-filter" data-field="cargo" data-action-on="change" class="mission-filter">
-        <option value="">Toutes les marchandises</option>
-        ${cargos.map(name => `<option value="${name}" ${S.offerCargo === name ? 'selected' : ''}>${name}</option>`).join('')}
-      </select>
-      <select data-action="offer-filter" data-field="sort" data-action-on="change" class="mission-filter">
-        <option value="net" ${S.offerSort === 'net' ? 'selected' : ''}>Tri : meilleur net</option>
-        <option value="price" ${S.offerSort === 'price' ? 'selected' : ''}>Tri : prix</option>
-        <option value="distance" ${S.offerSort === 'distance' ? 'selected' : ''}>Tri : distance</option>
-        <option value="rate" ${S.offerSort === 'rate' ? 'selected' : ''}>Tri : €/km</option>
-      </select>
-      <button type="button" data-action="offers-reset" class="mission-filter-reset">Réinitialiser</button>
-      <span class="ml-auto text-[9px] font-medium text-slate-500">${list.length} résultat${list.length > 1 ? 's' : ''}</span>
     </div>
 
     ${list.length ? `
@@ -1385,11 +1355,12 @@ export function updateLiveUI() {
   if (wallet) wallet.textContent = formatMoney(S.money);
 
   const unread = S.unread || 0;
+  const mailCount = unread + (S.candidates || []).length;
   const coinsEl = document.getElementById('coinAmount');
   if (coinsEl) coinsEl.textContent = String(S.coins || 0);
   document.querySelectorAll('.mail-badge').forEach(badge => {
-    badge.textContent = String(unread);
-    badge.classList.toggle('hidden', unread === 0);
+    badge.textContent = String(mailCount);
+    badge.classList.toggle('hidden', mailCount === 0);
   });
 
   if (S.view === 'carte') {
@@ -1499,19 +1470,6 @@ const ACTIONS = {
         renderAll();
       }
     });
-  },
-  'offer-filter': (el) => {
-    const field = el.dataset.field;
-    if (field === 'dest') S.offerDest = el.value;
-    if (field === 'cargo') S.offerCargo = el.value;
-    if (field === 'sort') S.offerSort = el.value;
-    renderMissions();
-  },
-  'offers-reset': () => {
-    S.offerDest = '';
-    S.offerCargo = '';
-    S.offerSort = 'net';
-    renderMissions();
   },
   'history-filter': (el) => {
     if (el.dataset.field === 'period') S.histPeriod = Number(el.value) || 0;
@@ -1655,11 +1613,15 @@ const ACTIONS = {
   'mail-folder': (el) => {
     S.mailFolder = el.dataset.folder;
     S.mailSelectedId = null;
+    S.mailCandidateId = null;
+    S.mailDriverId = null;
     renderMail();
     renderIcons();
   },
   'mail-select': (el) => {
     S.mailSelectedId = el.dataset.id;
+    S.mailCandidateId = null;
+    S.mailDriverId = null;
     const item = (S.notifications || []).find(entry => entry.id === el.dataset.id);
     if (item && !item.read) {
       item.read = true;
@@ -1670,8 +1632,60 @@ const ACTIONS = {
   },
   'mail-back': () => {
     S.mailSelectedId = null;
+    S.mailCandidateId = null;
+    S.mailDriverId = null;
     renderMail();
     renderIcons();
+  },
+  'cand-select': (el) => {
+    S.mailCandidateId = el.dataset.id;
+    S.mailSelectedId = null;
+    S.mailDriverId = null;
+    renderMail();
+    renderIcons();
+  },
+  'cand-hire': (el) => {
+    if (hireCandidate(el.dataset.id)) {
+      S.mailCandidateId = null;
+      renderMail();
+      renderIcons();
+    }
+  },
+  'cand-refuse': (el) => {
+    if (refuseCandidate(el.dataset.id)) {
+      S.mailCandidateId = null;
+      renderMail();
+      renderIcons();
+    }
+  },
+  'driver-select': (el) => {
+    S.mailDriverId = el.dataset.id;
+    S.mailSelectedId = null;
+    S.mailCandidateId = null;
+    renderMail();
+    renderIcons();
+  },
+  'driver-assign': (el) => {
+    assignDriver(el.dataset.id, el.value || null);
+    /* On réaffiche dans tous les cas pour remettre le sélecteur d'aplomb. */
+    renderMail();
+    renderIcons();
+  },
+  'driver-fire': (el) => {
+    const driver = (S.drivers || []).find(item => item.id === el.dataset.id);
+    if (!driver) return;
+    confirmAction({
+      title: 'Licencier ce chauffeur ?',
+      message: `${driver.name} quittera l’entreprise immédiatement. Son salaire ne sera plus prélevé.`,
+      confirmLabel: 'Licencier',
+      danger: true,
+      onConfirm: () => {
+        fireDriver(el.dataset.id);
+        S.mailDriverId = null;
+        renderMail();
+        renderIcons();
+      }
+    });
   },
   'mail-unread': (el) => {
     const item = (S.notifications || []).find(entry => entry.id === el.dataset.id);

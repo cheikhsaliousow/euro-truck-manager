@@ -18,6 +18,7 @@ import { notify, toast, openModal, closeModal } from './feedback.js';
 import { formatMoney } from './utils.js';
 import { formatGameDate } from './clock.js';
 import { countryFlagSVG } from './country-flags.js';
+import { ensureCandidateFlow } from './drivers.js';
 
 const form = {
   firstName: '',
@@ -408,6 +409,10 @@ function createCompany() {
   S.loan = null;
   S.coins = 10;
   S.coinsEarned = 0;
+  S.drivers = [];
+  S.candidates = [];
+  S.driverPayrollAt = 0;
+  ensureCandidateFlow(true);
   S.mailFolder = 'all';
   S.mailSelectedId = null;
 

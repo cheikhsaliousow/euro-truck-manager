@@ -9,6 +9,7 @@ import { saveGame, autosave } from './persistence.js';
 import { advanceRealTime } from './clock.js';
 import { tickMissions, tickMarket } from './missions.js';
 import { tickLoan } from './bank.js';
+import { updateCandidates, tickDriverPayroll } from './drivers.js';
 import { invalidateMap, updateTruckPosition } from './map.js';
 
 function boot() {
@@ -26,6 +27,8 @@ function boot() {
     tickMissions();
     tickMarket();
     tickLoan();
+    updateCandidates();
+    tickDriverPayroll();
     updateLiveUI();
     if (S.mission && S.mission.phase === 'driving') updateTruckPosition();
     autosave();

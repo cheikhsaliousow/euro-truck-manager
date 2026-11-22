@@ -43,6 +43,8 @@ function dayLabel(minutes) {
 const MAIL_FOLDERS = [
   { id: 'all', label: 'Tous les messages', icon: 'inbox' },
   { id: 'unread', label: 'Non lus', icon: 'mail' },
+  { id: 'applicants', label: 'Candidatures', icon: 'user-plus' },
+  { id: 'drivers', label: 'Chauffeurs', icon: 'users' },
   { id: 'finance', label: 'Finance', icon: 'landmark' },
   { id: 'fleet', label: 'Flotte', icon: 'truck' },
   { id: 'transport', label: 'Transport', icon: 'package' },
@@ -79,7 +81,12 @@ function mailItems() {
 export function renderMail() {
   const folders = document.getElementById('mail-folders');
   if (folders) {
-    const counts = { all: (S.notifications || []).length, unread: (S.notifications || []).filter(item => !item.read).length };
+    const counts = {
+      all: (S.notifications || []).length,
+      unread: (S.notifications || []).filter(item => !item.read).length,
+      applicants: (S.candidates || []).length,
+      drivers: (S.drivers || []).length
+    };
     MAIL_FOLDERS.forEach(folder => {
       if (!(folder.id in counts)) counts[folder.id] = (S.notifications || []).filter(item => mailCategory(item) === folder.id).length;
     });
@@ -94,6 +101,10 @@ export function renderMail() {
         </button>`;
     }).join('');
   }
+
+  const folder = S.mailFolder || 'all';
+  if (folder === 'applicants') { renderApplicantsPane(); return; }
+  if (folder === 'drivers') { renderDriversPane(); return; }
 
   const list = document.getElementById('mail-list');
   const items = mailItems();
@@ -128,6 +139,205 @@ export function renderMail() {
   if (title) title.textContent = (MAIL_FOLDERS.find(folder => folder.id === (S.mailFolder || 'all')) || MAIL_FOLDERS[0]).label;
 
   renderMailDetail();
+}
+
+function mailAvatar(person, size = 34) {
+  const style = `width:${size}px;height:${size}px;border-radius:12px;background:${person.color || '#0f172a'};color:#fff;font-size:${Math.round(size / 3.4)}px;font-weight:700;display:grid;place-items:center;flex:none`;
+  return `<span class="mail-row-icon" style="${style};border-radius:${size > 36 ? 14 : 10}px">${esc(person.initials || '')}</span>`;
+}
+
+function mailBackBar(label) {
+  return `<div class="mail-back-bar sticky top-0 z-10 bg-white/95 backdrop-blur border-b border-slate-200 p-2.5">
+    <button type="button" data-action="mail-back" class="text-[11px] font-semibold text-slate-600 hover:text-slate-900 transition">← ${label}</button>
+  </div>`;
+}
+
+function setMailPaneHeading(title, count, suffix) {
+  const titleEl = document.getElementById('mail-category-title');
+  if (titleEl) titleEl.textContent = title;
+  const countEl = document.getElementById('mail-list-count');
+  if (countEl) countEl.textContent = `${count} ${suffix}${count > 1 ? 's' : ''}`;
+}
+
+function candidateRow(candidate) {
+  const active = S.mailCandidateId === candidate.id;
+  return `
+    <button type="button" class="mail-row ${active ? 'active' : ''} unread" data-action="cand-select" data-id="${candidate.id}">
+      <span class="flex items-start gap-2.5">
+        ${mailAvatar(candidate)}
+        <span class="min-w-0 flex-1">
+          <span class="flex items-center justify-between gap-2">
+            <span class="mail-row-title text-[11px] font-semibold text-slate-800 truncate">${esc(candidate.name)}</span>
+            <span class="text-[8px] text-slate-500 shrink-0">${candidate.salary} €/j</span>
+          </span>
+          <span class="block text-[10px] text-slate-600 truncate mt-0.5">${esc(candidate.message || '')}</span>
+          <span class="flex items-center gap-1.5 mt-1 min-w-0">
+            <span class="mail-unread-dot"></span>
+            <span class="text-[8px] text-slate-500 truncate">${candidate.experience} ans · ${candidate.rating}/5 · ${candidate.skill}/100</span>
+          </span>
+        </span>
+      </span>
+    </button>`;
+}
+
+function driverRow(driver) {
+  const active = S.mailDriverId === driver.id;
+  const truck = (S.fleet || []).find(vehicle => vehicle.id === driver.truckId);
+  return `
+    <button type="button" class="mail-row ${active ? 'active' : ''}" data-action="driver-select" data-id="${driver.id}">
+      <span class="flex items-start gap-2.5">
+        ${mailAvatar(driver)}
+        <span class="min-w-0 flex-1">
+          <span class="flex items-center justify-between gap-2">
+            <span class="mail-row-title text-[11px] font-semibold text-slate-800 truncate">${esc(driver.name)}</span>
+            <span class="text-[8px] text-slate-500 shrink-0">${driver.salary} €/j</span>
+          </span>
+          <span class="block text-[10px] text-slate-600 truncate mt-0.5">${truck ? `${esc(truck.brand)} ${esc(truck.model)}` : 'Disponible'}</span>
+          <span class="flex items-center gap-1.5 mt-1 min-w-0">
+            <span class="chip ${truck ? 'chip--green' : 'chip--amber'} chip--date">${truck ? 'Affecté' : 'Sans véhicule'}</span>
+            <span class="text-[8px] text-slate-500 truncate">${driver.experience} ans · ${driver.rating}/5</span>
+          </span>
+        </span>
+      </span>
+    </button>`;
+}
+
+function renderApplicantsPane() {
+  const list = document.getElementById('mail-list');
+  const candidates = S.candidates || [];
+  if (!candidates.some(candidate => candidate.id === S.mailCandidateId)) S.mailCandidateId = null;
+  setMailPaneHeading('Candidatures', candidates.length, 'candidature');
+  if (list) {
+    list.innerHTML = candidates.length
+      ? candidates.map(candidateRow).join('')
+      : `<div class="mail-empty">${icon('user-plus', 'w-6 h-6 mx-auto mb-2')}Aucune candidature pour le moment.<br>De nouveaux profils arrivent régulièrement.</div>`;
+  }
+  renderApplicantDetail();
+  if (window.lucide) window.lucide.createIcons();
+}
+
+function renderApplicantDetail() {
+  const detail = document.getElementById('mail-detail');
+  if (!detail) return;
+  const app = document.getElementById('mail-app');
+  const candidate = (S.candidates || []).find(item => item.id === S.mailCandidateId);
+  if (!candidate) {
+    if (app) app.classList.remove('mail-reading');
+    detail.innerHTML = `<div class="mail-empty">${icon('user-plus', 'w-6 h-6 mx-auto mb-2')}Sélectionnez une candidature pour voir le profil.</div>`;
+    return;
+  }
+  if (app) app.classList.add('mail-reading');
+  detail.innerHTML = `
+    ${mailBackBar('Candidatures')}
+    <div class="p-4 sm:p-6">
+      <div class="flex items-start gap-3">
+        ${mailAvatar(candidate, 46)}
+        <div class="min-w-0 flex-1">
+          <p class="text-[15px] font-semibold text-slate-900 leading-snug">${esc(candidate.name)}</p>
+          <p class="text-[10px] text-slate-500 mt-0.5">Candidature spontanée · chauffeur poids lourd</p>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-3 gap-2 mt-4">
+        <div class="rounded-xl border border-slate-200 p-3">
+          <p class="text-[8px] uppercase tracking-wider text-slate-500">Expérience</p>
+          <p class="text-[14px] font-semibold text-slate-900 mt-0.5">${candidate.experience} ans</p>
+        </div>
+        <div class="rounded-xl border border-slate-200 p-3">
+          <p class="text-[8px] uppercase tracking-wider text-slate-500">Note</p>
+          <p class="text-[14px] font-semibold text-slate-900 mt-0.5">${candidate.rating}/5</p>
+        </div>
+        <div class="rounded-xl border border-slate-200 p-3">
+          <p class="text-[8px] uppercase tracking-wider text-slate-500">Salaire</p>
+          <p class="text-[14px] font-semibold text-slate-900 mt-0.5">${candidate.salary} €<span class="text-[9px] text-slate-500"> /jour</span></p>
+        </div>
+      </div>
+
+      <div class="mt-3 rounded-xl border border-slate-200 bg-slate-50/60 p-3">
+        <p class="text-[9px] font-bold uppercase tracking-wider text-slate-500">Compétence</p>
+        <div class="flex items-center justify-between text-[10px] text-slate-600 mt-1">
+          <span>Conduite</span><b class="text-slate-900">${candidate.skill}/100</b>
+        </div>
+        <div class="gauge mt-1.5"><span style="width:${candidate.skill}%"></span></div>
+        <p class="text-[10px] text-slate-600 leading-relaxed mt-3">« ${esc(candidate.message || '')} »</p>
+      </div>
+
+      <div class="flex flex-wrap gap-2 mt-4">
+        <button type="button" class="btn-dark flex-1" data-action="cand-hire" data-id="${candidate.id}">${icon('user-check', 'w-4 h-4')} Recruter</button>
+        <button type="button" class="btn-danger" data-action="cand-refuse" data-id="${candidate.id}">Refuser</button>
+      </div>
+      <p class="text-[9px] text-slate-400 mt-2">Le salaire est versé chaque jour de jeu. La candidature expire si vous ne répondez pas.</p>
+    </div>`;
+}
+
+function renderDriversPane() {
+  const list = document.getElementById('mail-list');
+  const drivers = S.drivers || [];
+  if (!drivers.some(driver => driver.id === S.mailDriverId)) S.mailDriverId = null;
+  setMailPaneHeading('Chauffeurs', drivers.length, 'chauffeur');
+  if (list) {
+    list.innerHTML = drivers.length
+      ? drivers.map(driverRow).join('')
+      : `<div class="mail-empty">${icon('users', 'w-6 h-6 mx-auto mb-2')}Aucun chauffeur embauché.<br>Recrutez depuis le dossier Candidatures.</div>`;
+  }
+  renderDriverDetail();
+  if (window.lucide) window.lucide.createIcons();
+}
+
+function renderDriverDetail() {
+  const detail = document.getElementById('mail-detail');
+  if (!detail) return;
+  const app = document.getElementById('mail-app');
+  const driver = (S.drivers || []).find(item => item.id === S.mailDriverId);
+  if (!driver) {
+    if (app) app.classList.remove('mail-reading');
+    detail.innerHTML = `<div class="mail-empty">${icon('users', 'w-6 h-6 mx-auto mb-2')}Sélectionnez un chauffeur pour voir sa fiche.</div>`;
+    return;
+  }
+  if (app) app.classList.add('mail-reading');
+  const assigned = (S.fleet || []).find(vehicle => vehicle.id === driver.truckId);
+  const options = (S.fleet || []).map(vehicle => `
+    <option value="${vehicle.id}" ${driver.truckId === vehicle.id ? 'selected' : ''} ${vehicle.id === S.activeVehicleId ? 'disabled' : ''}>
+      ${esc(vehicle.brand)} ${esc(vehicle.model)} · ${esc(vehicle.plate)}${vehicle.id === S.activeVehicleId ? ' (vous)' : ''}
+    </option>`).join('');
+  detail.innerHTML = `
+    ${mailBackBar('Chauffeurs')}
+    <div class="p-4 sm:p-6">
+      <div class="flex items-start gap-3">
+        ${mailAvatar(driver, 46)}
+        <div class="min-w-0 flex-1">
+          <p class="text-[15px] font-semibold text-slate-900 leading-snug">${esc(driver.name)}</p>
+          <p class="text-[10px] text-slate-500 mt-0.5">Embauché le ${formatGameDate(driver.hiredAt || 0)}</p>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-3 gap-2 mt-4">
+        <div class="rounded-xl border border-slate-200 p-3">
+          <p class="text-[8px] uppercase tracking-wider text-slate-500">Expérience</p>
+          <p class="text-[14px] font-semibold text-slate-900 mt-0.5">${driver.experience} ans</p>
+        </div>
+        <div class="rounded-xl border border-slate-200 p-3">
+          <p class="text-[8px] uppercase tracking-wider text-slate-500">Note</p>
+          <p class="text-[14px] font-semibold text-slate-900 mt-0.5">${driver.rating}/5</p>
+        </div>
+        <div class="rounded-xl border border-slate-200 p-3">
+          <p class="text-[8px] uppercase tracking-wider text-slate-500">Salaire</p>
+          <p class="text-[14px] font-semibold text-slate-900 mt-0.5">${driver.salary} €<span class="text-[9px] text-slate-500"> /jour</span></p>
+        </div>
+      </div>
+
+      <div class="mt-3 rounded-xl border border-slate-200 p-3">
+        <p class="text-[9px] font-bold uppercase tracking-wider text-slate-500">Véhicule affecté</p>
+        <select data-action="driver-assign" data-action-on="change" data-id="${driver.id}" class="w-full mt-1.5 bg-white border border-slate-200 rounded-lg px-2.5 py-2 text-[11px] text-slate-700 outline-none focus:border-slate-400">
+          <option value="" ${!driver.truckId ? 'selected' : ''}>Aucun véhicule</option>
+          ${options}
+        </select>
+        <p class="text-[9px] text-slate-500 mt-1">${assigned ? `Affecté au ${esc(assigned.brand)} ${esc(assigned.model)} (${esc(assigned.plate)}).` : 'Le chauffeur est disponible.'}</p>
+      </div>
+
+      <button type="button" class="btn-danger w-full mt-4" data-action="driver-fire" data-id="${driver.id}">Licencier ce chauffeur</button>
+      <p class="text-[9px] text-slate-400 mt-2">Salaire prélevé chaque jour de jeu, avec ou sans affectation.</p>
+    </div>`;
 }
 
 export function renderMailDetail() {
