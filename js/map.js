@@ -702,6 +702,7 @@ function truckPopup(truck) {
   const driver = mission && mission.driverId
     ? (S.drivers || []).find(item => item.id === mission.driverId)
     : null;
+  const canSendToGarage = !mission && !truck.transfer && truck.status !== 'maintenance';
   return `
     <div class="city-popup">
       <div class="city-popup__name">${truck.brand} ${truck.model}</div>
@@ -716,6 +717,15 @@ function truckPopup(truck) {
         <div class="city-popup__row"><span>Progression</span><b>${Math.round(missionRatio(mission) * 100)} %</b></div>
         <div class="city-popup__row"><span>Arrivée estimée</span><b>${formatGameDateTime(mission.arriveAt)}</b></div>
       ` : `<div class="city-popup__row"><span>Statut</span><b>${truck.status === 'maintenance' ? 'À l’atelier' : 'Disponible'}</b></div>`}
+      ${canSendToGarage ? `
+        <button type="button" class="site-action site-action--local mt-2" data-action="truck-garage-open" data-truck="${truck.id}">
+          <span class="site-marker-inline site-marker-inline--garage">${GARAGE_SVG}</span>
+          <span class="min-w-0 flex-1 text-left">
+            <b class="block text-[10px] font-semibold text-slate-900">Envoyer au garage</b>
+            <span class="block text-[8.5px] text-slate-500">Choisir le garage le plus proche</span>
+          </span>
+          <span class="site-action__cta">Choisir</span>
+        </button>` : ''}
     </div>`;
 }
 

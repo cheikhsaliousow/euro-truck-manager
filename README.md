@@ -39,7 +39,9 @@ python -m http.server 8080
   réels, pastilles de villes, itinéraire bleu et camion. Le camion reprend le
   **badge rond compact d'Euro Coach** : camion de profil, pastille d'état,
   halo animé en route, survol agrandi, info-bulle et popup (mission,
-  progression, arrivée estimée). Zoom limité (5–7) et
+  progression, arrivée estimée). Le popup du camion permet aussi de
+  l’**envoyer au garage** : la liste est triée par distance, le plus proche
+  est mis en avant avec la durée et le coût du convoyage. Zoom limité (5–7) et
   déplacement borné au continent avec 2° de marge. Les packs PMTiles locaux
   restent dans le projet : la constante `USE_VECTOR_MAP` de `map.js` permet de
   rebasculer sur le rendu vectoriel hors ligne. Attribution :

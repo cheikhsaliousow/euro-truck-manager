@@ -23,7 +23,7 @@ import {
 import { focusCity, focusMission, invalidateMap, renderSiteMarkers, updateTruckPosition } from './map.js';
 import { loadRoute } from './routing.js';
 import { markNotificationsRead, closeModal, openModal, confirmAction, notify, toast } from './feedback.js';
-import { buyVehicle, selectVehicle, sellVehicle, saleValue, maintenanceCost, maintenanceDueKm, serviceVehicle, sendTruckToSite, useSite, attachTrailer, detachTrailer, sellTrailer } from './fleet.js';
+import { buyVehicle, selectVehicle, sellVehicle, saleValue, maintenanceCost, maintenanceDueKm, serviceVehicle, sendTruckToSite, useSite, garageChoicesForTruck, attachTrailer, detachTrailer, sellTrailer } from './fleet.js';
 import { saveNow, resetGame, loadGame } from './persistence.js';
 import { settings, setSetting, resetSettings } from './settings.js';
 import { BANKS, takeLoan, repayLoan, quote } from './bank.js';
@@ -1739,9 +1739,58 @@ function previewLoan() {
   box.innerHTML = `Échéance <b class="text-slate-900">${formatMoney(offer.daily)}/jour</b> · coût total <b class="text-slate-900">${formatMoney(offer.total)}</b> · intérêts ${formatMoney(offer.interest)}`;
 }
 
+function openGarageChooser(truckId) {
+  const truck = (S.fleet || []).find(item => item.id === truckId);
+  if (!truck) return;
+  if (missionForTruck(truck.id) || truck.transfer || truck.status === 'maintenance') {
+    toast('Terminez la mission ou le convoyage avant d’envoyer ce camion au garage.', {
+      icon: 'wrench', tone: 'amber'
+    });
+    return;
+  }
+  const options = garageChoicesForTruck(truck.id, 6);
+  if (!options.length) {
+    toast('Aucun garage disponible pour ce camion.', { icon: 'map', tone: 'amber' });
+    return;
+  }
+  const revision = options[0].revisionCost;
+  const rows = options.map((option, index) => {
+    const detail = option.local
+      ? 'Sur place'
+      : `${formatKm(Math.round(option.distanceKm))} · ${formatDuration(option.travelMin)} · ${formatMoney(option.travelCost)}`;
+    return `
+      <button type="button" class="site-action ${index === 0 ? 'site-action--local' : ''}" data-action="truck-garage-send" data-truck="${truck.id}" data-site="${option.site.id}">
+        <span class="site-marker-inline site-marker-inline--garage">${icon('wrench', 'w-3.5 h-3.5')}</span>
+        <span class="min-w-0 flex-1 text-left">
+          <b class="block text-[10px] font-semibold text-slate-900 truncate">${esc(option.site.name)}</b>
+          <span class="block text-[8.5px] text-slate-500">${esc(option.site.city)} · ${detail}${index === 0 ? ' · Le plus proche' : ''}</span>
+        </span>
+        <span class="site-action__cta">${option.local ? 'Réviser' : 'Envoyer'}</span>
+      </button>`;
+  }).join('');
+  openModal({
+    title: 'Envoyer au garage',
+    sub: `${truck.brand} ${truck.model}${truck.plate ? ` · ${truck.plate}` : ''} · ${truck.city} · révision ${formatMoney(revision)}`,
+    body: `<div class="space-y-1.5">${rows}</div>`,
+    actions: [{ label: 'Annuler', className: 'btn-light' }]
+  });
+}
+
 const ACTIONS = {
   'map-zoom-in': () => { if (S.map) S.map.zoomIn(); },
   'map-zoom-out': () => { if (S.map) S.map.zoomOut(); },
+  'truck-garage-open': (el) => {
+    if (S.map) S.map.closePopup();
+    openGarageChooser(el.dataset.truck);
+    renderIcons();
+  },
+  'truck-garage-send': (el) => {
+    if (sendTruckToSite(el.dataset.truck, el.dataset.site)) {
+      closeModal();
+      if (S.map) S.map.closePopup();
+    }
+    renderIcons();
+  },
   'site-send': (el) => {
     if (sendTruckToSite(el.dataset.truck, el.dataset.site) && S.map) S.map.closePopup();
     renderIcons();

@@ -368,6 +368,41 @@ export function sendTruckToSite(truckId, siteId) {
   return true;
 }
 
+/* Liste les garages les plus proches d'un camion, avec le coût et la durée
+   du convoyage. Sert au sélecteur « Envoyer au garage » du marqueur. */
+export function garageChoicesForTruck(truckId, limit = 6) {
+  ensureSites();
+  const truck = (S.fleet || []).find(item => item.id === truckId);
+  if (!truck) return [];
+  const continent = (S.company && S.company.continent) || 'europe';
+  const cities = citiesOf(continent);
+  const from = cities.find(city => city.name === truck.city);
+  if (!from) return [];
+  const speed = Math.max(45, Number(truck.speedKmh) || 80);
+  const energyPrice = (Number(truck.energyPrice) || ECONOMY.fuelPrice)
+    * (truck.energy === 'electric' ? 1 : fuelIndex());
+  const revisionCost = maintenanceCost(truck);
+
+  return (S.sites || [])
+    .filter(site => site.kind === 'garage')
+    .map(site => {
+      const local = site.city === truck.city;
+      if (local) {
+        return { site, local: true, distanceKm: 0, travelMin: 0, travelCost: 0, revisionCost };
+      }
+      const to = cities.find(city => city.name === site.city);
+      if (!to) return null;
+      const distanceKm = Math.max(1, haversine(from.coords, to.coords) * 1.18);
+      const travelMin = Math.max(15, (distanceKm / speed) * 60 + 10);
+      const fuelLiters = (distanceKm * (Number(truck.lPer100) || 25)) / 100;
+      const travelCost = Math.max(1, Math.round(fuelLiters * energyPrice));
+      return { site, local: false, distanceKm, travelMin, travelCost, revisionCost };
+    })
+    .filter(Boolean)
+    .sort((a, b) => a.distanceKm - b.distanceKm)
+    .slice(0, limit);
+}
+
 /* Utilise un site quand le camion est déjà sur place. */
 export function useSite(truckId, siteId) {
   ensureSites();
