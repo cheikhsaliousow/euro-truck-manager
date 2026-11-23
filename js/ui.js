@@ -1779,6 +1779,17 @@ function openGarageChooser(truckId) {
 const ACTIONS = {
   'map-zoom-in': () => { if (S.map) S.map.zoomIn(); },
   'map-zoom-out': () => { if (S.map) S.map.zoomOut(); },
+  'site-tab': (el) => {
+    const root = el.closest('.site-popup');
+    if (!root) return;
+    const tab = el.dataset.tab;
+    root.querySelectorAll('[data-action="site-tab"]').forEach(button => {
+      button.classList.toggle('is-active', button.dataset.tab === tab);
+    });
+    root.querySelectorAll('[data-site-pane]').forEach(pane => {
+      pane.classList.toggle('hidden', pane.dataset.sitePane !== tab);
+    });
+  },
   'truck-garage-open': (el) => {
     if (S.map) S.map.closePopup();
     openGarageChooser(el.dataset.truck);

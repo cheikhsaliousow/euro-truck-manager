@@ -206,10 +206,11 @@ python -m http.server 8080
 - **Stations et garages sur la carte** : le réseau est sélectionné pour être
   dense sans surcharge. Les stations sont espacées d’environ **150 km** et
   les garages d’environ **210 km**, avec les capitales, le siège et les
-  agences toujours inclus. Chaque **station** et chaque **garage** possède son
-  propre marqueur sur la carte. Quand les deux sont dans la même ville, ils
-  sont légèrement décalés pour rester cliquables séparément, et le popup
-  n’affiche que le site choisi.
+  agences toujours inclus. Une **seule icône par ville** regroupe la station
+  et son **atelier intégré** ; un petit badge d’atelier signale les villes
+  équipées d’un garage. Le popup s’ouvre sur la station, et l’onglet
+  **Atelier intégré** donne accès à la révision sans empiler deux fiches
+  complètes.
   Les marques partenaires couvrent cinq réseaux par type :
   **National Fuel**, **NordEst Stations**, **SudOuest Énergie**,
   **Alpine Diesel** et **Europa Petrol** pour les stations ; **Ateliers Nova**,

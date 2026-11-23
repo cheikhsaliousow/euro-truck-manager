@@ -1440,8 +1440,21 @@ body[data-background="mail"] #appBackground::after {
 .site-popup__brand .city-popup__name { line-height: 1.15; }
 .site-popup__brand .city-popup__region { margin-top: 1px; }
 
-/* Marqueur par site : station et garage séparés, décalés si même ville. */
+/* Marqueur par ville : station avec atelier intégré */
 .site-marker { position: relative; }
+.site-marker__badge {
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+  width: 12px;
+  height: 12px;
+  border-radius: 4px;
+  display: grid;
+  place-items: center;
+  border: 1.5px solid #ffffff;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, .25);
+}
+.site-marker__badge svg { width: 8px; height: 8px; }
 
 /* Popup station / garage : fiche compacte */
 .site-popup { width: 220px; max-height: 300px; overflow-y: auto; }
@@ -1456,6 +1469,28 @@ body[data-background="mail"] #appBackground::after {
   font-size: 16px;
   line-height: 18px;
 }
+.site-tabs {
+  display: flex;
+  gap: 3px;
+  margin: 0 0 5px;
+}
+.site-tab {
+  flex: 1;
+  padding: 3px 5px;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  background: #ffffff;
+  color: #64748b;
+  font-size: 8px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.site-tab.is-active {
+  border-color: #0f172a;
+  background: #0f172a;
+  color: #ffffff;
+}
+.site-pane.hidden { display: none; }
 .site-popup__city {
   display: flex;
   align-items: center;
