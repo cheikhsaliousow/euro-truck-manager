@@ -382,13 +382,19 @@ export function garageChoicesForTruck(truckId, limit = 6) {
   const energyPrice = (Number(truck.energyPrice) || ECONOMY.fuelPrice)
     * (truck.energy === 'electric' ? 1 : fuelIndex());
   const revisionCost = maintenanceCost(truck);
+  const stationByCity = new Map(
+    (S.sites || [])
+      .filter(site => site.kind === 'station')
+      .map(site => [site.city, site])
+  );
 
   return (S.sites || [])
     .filter(site => site.kind === 'garage')
     .map(site => {
+      const station = stationByCity.get(site.city) || null;
       const local = site.city === truck.city;
       if (local) {
-        return { site, local: true, distanceKm: 0, travelMin: 0, travelCost: 0, revisionCost };
+        return { site, station, local: true, distanceKm: 0, travelMin: 0, travelCost: 0, revisionCost };
       }
       const to = cities.find(city => city.name === site.city);
       if (!to) return null;
@@ -396,7 +402,7 @@ export function garageChoicesForTruck(truckId, limit = 6) {
       const travelMin = Math.max(15, (distanceKm / speed) * 60 + 10);
       const fuelLiters = (distanceKm * (Number(truck.lPer100) || 25)) / 100;
       const travelCost = Math.max(1, Math.round(fuelLiters * energyPrice));
-      return { site, local: false, distanceKm, travelMin, travelCost, revisionCost };
+      return { site, station, local: false, distanceKm, travelMin, travelCost, revisionCost };
     })
     .filter(Boolean)
     .sort((a, b) => a.distanceKm - b.distanceKm)

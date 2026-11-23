@@ -729,8 +729,8 @@ function truckPopup(truck) {
         <button type="button" class="site-action site-action--local mt-2" data-action="truck-garage-open" data-truck="${truck.id}">
           <span class="site-marker-inline site-marker-inline--garage">${GARAGE_SVG}</span>
           <span class="min-w-0 flex-1 text-left">
-            <b class="block text-[10px] font-semibold text-slate-900">Envoyer au garage</b>
-            <span class="block text-[8.5px] text-slate-500">Choisir le garage le plus proche</span>
+            <b class="block text-[10px] font-semibold text-slate-900">Envoyer en maintenance</b>
+            <span class="block text-[8.5px] text-slate-500">Choisir une station avec atelier</span>
           </span>
           <span class="site-action__cta">Choisir</span>
         </button>` : ''}

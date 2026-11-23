@@ -1135,7 +1135,7 @@ export function renderFleetMaintenance() {
     <div class="panel overflow-hidden">
       <div class="panel-head">
         <p class="panel-title">Entretien de la flotte</p>
-        <p class="panel-sub">Révision selon le kilométrage de chaque modèle</p>
+        <p class="panel-sub">État de la flotte · révisions des camions depuis la carte</p>
       </div>
       ${[...S.fleet, ...(S.trailers || [])].map(vehicle => {
         const due = maintenanceDueKm(vehicle);
@@ -1144,7 +1144,7 @@ export function renderFleetMaintenance() {
         const overdue = due <= 0;
         const atGarage = ((S.company && S.company.hubs) || []).includes(vehicle.city)
           || hasGarageIn(vehicle.city);
-        const button = S.money >= cost && atGarage;
+        const canService = S.money >= cost && atGarage;
         const isTrailer = familyOf(vehicle) === 'remorque';
         return `
           <div class="fleet-maintenance-row">
@@ -1167,11 +1167,13 @@ export function renderFleetMaintenance() {
             </div>
             <div class="text-right shrink-0">
               <p class="text-[12px] font-bold text-slate-900 tabular-nums">${formatMoney(cost)}</p>
-              <button type="button" data-action="fleet-service" data-id="${vehicle.id}" ${atGarage ? '' : 'disabled'}
-                class="mt-1.5 rounded-md px-2.5 py-1 text-[10px] font-semibold transition ${button ? 'bg-slate-900 text-white hover:bg-slate-800' : 'bg-slate-100 text-slate-400 cursor-not-allowed'}">
-                ${atGarage ? 'Réviser' : 'Garage sur la carte'}
-              </button>
-              ${atGarage ? '' : `<p class="text-[8px] text-slate-400 mt-1">${esc(vehicle.city || '')}</p>`}
+              ${isTrailer ? `
+                <button type="button" data-action="fleet-service" data-id="${vehicle.id}" ${atGarage ? '' : 'disabled'}
+                  class="mt-1.5 rounded-md px-2.5 py-1 text-[10px] font-semibold transition ${canService ? 'bg-slate-900 text-white hover:bg-slate-800' : 'bg-slate-100 text-slate-400 cursor-not-allowed'}">
+                  ${atGarage ? 'Réviser la remorque' : 'Garage sur la carte'}
+                </button>
+                ${atGarage ? '' : `<p class="text-[8px] text-slate-400 mt-1">${esc(vehicle.city || '')}</p>`}`
+              : `<p class="text-[8px] text-slate-400 mt-1 max-w-[110px]">Sur la carte : cliquez sur le camion.</p>`}
             </div>
           </div>`;
       }).join('')}
@@ -1743,14 +1745,14 @@ function openGarageChooser(truckId) {
   const truck = (S.fleet || []).find(item => item.id === truckId);
   if (!truck) return;
   if (missionForTruck(truck.id) || truck.transfer || truck.status === 'maintenance') {
-    toast('Terminez la mission ou le convoyage avant d’envoyer ce camion au garage.', {
+    toast('Terminez la mission ou le convoyage avant d’envoyer ce camion en maintenance.', {
       icon: 'wrench', tone: 'amber'
     });
     return;
   }
   const options = garageChoicesForTruck(truck.id, 6);
   if (!options.length) {
-    toast('Aucun garage disponible pour ce camion.', { icon: 'map', tone: 'amber' });
+    toast('Aucune station avec atelier disponible pour ce camion.', { icon: 'map', tone: 'amber' });
     return;
   }
   const revision = options[0].revisionCost;
@@ -1758,20 +1760,22 @@ function openGarageChooser(truckId) {
     const detail = option.local
       ? 'Sur place'
       : `${formatKm(Math.round(option.distanceKm))} · ${formatDuration(option.travelMin)} · ${formatMoney(option.travelCost)}`;
+    const title = option.station ? option.station.name : option.site.name;
+    const atelier = option.station ? `${option.site.name} · ` : '';
     return `
       <button type="button" class="site-action ${index === 0 ? 'site-action--local' : ''}" data-action="truck-garage-send" data-truck="${truck.id}" data-site="${option.site.id}">
         <span class="site-marker-inline site-marker-inline--garage">${icon('wrench', 'w-3.5 h-3.5')}</span>
         <span class="min-w-0 flex-1 text-left">
-          <b class="block text-[10px] font-semibold text-slate-900 truncate">${esc(option.site.name)}</b>
-          <span class="block text-[8.5px] text-slate-500">${esc(option.site.city)} · ${detail}${index === 0 ? ' · Le plus proche' : ''}</span>
+          <b class="block text-[10px] font-semibold text-slate-900 truncate">${esc(title)}</b>
+          <span class="block text-[8.5px] text-slate-500">${esc(atelier)}${esc(option.site.city)} · ${detail}${index === 0 ? ' · Le plus proche' : ''}</span>
         </span>
         <span class="site-action__cta">${option.local ? 'Réviser' : 'Envoyer'}</span>
       </button>`;
   }).join('');
   openModal({
-    title: 'Envoyer au garage',
+    title: 'Choisir une station',
     sub: `${truck.brand} ${truck.model}${truck.plate ? ` · ${truck.plate}` : ''} · ${truck.city} · révision ${formatMoney(revision)}`,
-    body: `<div class="space-y-1.5">${rows}</div>`,
+    body: `<div class="space-y-1.5">${rows}</div><p class="text-[9px] text-slate-500 mt-2">Le camion part seul. La révision est payée à l’arrivée, ou immédiatement s’il est déjà sur place.</p>`,
     actions: [{ label: 'Annuler', className: 'btn-light' }]
   });
 }

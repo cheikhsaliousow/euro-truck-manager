@@ -40,8 +40,9 @@ python -m http.server 8080
   **badge rond compact d'Euro Coach** : camion de profil, pastille d'état,
   halo animé en route, survol agrandi, info-bulle et popup (mission,
   progression, arrivée estimée). Le popup du camion permet aussi de
-  l’**envoyer au garage** : la liste est triée par distance, le plus proche
-  est mis en avant avec la durée et le coût du convoyage. Zoom limité (5–7) et
+  l’**envoyer en maintenance** : la liste des stations avec atelier est triée
+  par distance, la plus proche est mise en avant avec la durée et le coût du
+  convoyage. Zoom limité (5–7) et
   déplacement borné au continent avec 2° de marge. Les packs PMTiles locaux
   restent dans le projet : la constante `USE_VECTOR_MAP` de `map.js` permet de
   rebasculer sur le rendu vectoriel hors ligne. Attribution :
@@ -218,8 +219,12 @@ python -m http.server 8080
   **MécanoRoute** pour les garages. Chaque marque garde sa couleur, son icône,
   son nom et **son propre visuel** dans le popup, avec la même organisation
   que les cartes partenaires d’Euro Coach.
-  Les stations indiquent leur prix et le ravitaillement automatique ; le
-  popup des garages permet d’envoyer un camion libre en **révision**. Le
+  Les stations indiquent leur prix et le ravitaillement automatique.
+  L’onglet **Atelier intégré** permet de réviser un camion déjà sur place.
+  Pour envoyer un camion vers une autre station avec atelier, cliquez sur son
+  icône sur la carte : la liste est triée par distance. Le menu **Flotte**
+  affiche l’entretien mais ne lance plus la révision des camions ; les
+  remorques, sans icône sur la carte, restent révisables depuis Flotte. Le
   convoyage coûte du carburant et du temps de jeu. Les dépôts et agences
   restent aussi des ateliers.
 - **Guide intégré** : le menu **Plus → Guide** explique la boucle de jeu, les
