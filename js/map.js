@@ -112,13 +112,15 @@ function haversineKm(a, b) {
 }
 
 function siteIcon(site) {
+  const compact = Number(site.tier) >= 2;
+  const size = compact ? 22 : 26;
   return L.divIcon({
     className: 'site-marker-wrap',
-    html: `<div class="site-marker site-marker--${site.kind}" title="${esc(site.name)}">
+    html: `<div class="site-marker site-marker--${site.kind}${compact ? ' site-marker--compact' : ''}" title="${esc(site.name)}">
       ${site.kind === 'station' ? STATION_SVG : GARAGE_SVG}
     </div>`,
-    iconSize: [26, 26],
-    iconAnchor: [13, 13],
+    iconSize: [size, size],
+    iconAnchor: [size / 2, size / 2],
     popupAnchor: [0, -14]
   });
 }
@@ -194,9 +196,18 @@ function sitePopup(site) {
     </div>`;
 }
 
+export function syncSiteLayers() {
+  if (!S.map || !S.layers.sitesMid) return;
+  const showMid = S.map.getZoom() >= 5.5;
+  if (!S.map.hasLayer(S.layers.sites)) S.layers.sites.addTo(S.map);
+  if (showMid && !S.map.hasLayer(S.layers.sitesMid)) S.layers.sitesMid.addTo(S.map);
+  if (!showMid && S.map.hasLayer(S.layers.sitesMid)) S.map.removeLayer(S.layers.sitesMid);
+}
+
 export function renderSiteMarkers() {
   if (!S.map || !S.layers.sites) return;
   S.layers.sites.clearLayers();
+  if (S.layers.sitesMid) S.layers.sitesMid.clearLayers();
   const sites = ensureSites();
   for (const site of sites) {
     const marker = L.marker(site.coords, {
@@ -206,13 +217,17 @@ export function renderSiteMarkers() {
       title: site.name
     });
     marker._siteId = site.id;
+    const layer = Number(site.tier) <= 1 || !S.layers.sitesMid
+      ? S.layers.sites
+      : S.layers.sitesMid;
     marker
       .bindPopup(() => sitePopup(site))
       .bindTooltip(`${site.name} · ${site.city}`, {
         direction: 'top', offset: [0, -14], className: 'site-tooltip', opacity: 1
       })
-      .addTo(S.layers.sites);
+      .addTo(layer);
   }
+  syncSiteLayers();
 }
 
 /* Relie chaque ville à ses deux voisines les plus proches.
@@ -411,6 +426,7 @@ export function initMap() {
   S.layers.citiesOther = L.layerGroup().addTo(S.map);
   S.layers.route = L.layerGroup().addTo(S.map);
   S.layers.sites = L.layerGroup().addTo(S.map);
+  S.layers.sitesMid = L.layerGroup();
 
   S.cityMarkers.clear();
   CONTINENTS.forEach(other => {
@@ -454,6 +470,7 @@ export function initMap() {
     if (!withMid && S.map.hasLayer(S.layers.cities)) S.map.removeLayer(S.layers.cities);
     if (withSecondary && !S.map.hasLayer(S.layers.citiesSecondary)) S.layers.citiesSecondary.addTo(S.map);
     if (!withSecondary && S.map.hasLayer(S.layers.citiesSecondary)) S.map.removeLayer(S.layers.citiesSecondary);
+    syncSiteLayers();
   };
   S.map.on('zoomend', syncCityLayers);
   syncCityLayers();

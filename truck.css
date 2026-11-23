@@ -1411,3 +1411,11 @@ body[data-background="mail"] #appBackground::after {
 }
 .site-marker-inline--station { color: #047857; background: #ecfdf5; border: 1px solid #a7f3d0; }
 .site-marker-inline--garage { color: #1d4ed8; background: #eff6ff; border: 1px solid #bfdbfe; }
+
+/* Sites secondaires plus compacts pour éviter la surcharge de la carte */
+.site-marker--compact {
+  width: 22px;
+  height: 22px;
+  border-radius: 8px;
+}
+.site-marker--compact svg { width: 13px; height: 13px; }

@@ -460,6 +460,7 @@ function createCompany() {
   S.market = createMarket();
   S.sites = [];
   S.sitesContinent = null;
+  S.sitesVersion = 0;
   ensureSites(true);
   S.coins = 10;
   S.coinsEarned = 0;

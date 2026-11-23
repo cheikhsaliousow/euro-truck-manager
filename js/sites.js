@@ -9,6 +9,8 @@ import { S } from './store.js';
 import { citiesOf } from './continents.js';
 import { fuelPriceFor } from './market.js';
 
+export const SITES_VERSION = 2;
+
 const STATION_BRANDS = [
   'TotalEnergies', 'Shell', 'Esso', 'BP', 'Q8', 'Avia', 'Repsol',
   'Eni', 'Circle K', 'OMV', 'Jet', 'Gulf'
@@ -45,6 +47,12 @@ function offsetCoords(coords, dx, dy) {
   return [coords[0] + dy, coords[1] + dx];
 }
 
+function siteTier(city) {
+  /* Les villes françaises n'ont pas de tier : ce sont de grandes villes,
+     pas des villages. On les traite comme des villes majeures. */
+  return Number(city && city.tier) || 1;
+}
+
 function stationSite(city, continent) {
   const brand = pickBrand(STATION_BRANDS, `${continent}-${city.name}-station`);
   const priceIndex = 0.955 + (hash(`price-${city.name}`) % 90) / 1000;
@@ -57,6 +65,7 @@ function stationSite(city, continent) {
     country: city.country,
     coords: offsetCoords(city.coords, -0.055, 0.055),
     priceIndex,
+    tier: siteTier(city),
     label: 'Station-service'
   };
 }
@@ -71,6 +80,7 @@ function garageSite(city, continent) {
     city: city.name,
     country: city.country,
     coords: offsetCoords(city.coords, 0.055, -0.055),
+    tier: siteTier(city),
     label: 'Garage & atelier'
   };
 }
@@ -87,15 +97,31 @@ export function buildSites(continent = 'europe') {
   const stationCities = new Map();
   const garageCities = new Map();
   for (const [country, list] of byCountry) {
-    const sorted = list.slice().sort((a, b) => (a.tier || 4) - (b.tier || 4));
-    const main = sorted[0];
-    if (main) {
-      stationCities.set(main.name, main);
-      garageCities.set(main.name, main);
+    const sorted = list.slice().sort((a, b) => siteTier(a) - siteTier(b));
+    const major = sorted.filter(city => siteTier(city) <= 1);
+    const medium = sorted.filter(city => siteTier(city) === 2);
+
+    /* Stations : toutes les grandes villes et toutes les villes moyennes.
+       Les petits pays sans ville moyenne reçoivent au moins deux stations. */
+    for (const city of [...major, ...medium]) stationCities.set(city.name, city);
+    if (stationCities.size && [...stationCities.values()].filter(city => city.country === country).length === 0) {
+      const fallback = sorted[0];
+      if (fallback) stationCities.set(fallback.name, fallback);
     }
-    /* Une seconde station dans les pays qui ont un vrai réseau de grandes villes. */
-    const secondary = sorted.filter(city => (city.tier || 4) <= 2)[1];
-    if (secondary && list.length >= 6) stationCities.set(secondary.name, secondary);
+    if ([...stationCities.values()].filter(city => city.country === country).length < 2) {
+      const extra = sorted.find(city => !stationCities.has(city.name));
+      if (extra) stationCities.set(extra.name, extra);
+    }
+
+    /* Garages : toutes les grandes villes, puis une ville moyenne sur deux. */
+    for (const city of major) garageCities.set(city.name, city);
+    medium.forEach((city, index) => {
+      if (index % 2 === 0) garageCities.set(city.name, city);
+    });
+    if ([...garageCities.values()].filter(city => city.country === country).length === 0) {
+      const fallback = sorted[0];
+      if (fallback) garageCities.set(fallback.name, fallback);
+    }
   }
 
   const sites = [];
@@ -112,9 +138,11 @@ export function ensureSites(force = false) {
     || !Array.isArray(S.sites)
     || !S.sites.length
     || S.sitesContinent !== continent
+    || S.sitesVersion !== SITES_VERSION
   ) {
     S.sites = buildSites(continent);
     S.sitesContinent = continent;
+    S.sitesVersion = SITES_VERSION;
   }
 
   /* Chaque dépôt ou agence doit aussi apparaître comme garage sur la carte. */

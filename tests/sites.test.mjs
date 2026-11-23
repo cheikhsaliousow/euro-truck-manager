@@ -13,19 +13,28 @@ import {
   SHIPPERS, SHIPPER_IDS, generateShipperRoster, applyShipperRoster
 } from '../js/shippers.js';
 
-test('chaque pays européen a une station et un garage', () => {
+test('chaque pays européen a plusieurs stations et au moins un garage', () => {
   const sites = buildSites('europe');
-  assert.ok(sites.length > 40);
+  assert.ok(sites.length > 200);
   const stations = sites.filter(site => site.kind === 'station');
   const garages = sites.filter(site => site.kind === 'garage');
-  assert.ok(stations.length >= 30);
-  assert.ok(garages.length >= 30);
+  assert.ok(stations.length >= 120);
+  assert.ok(garages.length >= 90);
   assert.equal(new Set(sites.map(site => site.id)).size, sites.length);
   for (const site of sites) {
     assert.ok(site.city, site.id);
     assert.ok(site.country, site.id);
     assert.ok(Array.isArray(site.coords) && site.coords.length === 2, site.id);
   }
+});
+
+test('les grandes villes françaises ont toutes une station et un garage', () => {
+  const sites = buildSites('europe');
+  const france = sites.filter(site => site.country === 'FR');
+  const stations = france.filter(site => site.kind === 'station');
+  const garages = france.filter(site => site.kind === 'garage');
+  assert.ok(stations.length >= 12, `${stations.length} stations en France`);
+  assert.ok(garages.length >= 12, `${garages.length} garages en France`);
 });
 
 test('le prix d’une station reste proche du marché', () => {

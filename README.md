@@ -190,12 +190,14 @@ python -m http.server 8080
   acheté en route est déjà payé et n’est pas facturé deux fois à la livraison.
   Les arrêts sont contrôlés par `node --test tests/mission-stops.test.mjs`
   (500 simulations aléatoires).
-- **Stations et garages sur la carte** : chaque pays possède une station-service
-  et un garage visibles par une icône. Le popup liste les camions libres et
-  permet de les **envoyer** sur place. Une station fait le plein au prix local ;
-  un garage révise complètement le camion (usure remise à zéro). Le convoyage
-  coûte du carburant et du temps de jeu. Les dépôts et agences restent aussi
-  des ateliers.
+- **Stations et garages sur la carte** : le réseau est dense. Les stations
+  sont présentes dans toutes les grandes villes et toutes les villes moyennes ;
+  les garages dans toutes les grandes villes et une ville moyenne sur deux.
+  Les 12 grandes villes françaises ont chacune une station et un garage.
+  Le popup liste les camions libres et permet de les **envoyer** sur place.
+  Une station fait le plein au prix local ; un garage révise complètement le
+  camion (usure remise à zéro). Le convoyage coûte du carburant et du temps
+  de jeu. Les dépôts et agences restent aussi des ateliers.
 - **Guide intégré** : le menu **Plus → Guide** explique la boucle de jeu, les
   règles des chauffeurs, les retours à vide, la négociation, la fatigue, les
   stations et garages, et la progression des licences.

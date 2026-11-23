@@ -98,6 +98,7 @@ function snapshot() {
     market: S.market,
     sites: S.sites,
     sitesContinent: S.sitesContinent,
+    sitesVersion: S.sitesVersion,
     candidates: S.candidates,
     drivers: S.drivers,
     nextCandidateAt: S.nextCandidateAt,
@@ -268,6 +269,7 @@ export function loadGame(slot = S.activeSaveSlot) {
   S.market = normalizeMarket(saved.market);
   S.sites = Array.isArray(saved.sites) ? saved.sites : [];
   S.sitesContinent = saved.sitesContinent || null;
+  S.sitesVersion = Number(saved.sitesVersion) || 0;
   ensureSites();
   S.mailFolder = 'demandes';
   S.mailCountry = null;

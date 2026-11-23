@@ -68,6 +68,7 @@ export const S = {
   /* Carte et sites */
   sites: [],
   sitesContinent: null,
+  sitesVersion: 0,
   map: null,
   mapReady: false,
   layers: {},
