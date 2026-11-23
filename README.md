@@ -180,7 +180,8 @@ python -m http.server 8080
   retirées automatiquement après un changement de remorque ou de véhicule.
   Règles contrôlées par `node --test tests/cargo.test.mjs`.
 - **Arrêts en cours de mission** : une station ou un garage situé devant le
-  camion peut être programmé depuis l’écran **Missions**. Le camion continue
+  camion, à moins de **20 km de l’itinéraire**, peut être programmé depuis
+  l’écran **Missions**. Le camion continue
   sa route jusqu’au point d’arrêt, rejoint le site (détour si nécessaire),
   fait le plein ou la révision, puis **quitte le site et rejoint le point
   de route le plus proche devant lui**, pour reprendre au plus court vers

@@ -135,6 +135,18 @@ test('un site trop éloigné de l’itinéraire est refusé', () => {
   const mission = makeMission({ total: 100, speed: 60 });
   const far = { id: 'far', name: 'Loin', city: 'X', kind: 'garage', coords: [10, 10] };
   assert.equal(stopPlanForSite(mission, far, 0), null);
+
+  const point = mission.route.coords[20];
+  const close = {
+    id: 'close', name: 'Proche', city: 'X', kind: 'station',
+    coords: [point[0], point[1] + 0.05]
+  };
+  const tooFar = {
+    id: 'too-far', name: 'Trop loin', city: 'X', kind: 'station',
+    coords: [point[0], point[1] + 0.30]
+  };
+  assert.ok(stopPlanForSite(mission, close, 0), 'un site proche doit être accepté');
+  assert.equal(stopPlanForSite(mission, tooFar, 0), null, 'un site à plus de 20 km doit être refusé');
 });
 
 test('annuler un arrêt encore prévu laisse la mission continuer', () => {

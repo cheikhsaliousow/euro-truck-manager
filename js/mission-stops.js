@@ -8,7 +8,9 @@
 
 import { haversine, nearestRoutePoint, pointOnRoute } from './routing.js';
 
-export const MAX_STOP_DETOUR_KM = 60;
+/* Un arrêt ne doit pas transformer la mission en aller-retour absurde :
+   seuls les sites proches de l'itinéraire sont proposés. */
+export const MAX_STOP_DETOUR_KM = 20;
 export const STATION_SERVICE_MINUTES = 10;
 export const GARAGE_SERVICE_MINUTES = 90;
 
@@ -106,10 +108,10 @@ export function stopPlanForSite(mission, site, now = 0) {
   if (!near) return null;
   if (near.km <= currentKm + 1) return null;
   if (near.km >= total - 1) return null;
-  if (near.distanceKm > MAX_STOP_DETOUR_KM) return null;
+  const detourKm = near.distanceKm * 1.2;
+  if (detourKm > MAX_STOP_DETOUR_KM) return null;
 
   const speed = Math.max(30, Number(mission.speedKmh) || 60);
-  const detourKm = near.distanceKm * 1.2;
   const detourMinutes = Math.max(1, Math.round((detourKm / speed) * 60) + 2);
   const serviceMinutes = site.kind === 'garage' ? GARAGE_SERVICE_MINUTES : STATION_SERVICE_MINUTES;
 
