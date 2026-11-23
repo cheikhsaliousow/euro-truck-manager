@@ -657,13 +657,15 @@ function emptyState(iconName, text) {
 }
 
 function missionStopsBlock(mission) {
-  if (!mission || mission.phase !== 'driving') return '';
+  if (!mission) return '';
+  if (mission.phase !== 'driving' && !mission.stop) return '';
   const stop = mission.stop;
   if (stop) {
-    const stateLabel = stop.state === 'pending' ? 'Arrêt prévu'
-      : stop.state === 'detour' ? 'Détour vers le site'
-        : stop.state === 'service' ? 'Service en cours'
-          : 'Départ du site vers la destination';
+    const stateLabel = stop.autoFuel && stop.state === 'pending' ? 'Plein automatique prévu'
+      : stop.state === 'pending' ? 'Arrêt prévu'
+        : stop.state === 'detour' ? 'Détour vers le site'
+          : stop.state === 'service' ? 'Service en cours'
+            : 'Départ du site vers la destination';
     return `
       <div class="mt-4 rounded-xl border border-sky-200 bg-sky-50/60 p-3">
         <div class="flex items-start justify-between gap-2">
@@ -675,7 +677,7 @@ function missionStopsBlock(mission) {
             ${stop.result ? `<p class="text-[9px] font-semibold text-sky-800 mt-1">${esc(stop.result)}</p>` : ''}
             <p class="text-[9px] text-slate-500 mt-1">Après le service, le camion quitte le site et rejoint le point de route le plus proche devant lui, sans revenir au point d’arrêt.</p>
           </div>
-          ${stop.state === 'pending' ? `<button type="button" class="btn-light shrink-0" data-action="mission-stop-cancel" data-id="${mission.id}">Annuler</button>` : ''}
+          ${stop.state === 'pending' && !stop.autoFuel ? `<button type="button" class="btn-light shrink-0" data-action="mission-stop-cancel" data-id="${mission.id}">Annuler</button>` : ''}
         </div>
       </div>`;
   }

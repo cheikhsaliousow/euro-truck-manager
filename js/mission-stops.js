@@ -78,6 +78,9 @@ export function ensureMissionProgress(mission, now = 0) {
   }
   if (!Number.isFinite(Number(mission.delayMinutes))) mission.delayMinutes = 0;
   if (!Number.isFinite(Number(mission.fuelPrepaid))) mission.fuelPrepaid = 0;
+  if (!Number.isFinite(Number(mission.distanceDrivenKm))) {
+    mission.distanceDrivenKm = Number(mission.routeKm) || 0;
+  }
   if (!Array.isArray(mission.stops)) mission.stops = [];
   if (mission.stop && !['pending', 'detour', 'service', 'return'].includes(mission.stop.state)) {
     mission.stop = null;
@@ -224,11 +227,18 @@ export function advanceMissionProgress(mission, now, onService = null) {
         const kmToStop = Math.max(0, Number(stop.km) - mission.routeKm);
         const minutesToStop = (kmToStop / speed) * 60;
         if (minutesToStop > remaining) {
+          const beforeKm = mission.routeKm;
           mission.routeKm = Math.min(total, mission.routeKm + (remaining * speed) / 60);
+          mission.distanceDrivenKm = (Number(mission.distanceDrivenKm) || 0)
+            + Math.max(0, mission.routeKm - beforeKm);
           remaining = 0;
           break;
         }
+        const beforeStopKm = mission.routeKm;
         mission.routeKm = Math.min(total, Number(stop.km));
+        mission.distanceDrivenKm = (Number(mission.distanceDrivenKm) || 0)
+          + Math.max(0, mission.routeKm - beforeStopKm)
+          + Math.max(0, Number(stop.detourKm) || 0);
         cursor += minutesToStop;
         remaining -= minutesToStop;
         const startAt = cursor;
@@ -265,6 +275,8 @@ export function advanceMissionProgress(mission, now, onService = null) {
       if (stop.state === 'service') {
         if (typeof onService === 'function') onService(mission, stop, until);
         stop.state = 'return';
+        mission.distanceDrivenKm = (Number(mission.distanceDrivenKm) || 0)
+          + Math.max(0, Number(stop.connectorKm) || 0);
         result.serviced = true;
         result.changed = true;
         result.events.push({ type: 'stop-serviced', stop: { ...stop } });
@@ -286,11 +298,17 @@ export function advanceMissionProgress(mission, now, onService = null) {
     const kmLeft = Math.max(0, total - mission.routeKm);
     const minutesLeft = (kmLeft / speed) * 60;
     if (minutesLeft > remaining) {
+      const beforeKm = mission.routeKm;
       mission.routeKm = Math.min(total, mission.routeKm + (remaining * speed) / 60);
+      mission.distanceDrivenKm = (Number(mission.distanceDrivenKm) || 0)
+        + Math.max(0, mission.routeKm - beforeKm);
       remaining = 0;
       break;
     }
+    const beforeKm = mission.routeKm;
     mission.routeKm = total;
+    mission.distanceDrivenKm = (Number(mission.distanceDrivenKm) || 0)
+      + Math.max(0, mission.routeKm - beforeKm);
     cursor += minutesLeft;
     remaining = 0;
   }

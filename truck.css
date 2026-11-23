@@ -1483,7 +1483,7 @@ body[data-background="mail"] #appBackground::after {
   overflow: hidden;
   background: #ffffff;
 }
-.site-card__photo { position: relative; height: 78px; background: #e2e8f0; }
+.site-card__photo { position: relative; height: 96px; background: #e2e8f0; }
 .site-card__photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .site-card__brand {
   position: absolute;
@@ -1512,4 +1512,5 @@ body[data-background="mail"] #appBackground::after {
   color: #94a3b8;
 }
 .site-card__name { margin: 1px 0 0; font-size: 11px; font-weight: 700; color: #0f172a; }
+.site-card__tagline { margin: 1px 0 0; font-size: 8.5px; color: #64748b; }
 .site-card__money { flex: none; font-size: 9px; font-weight: 800; color: #0f172a; }

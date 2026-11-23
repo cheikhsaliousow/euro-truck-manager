@@ -181,7 +181,7 @@ function sitePopup(sites) {
     return `
       <div class="site-card">
         <div class="site-card__photo">
-          <img src="${site.kind === 'station' ? 'assets/sites/station.jpg' : 'assets/sites/garage.jpg'}" alt="" decoding="async">
+          <img src="${site.kind === 'station' ? 'assets/sites/station.webp' : 'assets/sites/garage.webp'}" alt="" decoding="async">
           <span class="site-card__brand" style="background:${site.bg};color:${site.color}">
             <span class="site-card__brand-icon">${site.kind === 'station' ? STATION_SVG : GARAGE_SVG}</span>
             ${esc(site.name)}
@@ -192,6 +192,7 @@ function sitePopup(sites) {
             <div class="min-w-0">
               <p class="site-card__kind">${site.kind === 'station' ? 'Station-service' : 'Garage & atelier'} · ${esc(cityName)}</p>
               <p class="site-card__name">${esc(site.name)}</p>
+              ${site.tagline ? `<p class="site-card__tagline">${esc(site.tagline)}</p>` : ''}
             </div>
             <span class="site-card__money">${site.kind === 'station' ? `${price.toFixed(2).replace('.', ',')} €/L` : 'Atelier'}</span>
           </div>

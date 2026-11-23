@@ -13,14 +13,32 @@ export const SITES_VERSION = 4;
 
 /* Mêmes réseaux partenaires qu'Euro Coach. */
 const STATION_BRANDS = [
-  { id: 'nationalfuel', name: 'National Fuel Réseau', color: '#0f766e', bg: '#ecfdf5' },
-  { id: 'nordest', name: 'NordEst Stations', color: '#1d4ed8', bg: '#eff6ff' },
-  { id: 'sudouest', name: 'SudOuest Énergie', color: '#b45309', bg: '#fffbeb' }
+  {
+    id: 'nationalfuel', name: 'National Fuel Réseau', color: '#0f766e', bg: '#ecfdf5',
+    tagline: 'Un tarif stable dans tous les pays'
+  },
+  {
+    id: 'nordest', name: 'NordEst Stations', color: '#1d4ed8', bg: '#eff6ff',
+    tagline: 'Le carburant de votre flotte'
+  },
+  {
+    id: 'sudouest', name: 'SudOuest Énergie', color: '#b45309', bg: '#fffbeb',
+    tagline: 'Le carburant de votre flotte'
+  }
 ];
 const GARAGE_BRANDS = [
-  { id: 'nova', name: 'Ateliers Nova', color: '#047857', bg: '#ecfdf5' },
-  { id: 'gallia', name: 'Centre Technique Gallia', color: '#1d4ed8', bg: '#eff6ff' },
-  { id: 'hexa', name: 'Hexa Maintenance', color: '#b45309', bg: '#fffbeb' }
+  {
+    id: 'nova', name: 'Ateliers Nova', color: '#047857', bg: '#ecfdf5',
+    tagline: 'L’entretien au juste prix'
+  },
+  {
+    id: 'gallia', name: 'Centre Technique Gallia', color: '#1d4ed8', bg: '#eff6ff',
+    tagline: 'Le suivi technique complet'
+  },
+  {
+    id: 'hexa', name: 'Hexa Maintenance', color: '#b45309', bg: '#fffbeb',
+    tagline: 'La maintenance premium, sans compromis'
+  }
 ];
 
 function hash(text) {
@@ -94,6 +112,7 @@ function stationSite(city, continent) {
     name: brand.name,
     brand: brand.name,
     brandId: brand.id,
+    tagline: brand.tagline,
     color: brand.color,
     bg: brand.bg,
     city: city.name,
@@ -113,6 +132,7 @@ function garageSite(city, continent) {
     name: brand.name,
     brand: brand.name,
     brandId: brand.id,
+    tagline: brand.tagline,
     color: brand.color,
     bg: brand.bg,
     city: city.name,

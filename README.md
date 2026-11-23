@@ -179,6 +179,13 @@ python -m http.server 8080
   marchandises conditionnées compatibles. Les offres incompatibles sont
   retirées automatiquement après un changement de remorque ou de véhicule.
   Règles contrôlées par `node --test tests/cargo.test.mjs`.
+- **Carburant façon Euro Coach** : si le niveau est insuffisant pour la
+  mission avec une réserve de 5 %, le camion fait le plein en ville avant
+  le départ. Si la distance dépasse l’autonomie, un ou plusieurs arrêts
+  automatiques sont planifiés aux stations accessibles sur la route.
+  La durée de pompe est de 8 à 20 min selon les litres, au prix de la
+  station. La consommation est déduite progressivement ; il n’y a plus de
+  plein gratuit automatique à l’arrivée.
 - **Arrêts en cours de mission** : une station ou un garage situé devant le
   camion, à moins de **20 km de l’itinéraire**, peut être programmé depuis
   l’écran **Missions**. Le camion continue
@@ -199,7 +206,8 @@ python -m http.server 8080
   **National Fuel Réseau**, **NordEst Stations**, **SudOuest Énergie** pour
   les stations, et **Ateliers Nova**, **Centre Technique Gallia**,
   **Hexa Maintenance** pour les garages. Chaque marque garde sa couleur,
-  son icône et une **photo** dans le popup (station ou atelier).
+  son icône, sa tagline et un visuel dans le popup, avec la même
+  organisation que les cartes partenaires d’Euro Coach.
   Le popup liste les camions libres et permet de les **envoyer** sur place.
   Une station fait le plein au prix local ; un garage révise complètement le
   camion (usure remise à zéro). Le convoyage coûte du carburant et du temps
@@ -270,6 +278,7 @@ assets/vendor/protomaps/  rendu vectoriel protomaps-leaflet
 assets/maps/*.pmtiles  packs vectoriels hors ligne des 5 continents + fond mondial
 assets/products/      icônes des produits (fournies par le propriétaire)
 assets/vehicles/      photos réelles des 66 véhicules
+assets/sites/         visuels station et atelier repris d’Euro Coach
 assets/flags/         drapeaux PNG des 149 pays jouables
 assets/routes/        graphe routier OSM embarqué (hors ligne)
 js/
@@ -336,9 +345,9 @@ tests/
 - Itinéraires : graphe routier OSM embarqué (aucun serveur) ; OSRM public en secours pour les continents sans graphe.
 - Leaflet, Lucide, Tailwind CSS, police Inter.
 - Image de chargement : fournie par le propriétaire du projet.
-- Photo de station (`assets/sites/station.jpg`) : *Desert gas station* par
-  Kaldari, CC0, Wikimedia Commons.
-- Photo d’atelier (`assets/sites/garage.jpg`) : fond de flotte fourni avec
-  le projet.
+- Visuel station (`assets/sites/station.webp`) : fond
+  `bg-planification.webp` fourni avec Euro Coach.
+- Visuel atelier (`assets/sites/garage.webp`) : fond `bg-flotte.webp`
+  fourni avec Euro Coach.
 - Icônes des produits : fournies par le propriétaire du projet.
 - Toutes les entreprises du jeu sont fictives.
