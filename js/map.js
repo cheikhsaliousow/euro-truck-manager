@@ -111,23 +111,19 @@ function haversineKm(a, b) {
   return 2 * R * Math.asin(Math.sqrt(h));
 }
 
-function siteIcon(sites) {
-  const station = sites.find(site => site.kind === 'station') || null;
-  const garage = sites.find(site => site.kind === 'garage') || null;
-  const primary = station || garage;
-  const compact = sites.every(site => Number(site.tier) >= 2);
+function siteIcon(site, offsetX = 0) {
+  const compact = Number(site.tier) >= 2;
   const size = compact ? 22 : 26;
-  const color = primary.color || (station ? '#047857' : '#1d4ed8');
-  const bg = primary.bg || (station ? '#ecfdf5' : '#eff6ff');
-  const title = [station && station.name, garage && garage.name].filter(Boolean).join(' / ');
+  const color = site.color || (site.kind === 'station' ? '#047857' : '#1d4ed8');
+  const bg = site.bg || (site.kind === 'station' ? '#ecfdf5' : '#eff6ff');
+  const title = `${site.city} · ${site.name}`;
   return L.divIcon({
     className: 'site-marker-wrap',
-    html: `<div class="site-marker site-marker--${primary.kind}${compact ? ' site-marker--compact' : ''}" title="${esc(title)}" style="color:${color};background:${bg};border-color:${color}">
-      ${station ? STATION_SVG : GARAGE_SVG}
-      ${station && garage ? `<span class="site-marker__badge" style="background:${garage.bg || '#eff6ff'};color:${garage.color || '#1d4ed8'}">${GARAGE_SVG}</span>` : ''}
+    html: `<div class="site-marker site-marker--${site.kind}${compact ? ' site-marker--compact' : ''}" title="${esc(title)}" style="color:${color};background:${bg};border-color:${color}">
+      ${site.kind === 'station' ? STATION_SVG : GARAGE_SVG}
     </div>`,
     iconSize: [size, size],
-    iconAnchor: [size / 2, size / 2],
+    iconAnchor: [size / 2 + offsetX, size / 2],
     popupAnchor: [0, -size / 2]
   });
 }
@@ -204,8 +200,8 @@ function sitePopup(sites) {
             <span class="site-card__money">${site.kind === 'station' ? `${price.toFixed(2).replace('.', ',')} €/L` : 'Atelier'}</span>
           </div>
           <p class="site-popup__hint">${station
-            ? 'Ravitaillement automatique par les chauffeurs, facturé au prix de la station.'
-            : 'Révision complète sur place ; le coût dépend de l’usure. Les réparations restent manuelles.'}</p>
+            ? 'Ravitaillement automatique par le chauffeur, au prix de la station.'
+            : 'Révision complète sur place ; le coût dépend de l’usure.'}</p>
           ${missionStops.length ? `
             <p class="site-popup__label">Camions en mission</p>
             <div class="site-actions">
@@ -218,9 +214,7 @@ function sitePopup(sites) {
                   <span class="site-action__cta">Programmer</span>
                 </button>`).join('')}
             </div>` : ''}
-          ${station ? `
-            <p class="site-popup__label">Ravitaillement</p>
-            <p class="site-popup__hint">Automatique : le chauffeur s’arrête ici pendant le trajet et gère aussi le plein avant départ. Aucune action manuelle.</p>` : `
+          ${station ? '' : `
             <p class="site-popup__label">Camions libres</p>
             ${here.length ? `<div class="site-actions">${here.slice(0, 4).map(truck => truckButton(truck, true)).join('')}</div>` : ''}
             ${away.length ? `<div class="site-actions">${away.slice(0, 6).map(truck => truckButton(truck, false)).join('')}</div>` : ''}
@@ -248,29 +242,37 @@ export function syncSiteLayers() {
 export function renderSiteMarkers() {
   if (!S.map || !S.layers.sites) return;
   S.layers.sites.clearLayers();
-  const groups = new Map();
-  for (const site of ensureSites()) {
-    if (!groups.has(site.city)) groups.set(site.city, []);
-    groups.get(site.city).push(site);
+  const sites = ensureSites();
+  const cityCounts = new Map();
+  for (const site of sites) {
+    cityCounts.set(site.city, (cityCounts.get(site.city) || 0) + 1);
   }
 
-  for (const [city, list] of groups) {
-    /* Une seule icône par ville : station puis garage dans le popup. */
-    list.sort((a, b) => (a.kind === 'station' ? -1 : 1) - (b.kind === 'station' ? -1 : 1));
-    const primary = list[0];
-    const label = list.map(site => site.kind === 'station' ? 'Station' : 'Garage').join(' + ');
-    const marker = L.marker(primary.coords, {
-      icon: siteIcon(list),
+  for (const site of sites) {
+    /* Chaque station et chaque garage a son propre marqueur. Quand les deux
+       partagent une ville, ils sont décalés de quelques pixels pour rester
+       cliquables séparément. Chaque popup ne montre que le site cliqué. */
+    const sharedCity = (cityCounts.get(site.city) || 0) > 1;
+    const size = Number(site.tier) >= 2 ? 22 : 26;
+    const offsetX = sharedCity
+      ? (site.kind === 'station' ? size / 2 + 2 : -(size / 2 + 2))
+      : 0;
+    const simpleKind = site.kind === 'station' ? 'Station' : 'Garage';
+    const marker = L.marker(site.coords, {
+      icon: siteIcon(site, offsetX),
       zIndexOffset: 900,
       riseOnHover: true,
-      title: `${city} · ${label}`
+      title: `${site.city} · ${simpleKind} · ${site.name}`
     });
-    marker._siteId = primary.id;
-    marker._siteIds = list.map(site => site.id);
+    marker._siteId = site.id;
+    marker._siteIds = [site.id];
     marker
-      .bindPopup(() => sitePopup(list))
-      .bindTooltip(`${city} · ${label}`, {
-        direction: 'top', offset: [0, -16], className: 'site-tooltip', opacity: 1
+      .bindPopup(() => sitePopup([site]))
+      .bindTooltip(`${site.city} · ${site.name}`, {
+        direction: 'top',
+        offset: [-offsetX, -(size / 2 + 3)],
+        className: 'site-tooltip',
+        opacity: 1
       })
       .addTo(S.layers.sites);
   }
