@@ -141,6 +141,13 @@ function idleTrucks() {
   );
 }
 
+function sitePhoto(site) {
+  if (site && site.photo) return site.photo;
+  return site && site.kind === 'station'
+    ? 'assets/sites/station.webp'
+    : 'assets/sites/garage.webp';
+}
+
 function sitePopup(sites) {
   const cityName = sites[0].city;
   const country = sites[0].country;
@@ -181,7 +188,7 @@ function sitePopup(sites) {
     return `
       <div class="site-card">
         <div class="site-card__photo">
-          <img src="${site.kind === 'station' ? 'assets/sites/station.webp' : 'assets/sites/garage.webp'}" alt="" decoding="async">
+          <img src="${esc(sitePhoto(site))}" alt="" decoding="async">
           <span class="site-card__brand" style="background:${site.bg};color:${site.color}">
             <span class="site-card__brand-icon">${site.kind === 'station' ? STATION_SVG : GARAGE_SVG}</span>
             ${esc(site.name)}

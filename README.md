@@ -206,12 +206,13 @@ python -m http.server 8080
   les garages d’environ **210 km**, avec les capitales, le siège et les
   agences toujours inclus. Une seule icône est affichée par ville : elle
   regroupe la station et/ou le garage dans un popup unique.
-  Les marques sont celles des réseaux partenaires d’Euro Coach :
-  **National Fuel Réseau**, **NordEst Stations**, **SudOuest Énergie** pour
-  les stations, et **Ateliers Nova**, **Centre Technique Gallia**,
-  **Hexa Maintenance** pour les garages. Chaque marque garde sa couleur,
-  son icône, sa tagline et un visuel dans le popup, avec la même
-  organisation que les cartes partenaires d’Euro Coach.
+  Les marques partenaires couvrent cinq réseaux par type :
+  **National Fuel**, **NordEst Stations**, **SudOuest Énergie**,
+  **Alpine Diesel** et **Europa Petrol** pour les stations ; **Ateliers Nova**,
+  **Centre Technique Gallia**, **Hexa Maintenance**, **Atelier Boréal** et
+  **MécanoRoute** pour les garages. Chaque marque garde sa couleur, son icône,
+  sa tagline et **son propre visuel** dans le popup, avec la même organisation
+  que les cartes partenaires d’Euro Coach.
   Les stations indiquent leur prix et le ravitaillement automatique ; le
   popup des garages permet d’envoyer un camion libre en **révision**. Le
   convoyage coûte du carburant et du temps de jeu. Les dépôts et agences
@@ -282,7 +283,7 @@ assets/vendor/protomaps/  rendu vectoriel protomaps-leaflet
 assets/maps/*.pmtiles  packs vectoriels hors ligne des 5 continents + fond mondial
 assets/products/      icônes des produits (fournies par le propriétaire)
 assets/vehicles/      photos réelles des 66 véhicules
-assets/sites/         visuels station et atelier repris d’Euro Coach
+assets/sites/         visuels des marques de stations et de garages
 assets/flags/         drapeaux PNG des 149 pays jouables
 assets/routes/        graphe routier OSM embarqué (hors ligne)
 js/
@@ -350,9 +351,10 @@ tests/
 - Itinéraires : graphe routier OSM embarqué (aucun serveur) ; OSRM public en secours pour les continents sans graphe.
 - Leaflet, Lucide, Tailwind CSS, police Inter.
 - Image de chargement : fournie par le propriétaire du projet.
-- Visuel station (`assets/sites/station.webp`) : fond
-  `bg-planification.webp` fourni avec Euro Coach.
-- Visuel atelier (`assets/sites/garage.webp`) : fond `bg-flotte.webp`
-  fourni avec Euro Coach.
+- Visuels des stations et garages (`assets/sites/station-*.jpg` et
+  `garage-*.jpg`) : photos fournies par le propriétaire du projet, une par
+  marque partenaire.
+- Visuels de secours (`assets/sites/station.webp` et `garage.webp`) : fonds
+  `bg-planification.webp` et `bg-flotte.webp` fournis avec Euro Coach.
 - Icônes des produits : fournies par le propriétaire du projet.
 - Toutes les entreprises du jeu sont fictives.

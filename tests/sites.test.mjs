@@ -4,6 +4,7 @@
    ============================================================ */
 
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import test from 'node:test';
 
 import { S } from '../js/store.js';
@@ -64,14 +65,25 @@ test('la France garde une couverture correcte', () => {
   assert.ok(garages.length >= 6, `${garages.length} garages en France`);
 });
 
-test('les stations et garages utilisent les réseaux partenaires d’Euro Coach', () => {
+test('les stations et garages utilisent les réseaux partenaires et leurs visuels', () => {
   const sites = buildSites('europe');
   const stations = new Set(sites.filter(site => site.kind === 'station').map(site => site.brand));
   const garages = new Set(sites.filter(site => site.kind === 'garage').map(site => site.brand));
-  assert.deepEqual([...stations].sort(), ['National Fuel Réseau', 'NordEst Stations', 'SudOuest Énergie'].sort());
-  assert.deepEqual([...garages].sort(), ['Ateliers Nova', 'Centre Technique Gallia', 'Hexa Maintenance'].sort());
+  assert.deepEqual(
+    [...stations].sort(),
+    ['Alpine Diesel', 'Europa Petrol', 'National Fuel', 'NordEst Stations', 'SudOuest Énergie'].sort()
+  );
+  assert.deepEqual(
+    [...garages].sort(),
+    ['Atelier Boréal', 'Ateliers Nova', 'Centre Technique Gallia', 'Hexa Maintenance', 'MécanoRoute'].sort()
+  );
   for (const site of sites) {
     assert.ok(site.color && site.bg, site.id);
+    assert.ok(site.photo, `${site.id} sans visuel`);
+    assert.ok(
+      fs.existsSync(new URL(`../${site.photo}`, import.meta.url)),
+      `visuel manquant : ${site.photo}`
+    );
   }
 });
 

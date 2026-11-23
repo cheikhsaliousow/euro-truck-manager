@@ -9,35 +9,61 @@ import { S } from './store.js';
 import { citiesOf } from './continents.js';
 import { fuelPriceFor } from './market.js';
 
-export const SITES_VERSION = 4;
+export const SITES_VERSION = 5;
 
-/* Mêmes réseaux partenaires qu'Euro Coach. */
+/* Réseaux partenaires : chaque marque possède son propre visuel. */
 const STATION_BRANDS = [
   {
-    id: 'nationalfuel', name: 'National Fuel Réseau', color: '#0f766e', bg: '#ecfdf5',
-    tagline: 'Un tarif stable dans tous les pays'
+    id: 'nationalfuel', name: 'National Fuel', color: '#0e7490', bg: '#ecfeff',
+    tagline: 'Un tarif stable dans tous les pays',
+    photo: 'assets/sites/station-national-fuel.jpg'
   },
   {
     id: 'nordest', name: 'NordEst Stations', color: '#1d4ed8', bg: '#eff6ff',
-    tagline: 'Le carburant de votre flotte'
+    tagline: 'Le carburant de votre flotte',
+    photo: 'assets/sites/station-nordest-stations.jpg'
   },
   {
     id: 'sudouest', name: 'SudOuest Énergie', color: '#b45309', bg: '#fffbeb',
-    tagline: 'Le carburant de votre flotte'
+    tagline: 'L’énergie du grand Sud-Ouest',
+    photo: 'assets/sites/station-sudouest-energie.jpg'
+  },
+  {
+    id: 'alpendiesel', name: 'Alpine Diesel', color: '#15803d', bg: '#f0fdf4',
+    tagline: 'La route, sans détour',
+    photo: 'assets/sites/station-alpine-diesel.jpg'
+  },
+  {
+    id: 'europapetrol', name: 'Europa Petrol', color: '#b91c1c', bg: '#fef2f2',
+    tagline: 'Le plein partout en Europe',
+    photo: 'assets/sites/station-europa-petrol.jpg'
   }
 ];
 const GARAGE_BRANDS = [
   {
     id: 'nova', name: 'Ateliers Nova', color: '#047857', bg: '#ecfdf5',
-    tagline: 'L’entretien au juste prix'
+    tagline: 'L’entretien au juste prix',
+    photo: 'assets/sites/garage-ateliers-nova.jpg'
   },
   {
     id: 'gallia', name: 'Centre Technique Gallia', color: '#1d4ed8', bg: '#eff6ff',
-    tagline: 'Le suivi technique complet'
+    tagline: 'Le suivi technique complet',
+    photo: 'assets/sites/garage-centre-technique-gallia.jpg'
   },
   {
     id: 'hexa', name: 'Hexa Maintenance', color: '#b45309', bg: '#fffbeb',
-    tagline: 'La maintenance premium, sans compromis'
+    tagline: 'La maintenance premium, sans compromis',
+    photo: 'assets/sites/garage-hexa-maintenance.jpg'
+  },
+  {
+    id: 'boreal', name: 'Atelier Boréal', color: '#0369a1', bg: '#f0f9ff',
+    tagline: 'La mécanique grand froid',
+    photo: 'assets/sites/garage-atelier-boreal.jpg'
+  },
+  {
+    id: 'mecano', name: 'MécanoRoute', color: '#c2410c', bg: '#fff7ed',
+    tagline: 'La mécanique de la route',
+    photo: 'assets/sites/garage-mecano-route.jpg'
   }
 ];
 
@@ -113,6 +139,7 @@ function stationSite(city, continent) {
     brand: brand.name,
     brandId: brand.id,
     tagline: brand.tagline,
+    photo: brand.photo,
     color: brand.color,
     bg: brand.bg,
     city: city.name,
@@ -133,6 +160,7 @@ function garageSite(city, continent) {
     brand: brand.name,
     brandId: brand.id,
     tagline: brand.tagline,
+    photo: brand.photo,
     color: brand.color,
     bg: brand.bg,
     city: city.name,
