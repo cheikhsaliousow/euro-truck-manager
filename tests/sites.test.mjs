@@ -37,6 +37,17 @@ test('les grandes villes françaises ont toutes une station et un garage', () =>
   assert.ok(garages.length >= 12, `${garages.length} garages en France`);
 });
 
+test('les stations et garages utilisent les réseaux partenaires d’Euro Coach', () => {
+  const sites = buildSites('europe');
+  const stations = new Set(sites.filter(site => site.kind === 'station').map(site => site.brand));
+  const garages = new Set(sites.filter(site => site.kind === 'garage').map(site => site.brand));
+  assert.deepEqual([...stations].sort(), ['National Fuel Réseau', 'NordEst Stations', 'SudOuest Énergie'].sort());
+  assert.deepEqual([...garages].sort(), ['Ateliers Nova', 'Centre Technique Gallia', 'Hexa Maintenance'].sort());
+  for (const site of sites) {
+    assert.ok(site.color && site.bg, site.id);
+  }
+});
+
 test('le prix d’une station reste proche du marché', () => {
   S.gameMinutes = 0;
   S.market = createMarket();

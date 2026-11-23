@@ -37,7 +37,6 @@ import {
 } from './pages.js';
 import { addTransaction } from './finance.js';
 import { hasGarageIn } from './sites.js';
-import { TRANSPORT_CLASSES, vehicleCapabilities } from './cargo-rules.js';
 
 import { productImage } from './product-images.js';
 import { countryFlagSVG, countryCodeFromName } from './country-flags.js';
@@ -1088,23 +1087,13 @@ function specSheet(vehicle, mode) {
   const capacityRow = vehicle.capacityValue
     ? [['Capacité', `${Number(vehicle.capacityValue).toLocaleString('fr-FR')} ${vehicle.capacityUnit || ''}`.trim()]]
     : [];
-  const capabilitySpec = vehicle.family === 'remorque'
-    ? { family: 'tracteur', trailerType: vehicle.type }
-    : vehicle;
-  const capabilities = vehicle.family === 'tracteur'
-    ? []
-    : vehicleCapabilities(capabilitySpec);
-  const cargoLabel = vehicle.family === 'tracteur'
-    ? 'Selon la remorque attelée'
-    : capabilities.map(code => TRANSPORT_CLASSES[code] || code).join(' · ');
   const rows = [
-    ['Catégorie', (VEHICLE_FAMILIES[family] || VEHICLE_FAMILIES.camionnette).singular],
+    ['Gamme', (VEHICLE_FAMILIES[family] || VEHICLE_FAMILIES.camionnette).singular],
     ['Marque', vehicle.brand],
     ['Pays', `${flagOf(vehicle.country, 11)} ${vehicle.country}`],
     ['Modèle', vehicle.model],
     ['Catégorie', vehicle.class],
     ['Permis requis', isTrailer ? '—' : `${requiredPermit(vehicle)} · ${PERMIT_LABELS[requiredPermit(vehicle)] || ''}`],
-    ['Marchandises', cargoLabel],
     ['Années', vehicle.years],
     ['Longueur', `${vehicle.lengthM.toLocaleString('fr-FR')} m`],
     [family === 'tracteur' ? 'Charge tractée' : 'Charge utile', formatTonnes(vehicle.payloadKg)],

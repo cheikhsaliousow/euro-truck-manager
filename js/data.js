@@ -2025,6 +2025,10 @@ export const PERMIT_CLASS_BY_FAMILY = {
 for (const vehicle of VEHICLES) {
   const permitClass = PERMIT_CLASS_BY_FAMILY[vehicle.family];
   if (permitClass) vehicle.class = permitClass;
+  /* Le libellé technique ne répète plus une ancienne classe incohérente. */
+  vehicle.type = String(vehicle.type || '')
+    .replace(/\s+classe\s+[A-D]\b/gi, '')
+    .trim();
 }
 
 export const CARGO_TYPES = [

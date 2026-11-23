@@ -9,15 +9,18 @@ import { S } from './store.js';
 import { citiesOf } from './continents.js';
 import { fuelPriceFor } from './market.js';
 
-export const SITES_VERSION = 2;
+export const SITES_VERSION = 3;
 
+/* Mêmes réseaux partenaires qu'Euro Coach. */
 const STATION_BRANDS = [
-  'TotalEnergies', 'Shell', 'Esso', 'BP', 'Q8', 'Avia', 'Repsol',
-  'Eni', 'Circle K', 'OMV', 'Jet', 'Gulf'
+  { id: 'nationalfuel', name: 'National Fuel Réseau', color: '#0f766e', bg: '#ecfdf5' },
+  { id: 'nordest', name: 'NordEst Stations', color: '#1d4ed8', bg: '#eff6ff' },
+  { id: 'sudouest', name: 'SudOuest Énergie', color: '#b45309', bg: '#fffbeb' }
 ];
 const GARAGE_BRANDS = [
-  'AD Garage', 'Norauto Pro', 'Feu Vert', 'Midas', 'Point S',
-  'Speedy', 'Euromaster', 'Bosch Service', 'Profil Plus', 'First Stop'
+  { id: 'nova', name: 'Ateliers Nova', color: '#047857', bg: '#ecfdf5' },
+  { id: 'gallia', name: 'Centre Technique Gallia', color: '#1d4ed8', bg: '#eff6ff' },
+  { id: 'hexa', name: 'Hexa Maintenance', color: '#b45309', bg: '#fffbeb' }
 ];
 
 function hash(text) {
@@ -42,11 +45,6 @@ function pickBrand(list, seed) {
   return list[hash(seed) % list.length];
 }
 
-/* Décale légèrement l'icône pour ne pas masquer le point de la ville. */
-function offsetCoords(coords, dx, dy) {
-  return [coords[0] + dy, coords[1] + dx];
-}
-
 function siteTier(city) {
   /* Les villes françaises n'ont pas de tier : ce sont de grandes villes,
      pas des villages. On les traite comme des villes majeures. */
@@ -59,11 +57,14 @@ function stationSite(city, continent) {
   return {
     id: `station_${slug(city.name)}`,
     kind: 'station',
-    name: `Station ${brand}`,
-    brand,
+    name: brand.name,
+    brand: brand.name,
+    brandId: brand.id,
+    color: brand.color,
+    bg: brand.bg,
     city: city.name,
     country: city.country,
-    coords: offsetCoords(city.coords, -0.055, 0.055),
+    coords: city.coords,
     priceIndex,
     tier: siteTier(city),
     label: 'Station-service'
@@ -75,11 +76,14 @@ function garageSite(city, continent) {
   return {
     id: `garage_${slug(city.name)}`,
     kind: 'garage',
-    name: `${brand} · ${city.name}`,
-    brand,
+    name: brand.name,
+    brand: brand.name,
+    brandId: brand.id,
+    color: brand.color,
+    bg: brand.bg,
     city: city.name,
     country: city.country,
-    coords: offsetCoords(city.coords, 0.055, -0.055),
+    coords: city.coords,
     tier: siteTier(city),
     label: 'Garage & atelier'
   };

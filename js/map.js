@@ -114,14 +114,22 @@ function haversineKm(a, b) {
 function siteIcon(site) {
   const compact = Number(site.tier) >= 2;
   const size = compact ? 22 : 26;
+  const station = site.kind === 'station';
+  /* Décalage en pixels : la station est au-dessus/gauche, le garage
+     en dessous/droite, quel que soit le zoom. Les deux ne se masquent
+     plus l'un l'autre. */
+  const iconAnchor = station ? [size + 8, size + 8] : [-8, -8];
+  const popupAnchor = station ? [0, -size] : [0, size];
+  const color = site.color || (station ? '#047857' : '#1d4ed8');
+  const bg = site.bg || (station ? '#ecfdf5' : '#eff6ff');
   return L.divIcon({
     className: 'site-marker-wrap',
-    html: `<div class="site-marker site-marker--${site.kind}${compact ? ' site-marker--compact' : ''}" title="${esc(site.name)}">
-      ${site.kind === 'station' ? STATION_SVG : GARAGE_SVG}
+    html: `<div class="site-marker site-marker--${site.kind}${compact ? ' site-marker--compact' : ''}" title="${esc(site.name)}" style="color:${color};background:${bg};border-color:${color}">
+      ${station ? STATION_SVG : GARAGE_SVG}
     </div>`,
     iconSize: [size, size],
-    iconAnchor: [size / 2, size / 2],
-    popupAnchor: [0, -14]
+    iconAnchor,
+    popupAnchor
   });
 }
 
@@ -169,8 +177,15 @@ function sitePopup(site) {
 
   return `
     <div class="city-popup site-popup">
-      <div class="city-popup__name">${esc(site.name)}</div>
-      <div class="city-popup__region">${site.kind === 'garage' ? 'Garage & atelier' : 'Station-service'} · ${esc(site.city)}</div>
+      <div class="site-popup__brand">
+        <span class="site-popup__brand-icon" style="background:${site.bg || '#f1f5f9'};color:${site.color || '#334155'}">
+          ${site.kind === 'station' ? STATION_SVG : GARAGE_SVG}
+        </span>
+        <span class="min-w-0">
+          <span class="city-popup__name block">${esc(site.name)}</span>
+          <span class="city-popup__region block">${site.kind === 'garage' ? 'Garage & atelier' : 'Station-service'} · ${esc(site.city)}</span>
+        </span>
+      </div>
       <div class="city-popup__country">${countryFlagSVG(site.country, 11)} ${esc(countryName({ country: site.country }) || site.country)}</div>
       ${site.kind === 'station'
         ? `<div class="city-popup__row"><span>Carburant</span><b>${price.toFixed(2).replace('.', ',')} €/L</b></div>

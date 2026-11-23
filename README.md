@@ -194,10 +194,15 @@ python -m http.server 8080
   sont présentes dans toutes les grandes villes et toutes les villes moyennes ;
   les garages dans toutes les grandes villes et une ville moyenne sur deux.
   Les 12 grandes villes françaises ont chacune une station et un garage.
-  Le popup liste les camions libres et permet de les **envoyer** sur place.
-  Une station fait le plein au prix local ; un garage révise complètement le
-  camion (usure remise à zéro). Le convoyage coûte du carburant et du temps
-  de jeu. Les dépôts et agences restent aussi des ateliers.
+  Les marques sont celles des réseaux partenaires d’Euro Coach :
+  **National Fuel Réseau**, **NordEst Stations**, **SudOuest Énergie** pour
+  les stations, et **Ateliers Nova**, **Centre Technique Gallia**,
+  **Hexa Maintenance** pour les garages. Chaque marque garde sa couleur et
+  son icône dans le popup. Le popup liste les camions libres et permet de
+  les **envoyer** sur place. Une station fait le plein au prix local ; un
+  garage révise complètement le camion (usure remise à zéro). Le convoyage
+  coûte du carburant et du temps de jeu. Les dépôts et agences restent aussi
+  des ateliers.
 - **Guide intégré** : le menu **Plus → Guide** explique la boucle de jeu, les
   règles des chauffeurs, les retours à vide, la négociation, la fatigue, les
   stations et garages, et la progression des licences.

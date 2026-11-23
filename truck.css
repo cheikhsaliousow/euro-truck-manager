@@ -1419,3 +1419,23 @@ body[data-background="mail"] #appBackground::after {
   border-radius: 8px;
 }
 .site-marker--compact svg { width: 13px; height: 13px; }
+
+/* En-tête de marque des stations et garages */
+.site-popup__brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 3px;
+}
+.site-popup__brand-icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  display: grid;
+  place-items: center;
+  flex: none;
+  border: 1px solid rgba(15, 23, 42, .08);
+}
+.site-popup__brand-icon svg { width: 17px; height: 17px; }
+.site-popup__brand .city-popup__name { line-height: 1.15; }
+.site-popup__brand .city-popup__region { margin-top: 1px; }
