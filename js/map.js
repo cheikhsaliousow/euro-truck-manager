@@ -111,25 +111,24 @@ function haversineKm(a, b) {
   return 2 * R * Math.asin(Math.sqrt(h));
 }
 
-function siteIcon(site) {
-  const compact = Number(site.tier) >= 2;
+function siteIcon(sites) {
+  const station = sites.find(site => site.kind === 'station') || null;
+  const garage = sites.find(site => site.kind === 'garage') || null;
+  const primary = station || garage;
+  const compact = sites.every(site => Number(site.tier) >= 2);
   const size = compact ? 22 : 26;
-  const station = site.kind === 'station';
-  /* Décalage en pixels : la station est au-dessus/gauche, le garage
-     en dessous/droite, quel que soit le zoom. Les deux ne se masquent
-     plus l'un l'autre. */
-  const iconAnchor = station ? [size + 8, size + 8] : [-8, -8];
-  const popupAnchor = station ? [0, -size] : [0, size];
-  const color = site.color || (station ? '#047857' : '#1d4ed8');
-  const bg = site.bg || (station ? '#ecfdf5' : '#eff6ff');
+  const color = primary.color || (station ? '#047857' : '#1d4ed8');
+  const bg = primary.bg || (station ? '#ecfdf5' : '#eff6ff');
+  const title = [station && station.name, garage && garage.name].filter(Boolean).join(' / ');
   return L.divIcon({
     className: 'site-marker-wrap',
-    html: `<div class="site-marker site-marker--${site.kind}${compact ? ' site-marker--compact' : ''}" title="${esc(site.name)}" style="color:${color};background:${bg};border-color:${color}">
+    html: `<div class="site-marker site-marker--${primary.kind}${compact ? ' site-marker--compact' : ''}" title="${esc(title)}" style="color:${color};background:${bg};border-color:${color}">
       ${station ? STATION_SVG : GARAGE_SVG}
+      ${station && garage ? `<span class="site-marker__badge" style="background:${garage.bg || '#eff6ff'};color:${garage.color || '#1d4ed8'}">${GARAGE_SVG}</span>` : ''}
     </div>`,
     iconSize: [size, size],
-    iconAnchor,
-    popupAnchor
+    iconAnchor: [size / 2, size / 2],
+    popupAnchor: [0, -size / 2]
   });
 }
 
@@ -142,105 +141,127 @@ function idleTrucks() {
   );
 }
 
-function sitePopup(site) {
-  const city = S.continent && S.continent.cities.find(item => item.name === site.city);
+function sitePopup(sites) {
+  const cityName = sites[0].city;
+  const country = sites[0].country;
+  const city = S.continent && S.continent.cities.find(item => item.name === cityName);
   const trucks = idleTrucks();
-  const here = trucks.filter(truck => truck.city === site.city);
-  const away = trucks.filter(truck => truck.city !== site.city);
-  const price = stationFuelPrice(site);
-  const missionStops = (S.missions || [])
-    .map(mission => {
-      if (mission.phase !== 'driving' || mission.stop) return null;
-      const plan = stopPlanForSite(mission, site, S.gameMinutes);
-      if (!plan) return null;
-      const truck = (S.fleet || []).find(item => item.id === mission.truckId);
-      if (!truck) return null;
-      if (site.kind === 'station' && Number(truck.fuelL) >= Number(truck.tankL) * 0.98) return null;
-      return { mission, plan, truck };
-    })
-    .filter(Boolean)
-    .slice(0, 4);
+  const here = trucks.filter(truck => truck.city === cityName);
+  const away = trucks.filter(truck => truck.city !== cityName);
 
-  const truckButton = (truck, local) => {
-    const base = city && S.continent.cities.find(item => item.name === truck.city);
-    const km = base ? Math.round(haversineKm(base.coords, city.coords)) : 0;
-    const label = truck.plate || `${truck.brand} ${truck.model}`;
+  const sections = sites.map(site => {
+    const price = site.kind === 'station' ? stationFuelPrice(site) : 0;
+    const missionStops = (S.missions || [])
+      .map(mission => {
+        if (mission.phase !== 'driving' || mission.stop) return null;
+        const plan = stopPlanForSite(mission, site, S.gameMinutes);
+        if (!plan) return null;
+        const truck = (S.fleet || []).find(item => item.id === mission.truckId);
+        if (!truck) return null;
+        if (site.kind === 'station' && Number(truck.fuelL) >= Number(truck.tankL) * 0.98) return null;
+        return { mission, plan, truck };
+      })
+      .filter(Boolean)
+      .slice(0, 3);
+
+    const truckButton = (truck, local) => {
+      const base = city && S.continent.cities.find(item => item.name === truck.city);
+      const km = base ? Math.round(haversineKm(base.coords, city.coords)) : 0;
+      const label = truck.plate || `${truck.brand} ${truck.model}`;
+      return `
+        <button type="button" class="site-action ${local ? 'site-action--local' : ''}" data-action="${local ? 'site-use' : 'site-send'}" data-site="${site.id}" data-truck="${truck.id}">
+          <span class="min-w-0 flex-1 text-left">
+            <b class="block text-[10px] font-semibold text-slate-900 truncate">${esc(label)}</b>
+            <span class="block text-[8.5px] text-slate-500">${local ? 'Sur place' : `${esc(truck.city)} · ${km.toLocaleString('fr-FR')} km`}</span>
+          </span>
+          <span class="site-action__cta">${local ? (site.kind === 'garage' ? 'Réviser' : 'Faire le plein') : 'Envoyer'}</span>
+        </button>`;
+    };
+
     return `
-      <button type="button" class="site-action ${local ? 'site-action--local' : ''}" data-action="${local ? 'site-use' : 'site-send'}" data-site="${site.id}" data-truck="${truck.id}">
-        <span class="min-w-0 flex-1 text-left">
-          <b class="block text-[10px] font-semibold text-slate-900 truncate">${esc(label)}</b>
-          <span class="block text-[8.5px] text-slate-500">${local ? 'Sur place' : `${esc(truck.city)} · ${km.toLocaleString('fr-FR')} km`}</span>
-        </span>
-        <span class="site-action__cta">${local ? (site.kind === 'garage' ? 'Réviser' : 'Faire le plein') : 'Envoyer'}</span>
-      </button>`;
-  };
+      <div class="site-card">
+        <div class="site-card__photo">
+          <img src="${site.kind === 'station' ? 'assets/sites/station.jpg' : 'assets/sites/garage.jpg'}" alt="" decoding="async">
+          <span class="site-card__brand" style="background:${site.bg};color:${site.color}">
+            <span class="site-card__brand-icon">${site.kind === 'station' ? STATION_SVG : GARAGE_SVG}</span>
+            ${esc(site.name)}
+          </span>
+        </div>
+        <div class="site-card__body">
+          <div class="flex items-start justify-between gap-2">
+            <div class="min-w-0">
+              <p class="site-card__kind">${site.kind === 'station' ? 'Station-service' : 'Garage & atelier'} · ${esc(cityName)}</p>
+              <p class="site-card__name">${esc(site.name)}</p>
+            </div>
+            <span class="site-card__money">${site.kind === 'station' ? `${price.toFixed(2).replace('.', ',')} €/L` : 'Atelier'}</span>
+          </div>
+          <p class="site-popup__hint">${site.kind === 'station'
+            ? 'Le plein est facturé au prix de la station à l’arrivée.'
+            : 'Révision complète sur place ; le coût dépend de l’usure.'}</p>
+          ${missionStops.length ? `
+            <p class="site-popup__label">Camions en mission</p>
+            <div class="site-actions">
+              ${missionStops.map(({ mission, plan, truck }) => `
+                <button type="button" class="site-action site-action--local" data-action="mission-stop-add" data-id="${mission.id}" data-site="${site.id}">
+                  <span class="min-w-0 flex-1 text-left">
+                    <b class="block text-[10px] font-semibold text-slate-900 truncate">${esc(truck.plate || `${truck.brand} ${truck.model}`)}</b>
+                    <span class="block text-[8.5px] text-slate-500">${esc(mission.offer.fromName)} → ${esc(mission.offer.toName)} · arrêt à ${Math.round(plan.kmAhead)} km</span>
+                  </span>
+                  <span class="site-action__cta">Programmer</span>
+                </button>`).join('')}
+            </div>` : ''}
+          <p class="site-popup__label">Camions libres</p>
+          ${here.length ? `<div class="site-actions">${here.slice(0, 4).map(truck => truckButton(truck, true)).join('')}</div>` : ''}
+          ${away.length ? `<div class="site-actions">${away.slice(0, 6).map(truck => truckButton(truck, false)).join('')}</div>` : ''}
+          ${!here.length && !away.length && !missionStops.length ? '<p class="site-popup__hint">Aucun camion libre pour le moment.</p>' : ''}
+        </div>
+      </div>`;
+  }).join('');
 
   return `
     <div class="city-popup site-popup">
-      <div class="site-popup__brand">
-        <span class="site-popup__brand-icon" style="background:${site.bg || '#f1f5f9'};color:${site.color || '#334155'}">
-          ${site.kind === 'station' ? STATION_SVG : GARAGE_SVG}
-        </span>
-        <span class="min-w-0">
-          <span class="city-popup__name block">${esc(site.name)}</span>
-          <span class="city-popup__region block">${site.kind === 'garage' ? 'Garage & atelier' : 'Station-service'} · ${esc(site.city)}</span>
-        </span>
+      <div class="site-popup__city">
+        ${countryFlagSVG(country, 12)}
+        <span>${esc(cityName)}</span>
+        <span class="site-popup__country">${esc(countryName({ country }) || country)}</span>
       </div>
-      <div class="city-popup__country">${countryFlagSVG(site.country, 11)} ${esc(countryName({ country: site.country }) || site.country)}</div>
-      ${site.kind === 'station'
-        ? `<div class="city-popup__row"><span>Carburant</span><b>${price.toFixed(2).replace('.', ',')} €/L</b></div>
-           <p class="site-popup__hint">Le plein est facturé au prix de la station à l’arrivée.</p>`
-        : `<div class="city-popup__row"><span>Révision</span><b>complète sur place</b></div>
-           <p class="site-popup__hint">Le camion est révisé dès son arrivée. Le coût dépend de son usure.</p>`}
-      ${missionStops.length ? `
-        <p class="site-popup__label">Camions en mission</p>
-        <div class="site-actions">
-          ${missionStops.map(({ mission, plan, truck }) => `
-            <button type="button" class="site-action site-action--local" data-action="mission-stop-add" data-id="${mission.id}" data-site="${site.id}">
-              <span class="min-w-0 flex-1 text-left">
-                <b class="block text-[10px] font-semibold text-slate-900 truncate">${esc(truck.plate || `${truck.brand} ${truck.model}`)}</b>
-                <span class="block text-[8.5px] text-slate-500">${esc(mission.offer.fromName)} → ${esc(mission.offer.toName)} · arrêt à ${Math.round(plan.kmAhead)} km</span>
-              </span>
-              <span class="site-action__cta">Programmer</span>
-            </button>`).join('')}
-        </div>` : ''}
-      <p class="site-popup__label">Camions libres</p>
-      ${here.length ? `<div class="site-actions">${here.slice(0, 4).map(truck => truckButton(truck, true)).join('')}</div>` : ''}
-      ${away.length ? `<div class="site-actions">${away.slice(0, 6).map(truck => truckButton(truck, false)).join('')}</div>` : ''}
-      ${!here.length && !away.length && !missionStops.length ? '<p class="site-popup__hint">Aucun camion libre pour le moment.</p>' : ''}
+      ${sections}
     </div>`;
 }
 
 export function syncSiteLayers() {
-  if (!S.map || !S.layers.sitesMid) return;
-  const showMid = S.map.getZoom() >= 5.5;
+  if (!S.map || !S.layers.sites) return;
   if (!S.map.hasLayer(S.layers.sites)) S.layers.sites.addTo(S.map);
-  if (showMid && !S.map.hasLayer(S.layers.sitesMid)) S.layers.sitesMid.addTo(S.map);
-  if (!showMid && S.map.hasLayer(S.layers.sitesMid)) S.map.removeLayer(S.layers.sitesMid);
 }
 
 export function renderSiteMarkers() {
   if (!S.map || !S.layers.sites) return;
   S.layers.sites.clearLayers();
-  if (S.layers.sitesMid) S.layers.sitesMid.clearLayers();
-  const sites = ensureSites();
-  for (const site of sites) {
-    const marker = L.marker(site.coords, {
-      icon: siteIcon(site),
+  const groups = new Map();
+  for (const site of ensureSites()) {
+    if (!groups.has(site.city)) groups.set(site.city, []);
+    groups.get(site.city).push(site);
+  }
+
+  for (const [city, list] of groups) {
+    /* Une seule icône par ville : station puis garage dans le popup. */
+    list.sort((a, b) => (a.kind === 'station' ? -1 : 1) - (b.kind === 'station' ? -1 : 1));
+    const primary = list[0];
+    const label = list.map(site => site.kind === 'station' ? 'Station' : 'Garage').join(' + ');
+    const marker = L.marker(primary.coords, {
+      icon: siteIcon(list),
       zIndexOffset: 900,
       riseOnHover: true,
-      title: site.name
+      title: `${city} · ${label}`
     });
-    marker._siteId = site.id;
-    const layer = Number(site.tier) <= 1 || !S.layers.sitesMid
-      ? S.layers.sites
-      : S.layers.sitesMid;
+    marker._siteId = primary.id;
+    marker._siteIds = list.map(site => site.id);
     marker
-      .bindPopup(() => sitePopup(site))
-      .bindTooltip(`${site.name} · ${site.city}`, {
-        direction: 'top', offset: [0, -14], className: 'site-tooltip', opacity: 1
+      .bindPopup(() => sitePopup(list))
+      .bindTooltip(`${city} · ${label}`, {
+        direction: 'top', offset: [0, -16], className: 'site-tooltip', opacity: 1
       })
-      .addTo(layer);
+      .addTo(S.layers.sites);
   }
   syncSiteLayers();
 }
@@ -441,7 +462,6 @@ export function initMap() {
   S.layers.citiesOther = L.layerGroup().addTo(S.map);
   S.layers.route = L.layerGroup().addTo(S.map);
   S.layers.sites = L.layerGroup().addTo(S.map);
-  S.layers.sitesMid = L.layerGroup();
 
   S.cityMarkers.clear();
   CONTINENTS.forEach(other => {
@@ -485,7 +505,7 @@ export function initMap() {
     if (!withMid && S.map.hasLayer(S.layers.cities)) S.map.removeLayer(S.layers.cities);
     if (withSecondary && !S.map.hasLayer(S.layers.citiesSecondary)) S.layers.citiesSecondary.addTo(S.map);
     if (!withSecondary && S.map.hasLayer(S.layers.citiesSecondary)) S.map.removeLayer(S.layers.citiesSecondary);
-    syncSiteLayers();
+    if (S.layers.sites && !S.map.hasLayer(S.layers.sites)) S.layers.sites.addTo(S.map);
   };
   S.map.on('zoomend', syncCityLayers);
   syncCityLayers();

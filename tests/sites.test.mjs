@@ -13,13 +13,15 @@ import {
   SHIPPERS, SHIPPER_IDS, generateShipperRoster, applyShipperRoster
 } from '../js/shippers.js';
 
-test('chaque pays européen a plusieurs stations et au moins un garage', () => {
+test('le réseau européen reste dense mais raisonnable', () => {
   const sites = buildSites('europe');
-  assert.ok(sites.length > 200);
+  assert.ok(sites.length > 150);
   const stations = sites.filter(site => site.kind === 'station');
   const garages = sites.filter(site => site.kind === 'garage');
-  assert.ok(stations.length >= 120);
-  assert.ok(garages.length >= 90);
+  const cities = new Set(sites.map(site => site.city));
+  assert.ok(stations.length >= 90 && stations.length <= 125, `${stations.length} stations`);
+  assert.ok(garages.length >= 60 && garages.length <= 100, `${garages.length} garages`);
+  assert.ok(cities.size >= 90 && cities.size <= 125, `${cities.size} villes avec site`);
   assert.equal(new Set(sites.map(site => site.id)).size, sites.length);
   for (const site of sites) {
     assert.ok(site.city, site.id);
@@ -28,13 +30,38 @@ test('chaque pays européen a plusieurs stations et au moins un garage', () => {
   }
 });
 
-test('les grandes villes françaises ont toutes une station et un garage', () => {
+test('les stations sont dispersées et évitent les grappes', () => {
+  const sites = buildSites('europe').filter(site => site.kind === 'station');
+  let minimum = Infinity;
+  let pair = null;
+  for (let i = 0; i < sites.length; i += 1) {
+    for (let j = i + 1; j < sites.length; j += 1) {
+      const a = sites[i].coords;
+      const b = sites[j].coords;
+      const R = 6371;
+      const dLat = (b[0] - a[0]) * Math.PI / 180;
+      const dLng = (b[1] - a[1]) * Math.PI / 180;
+      const lat1 = a[0] * Math.PI / 180;
+      const lat2 = b[0] * Math.PI / 180;
+      const h = Math.sin(dLat / 2) ** 2
+        + Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLng / 2) ** 2;
+      const km = 2 * R * Math.asin(Math.sqrt(h));
+      if (km < minimum) {
+        minimum = km;
+        pair = [sites[i].city, sites[j].city];
+      }
+    }
+  }
+  assert.ok(minimum > 50, `stations trop proches : ${pair && pair.join(' / ')} à ${minimum.toFixed(0)} km`);
+});
+
+test('la France garde une couverture correcte', () => {
   const sites = buildSites('europe');
   const france = sites.filter(site => site.country === 'FR');
   const stations = france.filter(site => site.kind === 'station');
   const garages = france.filter(site => site.kind === 'garage');
-  assert.ok(stations.length >= 12, `${stations.length} stations en France`);
-  assert.ok(garages.length >= 12, `${garages.length} garages en France`);
+  assert.ok(stations.length >= 8, `${stations.length} stations en France`);
+  assert.ok(garages.length >= 6, `${garages.length} garages en France`);
 });
 
 test('les stations et garages utilisent les réseaux partenaires d’Euro Coach', () => {

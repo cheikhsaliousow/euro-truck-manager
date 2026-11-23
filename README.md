@@ -190,19 +190,20 @@ python -m http.server 8080
   acheté en route est déjà payé et n’est pas facturé deux fois à la livraison.
   Les arrêts sont contrôlés par `node --test tests/mission-stops.test.mjs`
   (500 simulations aléatoires).
-- **Stations et garages sur la carte** : le réseau est dense. Les stations
-  sont présentes dans toutes les grandes villes et toutes les villes moyennes ;
-  les garages dans toutes les grandes villes et une ville moyenne sur deux.
-  Les 12 grandes villes françaises ont chacune une station et un garage.
+- **Stations et garages sur la carte** : le réseau est sélectionné pour être
+  dense sans surcharge. Les stations sont espacées d’environ **150 km** et
+  les garages d’environ **210 km**, avec les capitales, le siège et les
+  agences toujours inclus. Une seule icône est affichée par ville : elle
+  regroupe la station et/ou le garage dans un popup unique.
   Les marques sont celles des réseaux partenaires d’Euro Coach :
   **National Fuel Réseau**, **NordEst Stations**, **SudOuest Énergie** pour
   les stations, et **Ateliers Nova**, **Centre Technique Gallia**,
-  **Hexa Maintenance** pour les garages. Chaque marque garde sa couleur et
-  son icône dans le popup. Le popup liste les camions libres et permet de
-  les **envoyer** sur place. Une station fait le plein au prix local ; un
-  garage révise complètement le camion (usure remise à zéro). Le convoyage
-  coûte du carburant et du temps de jeu. Les dépôts et agences restent aussi
-  des ateliers.
+  **Hexa Maintenance** pour les garages. Chaque marque garde sa couleur,
+  son icône et une **photo** dans le popup (station ou atelier).
+  Le popup liste les camions libres et permet de les **envoyer** sur place.
+  Une station fait le plein au prix local ; un garage révise complètement le
+  camion (usure remise à zéro). Le convoyage coûte du carburant et du temps
+  de jeu. Les dépôts et agences restent aussi des ateliers.
 - **Guide intégré** : le menu **Plus → Guide** explique la boucle de jeu, les
   règles des chauffeurs, les retours à vide, la négociation, la fatigue, les
   stations et garages, et la progression des licences.
@@ -335,5 +336,9 @@ tests/
 - Itinéraires : graphe routier OSM embarqué (aucun serveur) ; OSRM public en secours pour les continents sans graphe.
 - Leaflet, Lucide, Tailwind CSS, police Inter.
 - Image de chargement : fournie par le propriétaire du projet.
+- Photo de station (`assets/sites/station.jpg`) : *Desert gas station* par
+  Kaldari, CC0, Wikimedia Commons.
+- Photo d’atelier (`assets/sites/garage.jpg`) : fond de flotte fourni avec
+  le projet.
 - Icônes des produits : fournies par le propriétaire du projet.
 - Toutes les entreprises du jeu sont fictives.
