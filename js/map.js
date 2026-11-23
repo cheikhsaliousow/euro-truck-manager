@@ -146,7 +146,6 @@ function sitePhoto(site) {
 
 function sitePopup(sites) {
   const cityName = sites[0].city;
-  const country = sites[0].country;
   const city = S.continent && S.continent.cities.find(item => item.name === cityName);
   const trucks = idleTrucks();
   const here = trucks.filter(truck => truck.city === cityName);
@@ -191,17 +190,10 @@ function sitePopup(sites) {
           </span>
         </div>
         <div class="site-card__body">
-          <div class="flex items-start justify-between gap-2">
-            <div class="min-w-0">
-              <p class="site-card__kind">${site.kind === 'station' ? 'Station-service' : 'Garage & atelier'} · ${esc(cityName)}</p>
-              <p class="site-card__name">${esc(site.name)}</p>
-              ${site.tagline ? `<p class="site-card__tagline">${esc(site.tagline)}</p>` : ''}
-            </div>
+          <div class="flex items-center justify-between gap-2">
+            <p class="site-card__kind">${site.kind === 'station' ? 'Station-service' : 'Garage & atelier'} · ${esc(cityName)}</p>
             <span class="site-card__money">${site.kind === 'station' ? `${price.toFixed(2).replace('.', ',')} €/L` : 'Atelier'}</span>
           </div>
-          <p class="site-popup__hint">${station
-            ? 'Ravitaillement automatique par le chauffeur, au prix de la station.'
-            : 'Révision complète sur place ; le coût dépend de l’usure.'}</p>
           ${missionStops.length ? `
             <p class="site-popup__label">Camions en mission</p>
             <div class="site-actions">
@@ -218,20 +210,12 @@ function sitePopup(sites) {
             <p class="site-popup__label">Camions libres</p>
             ${here.length ? `<div class="site-actions">${here.slice(0, 4).map(truck => truckButton(truck, true)).join('')}</div>` : ''}
             ${away.length ? `<div class="site-actions">${away.slice(0, 6).map(truck => truckButton(truck, false)).join('')}</div>` : ''}
-            ${!here.length && !away.length && !missionStops.length ? '<p class="site-popup__hint">Aucun camion libre pour le moment.</p>' : ''}`}
+            ${!here.length && !away.length && !missionStops.length ? '<p class="site-popup__hint">Aucun camion libre.</p>' : ''}`}
         </div>
       </div>`;
   }).join('');
 
-  return `
-    <div class="city-popup site-popup">
-      <div class="site-popup__city">
-        ${countryFlagSVG(country, 12)}
-        <span>${esc(cityName)}</span>
-        <span class="site-popup__country">${esc(countryName({ country }) || country)}</span>
-      </div>
-      ${sections}
-    </div>`;
+  return `<div class="city-popup site-popup">${sections}</div>`;
 }
 
 export function syncSiteLayers() {
@@ -267,7 +251,12 @@ export function renderSiteMarkers() {
     marker._siteId = site.id;
     marker._siteIds = [site.id];
     marker
-      .bindPopup(() => sitePopup([site]))
+      .bindPopup(() => sitePopup([site]), {
+        className: 'site-popup-wrap',
+        maxWidth: 240,
+        minWidth: 220,
+        autoPanPadding: [18, 18]
+      })
       .bindTooltip(`${site.city} · ${site.name}`, {
         direction: 'top',
         offset: [-offsetX, -(size / 2 + 3)],

@@ -213,7 +213,7 @@ python -m http.server 8080
   **Alpine Diesel** et **Europa Petrol** pour les stations ; **Ateliers Nova**,
   **Centre Technique Gallia**, **Hexa Maintenance**, **Atelier Boréal** et
   **MécanoRoute** pour les garages. Chaque marque garde sa couleur, son icône,
-  sa tagline et **son propre visuel** dans le popup, avec la même organisation
+  son nom et **son propre visuel** dans le popup, avec la même organisation
   que les cartes partenaires d’Euro Coach.
   Les stations indiquent leur prix et le ravitaillement automatique ; le
   popup des garages permet d’envoyer un camion libre en **révision**. Le
