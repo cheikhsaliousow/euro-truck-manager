@@ -329,24 +329,66 @@ export function pointOnRoute(route, km) {
 }
 
 /* Point de l'itinéraire le plus proche d'un lieu (station, garage). */
+const nearestCache = new WeakMap();
 export function nearestRoutePoint(route, coords) {
   if (!route || !Array.isArray(route.coords) || !route.coords.length || !coords) return null;
+  let cache = nearestCache.get(route);
+  if (!cache) {
+    cache = new Map();
+    nearestCache.set(route, cache);
+  }
+  const key = `${coords[0].toFixed(5)},${coords[1].toFixed(5)}`;
+  const cached = cache.get(key);
+  if (cached) return cached;
+
   const cumulative = route.cumulative || cumulativeFrom(route.coords);
+  const points = route.coords;
+  const count = points.length;
   let bestIndex = 0;
   let bestDistance = Infinity;
-  for (let index = 0; index < route.coords.length; index += 1) {
-    const km = haversine(route.coords[index], coords);
+
+  /* Les tracés OSM contiennent des milliers de points. On échantillonne
+     le tracé puis on affine autour des meilleurs points : le résultat
+     reste précis au segment, sans rescanner 7 000 points pour chaque site.
+     On garde plusieurs candidats car un tracé peut passer deux fois près
+     du même lieu. */
+  const step = Math.max(1, Math.floor(count / 420));
+  const top = [];
+  for (let index = 0; index < count; index += step) {
+    const km = haversine(points[index], coords);
     if (km < bestDistance) {
       bestDistance = km;
       bestIndex = index;
     }
+    if (top.length < 4 || km < top[top.length - 1][1]) {
+      let position = top.length;
+      while (position > 0 && top[position - 1][1] > km) position -= 1;
+      top.splice(position, 0, [index, km]);
+      if (top.length > 4) top.pop();
+    }
   }
-  return {
+  if (step > 1) {
+    for (const [sampleIndex] of top) {
+      const from = Math.max(0, sampleIndex - step - 2);
+      const to = Math.min(count - 1, sampleIndex + step + 2);
+      for (let index = from; index <= to; index += 1) {
+        const km = haversine(points[index], coords);
+        if (km < bestDistance) {
+          bestDistance = km;
+          bestIndex = index;
+        }
+      }
+    }
+  }
+
+  const result = {
     index: bestIndex,
     km: cumulative[bestIndex] || 0,
     distanceKm: bestDistance,
-    point: route.coords[bestIndex]
+    point: points[bestIndex]
   };
+  cache.set(key, result);
+  return result;
 }
 
 export function routeProgressKm(route, ratio) {

@@ -179,24 +179,28 @@ python -m http.server 8080
   marchandises conditionnées compatibles. Les offres incompatibles sont
   retirées automatiquement après un changement de remorque ou de véhicule.
   Règles contrôlées par `node --test tests/cargo.test.mjs`.
-- **Carburant façon Euro Coach** : si le niveau est insuffisant pour la
+- **Carburant façon Euro Coach** : le ravitaillement est **automatique**,
+  les chauffeurs s’en occupent seuls. Si le niveau est insuffisant pour la
   mission avec une réserve de 5 %, le camion fait le plein en ville avant
   le départ. Si la distance dépasse l’autonomie, un ou plusieurs arrêts
-  automatiques sont planifiés aux stations accessibles sur la route.
-  La durée de pompe est de 8 à 20 min selon les litres, au prix de la
-  station. La consommation est déduite progressivement ; il n’y a plus de
-  plein gratuit automatique à l’arrivée.
-- **Arrêts en cours de mission** : une station ou un garage situé devant le
-  camion, à moins de **20 km de l’itinéraire**, peut être programmé depuis
-  l’écran **Missions**. Le camion continue
-  sa route jusqu’au point d’arrêt, rejoint le site (détour si nécessaire),
-  fait le plein ou la révision, puis **quitte le site et rejoint le point
-  de route le plus proche devant lui**, pour reprendre au plus court vers
-  la destination. Il ne revient jamais au point d’arrêt et sa progression
-  ne recule pas. Le carburant
-  acheté en route est déjà payé et n’est pas facturé deux fois à la livraison.
-  Les arrêts sont contrôlés par `node --test tests/mission-stops.test.mjs`
-  (500 simulations aléatoires).
+  automatiques sont planifiés aux stations accessibles sur la route, avec
+  un détour élargi à 40 km pour ne jamais tomber en panne. La durée de
+  pompe est de 8 à 20 min selon les litres, au prix de la station. La
+  consommation est déduite progressivement ; il n’y a plus de plein gratuit
+  automatique à l’arrivée. Un chauffeur à l’arrêt refait aussi le plein
+  seul dès que le réservoir passe sous 35 %. En dernier recours, si aucune
+  station n’est accessible, une **assistance routière** ravitaille le
+  camion au prix majoré pour que la mission ne reste jamais bloquée.
+- **Arrêts en cours de mission** : les **réparations restent manuelles**.
+  Un garage situé devant le camion, à moins de **20 km de l’itinéraire**,
+  peut être programmé depuis l’écran **Missions**. Le camion continue
+  sa route jusqu’au point d’arrêt, rejoint le garage (détour si nécessaire),
+  est révisé, puis **quitte le site et rejoint le point de route le plus
+  proche devant lui**, pour reprendre au plus court vers la destination. Il
+  ne revient jamais au point d’arrêt et sa progression ne recule pas. Les
+  stations ne sont plus programmables à la main : le chauffeur gère le
+  carburant tout seul. Les arrêts sont contrôlés par
+  `node --test tests/mission-stops.test.mjs` (500 simulations aléatoires).
 - **Stations et garages sur la carte** : le réseau est sélectionné pour être
   dense sans surcharge. Les stations sont espacées d’environ **150 km** et
   les garages d’environ **210 km**, avec les capitales, le siège et les
@@ -208,10 +212,10 @@ python -m http.server 8080
   **Hexa Maintenance** pour les garages. Chaque marque garde sa couleur,
   son icône, sa tagline et un visuel dans le popup, avec la même
   organisation que les cartes partenaires d’Euro Coach.
-  Le popup liste les camions libres et permet de les **envoyer** sur place.
-  Une station fait le plein au prix local ; un garage révise complètement le
-  camion (usure remise à zéro). Le convoyage coûte du carburant et du temps
-  de jeu. Les dépôts et agences restent aussi des ateliers.
+  Les stations indiquent leur prix et le ravitaillement automatique ; le
+  popup des garages permet d’envoyer un camion libre en **révision**. Le
+  convoyage coûte du carburant et du temps de jeu. Les dépôts et agences
+  restent aussi des ateliers.
 - **Guide intégré** : le menu **Plus → Guide** explique la boucle de jeu, les
   règles des chauffeurs, les retours à vide, la négociation, la fatigue, les
   stations et garages, et la progression des licences.
@@ -321,6 +325,7 @@ tests/
   shippers.test.mjs   cohérence produits ↔ entreprises (node --test)
   cargo.test.mjs      compatibilité produits ↔ véhicules (node --test)
   mission-stops.test.mjs  arrêts en route et reprise sans recul (node --test)
+  routing-nearest.test.mjs  recherche accélérée du point de route le plus proche (node --test)
   sites.test.mjs      stations, garages et noms d’entreprises (node --test)
 ```
 

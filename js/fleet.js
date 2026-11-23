@@ -295,6 +295,12 @@ export function sendTruckToSite(truckId, siteId) {
   const truck = (S.fleet || []).find(item => item.id === truckId);
   const site = siteById(siteId);
   if (!truck || !site) return false;
+  if (site.kind === 'station') {
+    toast('Le ravitaillement est automatique : les chauffeurs gèrent seuls leurs pleins.', {
+      icon: 'fuel', tone: 'amber'
+    });
+    return false;
+  }
   if (truck.city === site.city) return useSite(truckId, siteId);
 
   if (truck.transfer) {
@@ -368,6 +374,12 @@ export function useSite(truckId, siteId) {
   const truck = (S.fleet || []).find(item => item.id === truckId);
   const site = siteById(siteId);
   if (!truck || !site) return false;
+  if (site.kind === 'station') {
+    toast('Le ravitaillement est automatique : les chauffeurs gèrent seuls leurs pleins.', {
+      icon: 'fuel', tone: 'amber'
+    });
+    return false;
+  }
   if (truck.city !== site.city) return sendTruckToSite(truckId, siteId);
   if (truck.transfer || truck.status === 'maintenance') {
     toast('Ce camion est déjà occupé.', { icon: 'truck', tone: 'amber' });
@@ -377,11 +389,44 @@ export function useSite(truckId, siteId) {
     toast('Terminez la mission avant de passer au site.', { icon: 'alert-triangle', tone: 'amber' });
     return false;
   }
-  const done = site.kind === 'garage'
-    ? serviceVehicle(truck.id)
-    : refuelAtStation(truck, site);
+  const done = serviceVehicle(truck.id);
   if (done && typeof S.onChange === 'function') S.onChange();
   return done;
+}
+
+/* Les chauffeurs font le plein tout seuls dès que le réservoir passe
+   sous 35 %, dans la station de leur ville. Aucune action manuelle. */
+export function tickDriverFuel() {
+  let changed = false;
+  for (const truck of S.fleet || []) {
+    if (!truck || truck.transfer) continue;
+    if (['maintenance', 'loading', 'driving'].includes(truck.status)) continue;
+    if (missionForTruck(truck.id)) continue;
+    const driver = (S.drivers || []).find(item => item.tractorId === truck.id);
+    if (!driver || ['resting', 'training'].includes(driver.status)) continue;
+    const tank = Number(truck.tankL) || 0;
+    if (tank <= 0) continue;
+    const fuel = Number(truck.fuelL) || 0;
+    if (fuel >= tank * 0.35) continue;
+    ensureSites();
+    const station = (S.sites || []).find(site =>
+      site.kind === 'station' && site.city === truck.city
+    );
+    if (!station) continue;
+    const electric = truck.energy === 'electric';
+    const price = electric ? (Number(truck.energyPrice) || 0.28) : stationFuelPrice(station);
+    /* Évite les micro-pleins à répétition quand la trésorerie est vide. */
+    if ((Number(S.money) || 0) < price * 5) continue;
+    if (refuelAtStation(truck, station, true)) {
+      notify(
+        'Plein automatique',
+        `${driver.name} a ravitaillé ${truck.brand} ${truck.model} à ${station.name} (${station.city}).`,
+        'fleet'
+      );
+      changed = true;
+    }
+  }
+  return changed;
 }
 
 /* Fait avancer les camions envoyés vers une station ou un garage. */

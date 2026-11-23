@@ -13,7 +13,7 @@ import { updateCandidates, tickDriverPayroll, tickDriverCondition } from './driv
 import { advanceMarket } from './market.js';
 import { notify } from './feedback.js';
 import { invalidateMap, updateTruckPosition } from './map.js';
-import { tickFleetMaintenance, tickTransfers } from './fleet.js';
+import { tickFleetMaintenance, tickTransfers, tickDriverFuel } from './fleet.js';
 
 function boot() {
   initUI();
@@ -44,6 +44,7 @@ function boot() {
     tickDriverCondition();
     tickFleetMaintenance();
     tickTransfers();
+    tickDriverFuel();
     updateLiveUI();
     if ((S.missions || []).some(mission => mission.phase === 'driving')) updateTruckPosition();
     autosave();

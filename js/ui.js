@@ -686,21 +686,21 @@ function missionStopsBlock(mission) {
   return `
     <div class="mt-4 rounded-xl border border-slate-200 p-3">
       <div class="flex items-center justify-between gap-2">
-        <p class="text-[9px] font-bold uppercase tracking-wider text-slate-500">S’arrêter en route</p>
-        <span class="text-[9px] text-slate-400">${proposals.length} site${proposals.length > 1 ? 's' : ''} devant</span>
+        <p class="text-[9px] font-bold uppercase tracking-wider text-slate-500">Révision en route</p>
+        <span class="text-[9px] text-slate-400">${proposals.length} garage${proposals.length > 1 ? 's' : ''} devant</span>
       </div>
-      <p class="text-[9px] text-slate-500 mt-1">Choisissez une station ou un garage devant le camion. Il continuera jusqu’au point prévu, fera le plein ou la révision, puis quittera le site pour rejoindre la route au plus court vers la destination.</p>
+      <p class="text-[9px] text-slate-500 mt-1">Les réparations restent manuelles. Choisissez un garage devant le camion : il continuera jusqu’au point prévu, sera révisé, puis rejoindra la route au plus court vers la destination. Le carburant, lui, est géré automatiquement par le chauffeur.</p>
       ${proposals.length ? `<div class="mt-2 grid grid-cols-1 gap-1.5">
         ${proposals.slice(0, 6).map(plan => `
           <button type="button" class="site-action" data-action="mission-stop-add" data-id="${mission.id}" data-site="${plan.siteId}">
-            <span class="site-marker-inline ${plan.kind === 'garage' ? 'site-marker-inline--garage' : 'site-marker-inline--station'}">${icon(plan.kind === 'garage' ? 'wrench' : 'fuel', 'w-3.5 h-3.5')}</span>
+            <span class="site-marker-inline site-marker-inline--garage">${icon('wrench', 'w-3.5 h-3.5')}</span>
             <span class="min-w-0 flex-1 text-left">
               <b class="block text-[10px] font-semibold text-slate-900 truncate">${esc(plan.siteName)}</b>
               <span class="block text-[8.5px] text-slate-500">${esc(plan.city)} · à ${formatKm(Math.round(plan.kmAhead))} · détour ${formatKm(Math.round(plan.detourKm))} · ${formatDuration(plan.totalMinutes)}</span>
             </span>
             <span class="site-action__cta">Programmer</span>
           </button>`).join('')}
-      </div>` : `<p class="text-[9px] text-slate-400 mt-2">Aucune station ou aucun garage devant le camion sur cet itinéraire.</p>`}
+      </div>` : `<p class="text-[9px] text-slate-400 mt-2">Aucun garage devant le camion sur cet itinéraire.</p>`}
     </div>`;
 }
 

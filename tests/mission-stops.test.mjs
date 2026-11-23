@@ -149,6 +149,24 @@ test('un site trop éloigné de l’itinéraire est refusé', () => {
   assert.equal(stopPlanForSite(mission, tooFar, 0), null, 'un site à plus de 20 km doit être refusé');
 });
 
+test('le plein automatique accepte un détour plus large que la limite manuelle', () => {
+  const mission = makeMission({ total: 200, speed: 70 });
+  const point = mission.route.coords[20];
+  const site = {
+    id: 'station_detour', name: 'Station détour', city: 'X', kind: 'station',
+    coords: [point[0], point[1] + 0.28]
+  };
+  assert.equal(
+    stopPlanForSite(mission, site, 0),
+    null,
+    'le détour par défaut reste limité à 20 km'
+  );
+  const plan = stopPlanForSite(mission, site, 0, 40);
+  assert.ok(plan, 'le détour élargi doit accepter la station');
+  assert.ok(plan.detourKm > 20 && plan.detourKm <= 40);
+  assert.ok(plan.rejoinKm > plan.km, 'la réinsertion doit rester devant l’arrêt');
+});
+
 test('annuler un arrêt encore prévu laisse la mission continuer', () => {
   const mission = makeMission({ total: 80, speed: 60 });
   const site = siteAt(mission.route, 0.5, 'garage');

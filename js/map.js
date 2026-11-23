@@ -151,14 +151,14 @@ function sitePopup(sites) {
 
   const sections = sites.map(site => {
     const price = site.kind === 'station' ? stationFuelPrice(site) : 0;
-    const missionStops = (S.missions || [])
+    const station = site.kind === 'station';
+    const missionStops = station ? [] : (S.missions || [])
       .map(mission => {
         if (mission.phase !== 'driving' || mission.stop) return null;
         const plan = stopPlanForSite(mission, site, S.gameMinutes);
         if (!plan) return null;
         const truck = (S.fleet || []).find(item => item.id === mission.truckId);
         if (!truck) return null;
-        if (site.kind === 'station' && Number(truck.fuelL) >= Number(truck.tankL) * 0.98) return null;
         return { mission, plan, truck };
       })
       .filter(Boolean)
@@ -174,7 +174,7 @@ function sitePopup(sites) {
             <b class="block text-[10px] font-semibold text-slate-900 truncate">${esc(label)}</b>
             <span class="block text-[8.5px] text-slate-500">${local ? 'Sur place' : `${esc(truck.city)} · ${km.toLocaleString('fr-FR')} km`}</span>
           </span>
-          <span class="site-action__cta">${local ? (site.kind === 'garage' ? 'Réviser' : 'Faire le plein') : 'Envoyer'}</span>
+          <span class="site-action__cta">${local ? 'Réviser' : 'Envoyer'}</span>
         </button>`;
     };
 
@@ -196,9 +196,9 @@ function sitePopup(sites) {
             </div>
             <span class="site-card__money">${site.kind === 'station' ? `${price.toFixed(2).replace('.', ',')} €/L` : 'Atelier'}</span>
           </div>
-          <p class="site-popup__hint">${site.kind === 'station'
-            ? 'Le plein est facturé au prix de la station à l’arrivée.'
-            : 'Révision complète sur place ; le coût dépend de l’usure.'}</p>
+          <p class="site-popup__hint">${station
+            ? 'Ravitaillement automatique par les chauffeurs, facturé au prix de la station.'
+            : 'Révision complète sur place ; le coût dépend de l’usure. Les réparations restent manuelles.'}</p>
           ${missionStops.length ? `
             <p class="site-popup__label">Camions en mission</p>
             <div class="site-actions">
@@ -211,10 +211,13 @@ function sitePopup(sites) {
                   <span class="site-action__cta">Programmer</span>
                 </button>`).join('')}
             </div>` : ''}
-          <p class="site-popup__label">Camions libres</p>
-          ${here.length ? `<div class="site-actions">${here.slice(0, 4).map(truck => truckButton(truck, true)).join('')}</div>` : ''}
-          ${away.length ? `<div class="site-actions">${away.slice(0, 6).map(truck => truckButton(truck, false)).join('')}</div>` : ''}
-          ${!here.length && !away.length && !missionStops.length ? '<p class="site-popup__hint">Aucun camion libre pour le moment.</p>' : ''}
+          ${station ? `
+            <p class="site-popup__label">Ravitaillement</p>
+            <p class="site-popup__hint">Automatique : le chauffeur s’arrête ici pendant le trajet et gère aussi le plein avant départ. Aucune action manuelle.</p>` : `
+            <p class="site-popup__label">Camions libres</p>
+            ${here.length ? `<div class="site-actions">${here.slice(0, 4).map(truck => truckButton(truck, true)).join('')}</div>` : ''}
+            ${away.length ? `<div class="site-actions">${away.slice(0, 6).map(truck => truckButton(truck, false)).join('')}</div>` : ''}
+            ${!here.length && !away.length && !missionStops.length ? '<p class="site-popup__hint">Aucun camion libre pour le moment.</p>' : ''}`}
         </div>
       </div>`;
   }).join('');

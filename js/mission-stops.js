@@ -26,16 +26,36 @@ function routeTotal(mission) {
    toujours devant le camion et avant la destination. C'est le chemin
    le plus court pour rejoindre la route principale qui continue vers
    l'arrivée. */
-function shortestRejoin(route, site, fromKm, total) {
+const rejoinCache = new WeakMap();
+function shortestRejoin(route, site, near, total) {
   const coords = route.coords || [];
   const cumulative = route.cumulative || [];
   if (!coords.length) return null;
+  let cache = rejoinCache.get(route);
+  if (!cache) {
+    cache = new Map();
+    rejoinCache.set(route, cache);
+  }
+  const fromKm = Math.max(0, Number(near && near.km) || 0);
+  const key = `${site.coords[0].toFixed(5)},${site.coords[1].toFixed(5)}|${Math.round(fromKm)}|${Math.round(total)}`;
+  const cached = cache.get(key);
+  if (cached) return cached;
+
   const minKm = Math.min(total, fromKm + 1);
   const maxConnectorKm = MAX_STOP_DETOUR_KM * 1.5;
   const keepMainRoute = total - fromKm > 2;
   let best = null;
 
-  for (let index = 0; index < coords.length; index += 1) {
+  /* On cherche la réinsertion dans les 40 km qui suivent l'arrêt :
+     au-delà, le raccordement serait de toute façon hors limite. */
+  const windowKm = minKm + 40;
+  let start = Math.max(0, Number(near && near.index) || 0);
+  let end = start;
+  while (end < coords.length && (Number(cumulative[end]) || 0) < minKm) end += 1;
+  start = end;
+  while (end < coords.length && (Number(cumulative[end]) || 0) <= windowKm) end += 1;
+
+  for (let index = start; index < end; index += 1) {
     const km = Number(cumulative[index]) || 0;
     if (km < minKm) continue;
     if (km > total + 0.001) continue;
@@ -54,6 +74,7 @@ function shortestRejoin(route, site, fromKm, total) {
     const connectorKm = Math.max(0.2, haversine(site.coords, point) * 1.2);
     best = { km, point, connectorKm };
   }
+  cache.set(key, best);
   return best;
 }
 
@@ -101,7 +122,7 @@ export function ensureMissionProgress(mission, now = 0) {
 
 /* Construit un projet d'arrêt pour un site. Renvoie null si le site
    est derrière le camion, trop loin de l'itinéraire ou déjà dépassé. */
-export function stopPlanForSite(mission, site, now = 0) {
+export function stopPlanForSite(mission, site, now = 0, maxDetourKm = MAX_STOP_DETOUR_KM) {
   if (!mission || !mission.route || !site) return null;
   ensureMissionProgress(mission, now);
   if (mission.stop) return null;
@@ -112,7 +133,7 @@ export function stopPlanForSite(mission, site, now = 0) {
   if (near.km <= currentKm + 1) return null;
   if (near.km >= total - 1) return null;
   const detourKm = near.distanceKm * 1.2;
-  if (detourKm > MAX_STOP_DETOUR_KM) return null;
+  if (detourKm > maxDetourKm) return null;
 
   const speed = Math.max(30, Number(mission.speedKmh) || 60);
   const detourMinutes = Math.max(1, Math.round((detourKm / speed) * 60) + 2);
@@ -121,7 +142,7 @@ export function stopPlanForSite(mission, site, now = 0) {
   /* Après le service, le camion ne revient pas au point d'arrêt : il
      rejoint le point de la route qui donne le trajet total le plus court
      vers la destination. */
-  const rejoin = shortestRejoin(mission.route, site, near.km, total);
+  const rejoin = shortestRejoin(mission.route, site, near, total);
   const rejoinKm = rejoin ? rejoin.km : Math.min(total, near.km + 8);
   const connectorKm = rejoin ? rejoin.connectorKm : Math.max(0.2, detourKm);
   const connectorMinutes = Math.max(1, Math.round((connectorKm / speed) * 60) + 2);

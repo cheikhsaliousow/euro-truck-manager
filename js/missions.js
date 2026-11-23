@@ -7,7 +7,7 @@ import { S } from './store.js';
 import { citiesOf } from './continents.js';
 import { CARGO_TYPES, PRODUCTS, ECONOMY, VAN_DISTANCE_BANDS, FOURGON_DISTANCE_BANDS, TRACTOR_DISTANCE_BANDS, BENNE_DISTANCE_BANDS, FRIGO_DISTANCE_BANDS, BETAILLERE_DISTANCE_BANDS, CITERNE_DISTANCE_BANDS, TRUCK_MODEL } from './data.js';
 import { familyOf as productFamilyOf, pickShipperFor, sectorOf } from './shippers.js';
-import { offerDemandMultiplier } from './market.js';
+import { fuelIndex, offerDemandMultiplier } from './market.js';
 import { clientFidelity, recordClientDelivery } from './clients.js';
 import { productFitsVehicle, vehicleRequirementLabel } from './cargo-rules.js';
 import {
@@ -331,6 +331,9 @@ export function missionForTruck(truckId) {
 /* ─────────────── Carburant ─────────────── */
 
 const FUEL_RESERVE_RATIO = 0.05;
+/* Le plein étant automatique, le chauffeur accepte un détour plus large
+   qu'un arrêt demandé à la main pour ne jamais tomber en panne. */
+const AUTO_FUEL_MAX_DETOUR_KM = 40;
 
 function fuelStationMinutes(liters) {
   return Math.max(8, Math.min(20, Math.round(8 + (Number(liters) || 0) * 0.05)));
@@ -361,11 +364,55 @@ function consumeMissionFuel(mission) {
       mission.fuelOutageNotified = true;
       notify(
         'Carburant épuisé',
-        `${truck.brand} ${truck.model} n’a plus de carburant. Le prochain arrêt sera nécessaire.`,
+        `${truck.brand} ${truck.model} n’a plus de carburant. Le chauffeur appelle une assistance.`,
         'alert'
       );
     }
   }
+  /* Secours fiable : si le réservoir est vide et qu'aucune station n'a
+     pu être planifiée, le chauffeur fait appel à une assistance routière
+     plutôt que de rester bloqué. */
+  if (!mission.stop && mission.phase === 'driving'
+    && Number(truck.fuelL) <= 0.01
+    && (Number(mission.routeKm) || 0) < (Number(mission.route.distanceKm) || 0) - 1) {
+    startEmergencyFuelStop(mission, truck);
+  }
+}
+
+/* Arrêt d'urgence synthétique, au point exact où le camion se trouve.
+   Le carburant est facturé plus cher qu'en station, avec un forfait
+   d'intervention, mais la mission ne reste jamais bloquée. */
+function startEmergencyFuelStop(mission, truck) {
+  if (!mission || mission.stop || mission.phase !== 'driving') return false;
+  const km = Math.max(0, Number(mission.routeKm) || 0);
+  const serviceMinutes = 35;
+  const plan = {
+    siteId: 'emergency_fuel',
+    siteName: 'Assistance carburant',
+    city: 'Sur la route',
+    kind: 'station',
+    km,
+    detourKm: 0,
+    detourMinutes: 0,
+    serviceMinutes,
+    rejoinKm: km,
+    connectorKm: 0,
+    connectorMinutes: 0,
+    totalMinutes: serviceMinutes,
+    kmAhead: 0
+  };
+  startStop(mission, plan, S.gameMinutes);
+  if (!mission.stop) return false;
+  mission.stop.emergency = true;
+  mission.stop.autoFuel = true;
+  mission.stop.autoFuelLiters = Number(truck.tankL) || 0;
+  mission.nextFuelCheckAt = 0;
+  notify(
+    'Assistance carburant',
+    `${truck.brand} ${truck.model} est dépanné sur la route. Le plein d’urgence est majoré et immobilise le camion ${serviceMinutes} min.`,
+    'alert'
+  );
+  return true;
 }
 
 /* Reproduit le plein Euro Coach : plein en ville avant départ si le
@@ -389,17 +436,21 @@ function planMissionFuel(mission, truck) {
     const missing = Math.min(tank - (Number(truck.fuelL) || 0), totalNeeded - (Number(truck.fuelL) || 0));
     if (missing > 0.1) {
       const price = energyPriceFor(truck, currentStation);
-      const cost = Math.max(1, Math.round(missing * price));
-      if ((Number(S.money) || 0) >= cost) {
+      const available = Math.max(0, Number(S.money) || 0);
+      /* Si la trésorerie ne couvre pas tout le plein, le chauffeur prend
+         ce qu'il peut : le reste sera complété en route. */
+      const liters = Math.min(missing, available / Math.max(0.01, price));
+      if (liters > 0.5) {
+        const cost = Math.max(1, Math.round(liters * price));
         addTransaction(`Plein avant départ · ${currentStation.name}`, -cost, { icon: 'fuel' });
-        truck.fuelL = clamp((Number(truck.fuelL) || 0) + missing, 0, tank);
+        truck.fuelL = clamp((Number(truck.fuelL) || 0) + liters, 0, tank);
         mission.fuelPrepaid = (Number(mission.fuelPrepaid) || 0) + cost;
-        const minutes = fuelStationMinutes(missing);
+        const minutes = fuelStationMinutes(liters);
         mission.departAt += minutes;
         mission.arriveAt += minutes;
         notify(
           'Plein avant départ',
-          `${truck.brand} ${truck.model} · ${Math.round(missing)} L à ${currentStation.name} (${currentStation.city}) · ${formatMoney(cost)}.`,
+          `${truck.brand} ${truck.model} · ${Math.round(liters)} L à ${currentStation.name} (${currentStation.city}) · ${formatMoney(cost)}.`,
           'fleet'
         );
       }
@@ -415,8 +466,13 @@ function planMissionFuel(mission, truck) {
 /* Planifie un plein automatique sur la portion de route restante.
    Peut être appelé plusieurs fois : après chaque arrêt, on vérifie s'il
    faut un nouveau plein pour terminer la mission. */
-function planRouteFuelStop(mission, truck) {
+function planRouteFuelStop(mission, truck, force = false) {
   if (!mission || !truck || !mission.route || mission.stop) return false;
+  const now = Number(S.gameMinutes) || 0;
+  /* Évite de rescanner tout le réseau à chaque tick : une vérification
+     toutes les 5 minutes de jeu suffit largement à anticiper une panne. */
+  if (!force && Number(mission.nextFuelCheckAt) > now) return false;
+  mission.nextFuelCheckAt = now + 5;
   const tank = Math.max(1, Number(truck.tankL) || 1);
   const perKm = (Number(truck.lPer100) || 25) / 100;
   const reserve = tank * FUEL_RESERVE_RATIO;
@@ -430,10 +486,12 @@ function planRouteFuelStop(mission, truck) {
   const candidates = [];
   for (const site of S.sites || []) {
     if (site.kind !== 'station') continue;
-    const plan = stopPlanForSite(mission, site, S.gameMinutes);
+    const plan = stopPlanForSite(mission, site, S.gameMinutes, AUTO_FUEL_MAX_DETOUR_KM);
     if (!plan) continue;
-    const litersToStop = Math.max(0, plan.km - routeKm) * perKm;
-    if (litersToStop > fuel - reserve) continue;
+    /* Le détour et le raccordement comptent aussi dans le carburant
+       nécessaire pour atteindre la station. */
+    const toStationKm = Math.max(0, plan.km - routeKm) + (Number(plan.detourKm) || 0);
+    if (toStationKm * perKm > fuel - reserve) continue;
     candidates.push({ site, plan });
   }
   candidates.sort((a, b) => b.plan.km - a.plan.km);
@@ -443,15 +501,18 @@ function planRouteFuelStop(mission, truck) {
       mission.fuelNoStopNotified = true;
       notify(
         'Carburant insuffisant',
-        `Aucune station accessible sur la route de ${mission.offer.fromName} → ${mission.offer.toName}.`,
+        `Aucune station accessible sur la route de ${mission.offer.fromName} → ${mission.offer.toName}. Le chauffeur demandera une assistance si nécessaire.`,
         'alert'
       );
     }
+    /* Plus aucune station accessible : le chauffeur anticipe et appelle
+       l'assistance avant de tomber réellement en panne. */
+    if (fuel <= tank * 0.12) startEmergencyFuelStop(mission, truck);
     return false;
   }
 
   const { site, plan } = chosen;
-  const fuelAtStop = Math.max(0, fuel - Math.max(0, plan.km - routeKm) * perKm);
+  const fuelAtStop = Math.max(0, fuel - (Math.max(0, plan.km - routeKm) + (Number(plan.detourKm) || 0)) * perKm);
   const remainingAfter = Math.max(0, mission.route.distanceKm - plan.rejoinKm);
   const target = Math.min(tank, (remainingAfter + (Number(plan.connectorKm) || 0)) * perKm + reserve);
   const liters = Math.max(0.1, target - fuelAtStop);
@@ -477,12 +538,13 @@ export function availableMissionStops(mission = playerMission()) {
   ensureSites();
   const now = S.gameMinutes;
   ensureMissionProgress(mission, now);
-  const truck = (S.fleet || []).find(item => item.id === mission.truckId);
-  const needsFuel = !truck || Number(truck.fuelL) < Number(truck.tankL) * 0.98;
   const plans = [];
   for (const site of S.sites || []) {
+    /* Le carburant est géré automatiquement par le chauffeur. Seuls les
+       garages restent programmables à la main pour les réparations. */
+    if (site.kind !== 'garage') continue;
     const plan = stopPlanForSite(mission, site, now);
-    if (plan && (plan.kind !== 'station' || needsFuel)) plans.push(plan);
+    if (plan) plans.push(plan);
   }
   return plans.sort((a, b) => a.km - b.km).slice(0, 10);
 }
@@ -501,19 +563,20 @@ export function scheduleMissionStop(missionId, siteId) {
   ensureSites();
   const site = siteById(siteId);
   if (!site) return false;
+  if (site.kind === 'station') {
+    toast('Le ravitaillement est automatique : le chauffeur gère seul ses pleins.', {
+      icon: 'fuel', tone: 'amber'
+    });
+    return false;
+  }
   const plan = stopPlanForSite(mission, site, S.gameMinutes);
   if (!plan) {
-    toast('Cette station ou ce garage n’est plus devant le camion.', {
+    toast('Ce garage n’est plus devant le camion.', {
       icon: 'map', tone: 'amber'
     });
     return false;
   }
   const truck = (S.fleet || []).find(item => item.id === mission.truckId);
-  if (plan.kind === 'station' && truck
-    && Number(truck.fuelL) >= Number(truck.tankL) * 0.98) {
-    toast('Le réservoir est déjà plein : arrêt inutile.', { icon: 'fuel', tone: 'amber' });
-    return false;
-  }
 
   startStop(mission, plan, S.gameMinutes);
   notify(
@@ -523,7 +586,7 @@ export function scheduleMissionStop(missionId, siteId) {
   );
   toast(
     `Arrêt prévu à ${plan.siteName} · ${Math.round(plan.kmAhead)} km · reprise plus loin sur la route`,
-    { icon: plan.kind === 'garage' ? 'wrench' : 'fuel', tone: 'blue' }
+    { icon: 'wrench', tone: 'blue' }
   );
   if (typeof S.onChange === 'function') S.onChange();
   return true;
@@ -548,7 +611,38 @@ function applyMissionStopService(mission, stop) {
   const site = siteById(stop.siteId);
   if (!truck) return;
   /* Le carburant consommé jusqu'à l'arrêt est déduit avant le plein. */
-  consumeMissionFuel(mission, stop.km);
+  consumeMissionFuel(mission);
+  /* Après un arrêt, on réévalue tout de suite le carburant restant. */
+  mission.nextFuelCheckAt = 0;
+
+  /* Assistance routière : plein d'urgence au prix majoré, sans station. */
+  if (stop.emergency) {
+    const electric = truck.energy === 'electric';
+    const unit = electric ? 'kWh' : 'L';
+    const basePrice = electric
+      ? (Number(truck.energyPrice) || 0.28)
+      : (Number(ECONOMY.fuelPrice) || 1.78) * fuelIndex();
+    const price = basePrice * 1.35;
+    const tank = Number(truck.tankL) || 0;
+    const missing = Math.max(0, tank - (Number(truck.fuelL) || 0));
+    const callout = 150;
+    const cost = Math.max(1, Math.round(missing * price + callout));
+    addTransaction(
+      `${electric ? 'Recharge' : 'Plein'} d’urgence · assistance routière`,
+      -cost,
+      { icon: electric ? 'battery-charging' : 'fuel' }
+    );
+    truck.fuelL = tank;
+    stop.cost = cost;
+    stop.result = `Assistance · ${Math.round(missing)} ${unit} · ${formatMoney(cost)}`;
+    notify(
+      'Assistance carburant',
+      `${truck.brand} ${truck.model} a été ravitaillé sur la route · ${formatMoney(cost)}. Le camion repart vers la destination.`,
+      'fleet'
+    );
+    return;
+  }
+
   if (!site) {
     stop.result = 'Site introuvable';
     return;
@@ -1138,7 +1232,7 @@ export function completeMission(missionId = null, showSummary = true) {
   }
   const driver = mission.driverId ? (S.drivers || []).find(item => item.id === mission.driverId) : null;
   const trailer = (S.trailers || []).find(item => item.id === mission.trailerId);
-  consumeMissionFuel(mission, mission.route ? mission.route.distanceKm : offer.distanceKm);
+  consumeMissionFuel(mission);
 
   const lateMinutes = Math.max(0, S.gameMinutes - offer.deadlineAt);
   const penaltyRatio = Math.min(ECONOMY.maxLatePenalty, (lateMinutes / 60) * ECONOMY.latePenaltyPerHour);
@@ -1168,8 +1262,8 @@ export function completeMission(missionId = null, showSummary = true) {
   S.coinsEarned = (Number(S.coinsEarned) || 0) + 1;
 
   truck.city = offer.toName;
-  truck.odoKm = (Number(truck.odoKm) || 0) + offer.distanceKm;
-  truck.wear = clamp((Number(truck.wear) || 0) + (offer.distanceKm / 1000) * ECONOMY.wearPer1000Km, 0, 100);
+  truck.odoKm = (Number(truck.odoKm) || 0) + actualKm;
+  truck.wear = clamp((Number(truck.wear) || 0) + (actualKm / 1000) * ECONOMY.wearPer1000Km, 0, 100);
   truck.status = 'idle';
   if (trailer) {
     trailer.city = offer.toName;
