@@ -33,9 +33,9 @@ import { NATIONAL_ZONE, ZONES, canOpenHub, canUnlockZone, reputationOf, zoneById
 import {
   renderMail, renderBank, renderBankSimulator, renderStats, renderObjectivesPage,
   renderAccount, renderRanking, renderSettingsPage, renderShop, renderOperations,
-  renderNetwork, SHOP_PACKS, packModalBody
+  renderNetwork, SHOP_PACKS, packModalBody, findShopOffer
 } from './pages.js';
-import { addTransaction } from './finance.js';
+import { addTransaction, grantShopCash } from './finance.js';
 import { hasGarageIn } from './sites.js';
 
 import { productImage } from './product-images.js';
@@ -1780,6 +1780,67 @@ function buyPack(pack) {
   renderIcons();
 }
 
+function buyShopOffer(kind, id) {
+  const offer = findShopOffer(kind, id);
+  if (!offer) return;
+  /* Brancher ici la validation du reçu App Store / Google Play / Stripe
+     avant de créditer l'offre. */
+  let packs = [];
+  if (kind === 'ultimate') {
+    packs = (offer.packIds || [])
+      .map(packId => SHOP_PACKS.find(pack => pack.id === packId))
+      .filter(Boolean);
+    if (packs.some(pack => S[pack.flag])) {
+      toast('Un pack de cette offre est déjà possédé.', { icon: 'alert-triangle', tone: 'amber' });
+      return;
+    }
+  }
+  if (offer.cash) {
+    grantShopCash(offer.cash, `Boutique · ${offer.label}`);
+  }
+  if (offer.coins) {
+    S.coins = (Number(S.coins) || 0) + offer.coins;
+  }
+  if (packs.length) {
+    const city = (S.company && S.company.homeCity) || 'Lille';
+    for (const pack of packs) {
+      grantVehicles(pack.vehicles.map(vehicle => vehicle.modelId), city);
+      S[pack.flag] = true;
+      S[pack.flagAt] = S.gameMinutes;
+    }
+  }
+  const parts = [];
+  if (offer.cash) parts.push(formatMoney(offer.cash));
+  if (offer.coins) parts.push(`${offer.coins} pièces`);
+  if (packs.length) parts.push(packs.length > 1 ? `${packs.length} packs Flotte` : packs[0].label);
+  notify('Achat boutique', `${offer.label} : ${parts.join(' + ')}.`, 'finance');
+  toast(`${offer.label} ajouté.`, { icon: 'shopping-bag', tone: 'green' });
+  renderShop();
+  renderFleet();
+  renderHeader();
+  renderIcons();
+}
+
+function convertCoins() {
+  const coins = Number(S.coins) || 0;
+  if (coins <= 0) {
+    toast('Aucune pièce à convertir.', { icon: 'alert-triangle', tone: 'amber' });
+    return;
+  }
+  const cash = coins * 2000;
+  grantShopCash(cash, 'Conversion de pièces');
+  S.coins = 0;
+  notify(
+    'Pièces converties',
+    `${coins} pièce${coins > 1 ? 's' : ''} converties en ${formatMoney(cash)}.`,
+    'finance'
+  );
+  toast(`${formatMoney(cash)} crédités sur votre compte.`, { icon: 'wallet', tone: 'green' });
+  renderShop();
+  renderHeader();
+  renderIcons();
+}
+
 const ACTIONS = {
   'map-zoom-in': () => { if (S.map) S.map.zoomIn(); },
   'map-zoom-out': () => { if (S.map) S.map.zoomOut(); },
@@ -2330,6 +2391,13 @@ const ACTIONS = {
   },
   'loan-preview': () => previewLoan(),
   'bank-sim': () => renderBankSimulator(),
+  'shop-tab': (el) => {
+    S.shopTab = el.dataset.tab;
+    renderShop();
+    renderIcons();
+  },
+  'shop-buy-offer': (el) => buyShopOffer(el.dataset.kind, el.dataset.id),
+  'shop-convert-coins': () => convertCoins(),
   'shop-pack-open': (el) => {
     const pack = SHOP_PACKS.find(item => item.id === el.dataset.pack) || SHOP_PACKS[0];
     if (!pack) return;

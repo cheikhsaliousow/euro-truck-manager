@@ -289,9 +289,17 @@ python -m http.server 8080
   Chaque pack a son visuel dédié, ajoute les véhicules au dépôt et ne
   inclut pas les chauffeurs. La validation de paiement App Store /
   Google Play / Stripe reste à brancher avant publication.
-- **Pièces (B)** : une pièce par livraison, conservée comme compteur de
-  progression. Les anciennes offres d’échange en pièces ont été retirées de la
-  Boutique, qui propose désormais le **Pack Flotte Premium**.
+- **Boutique en 5 onglets** : **Packs Flotte**, **Trésorerie**, **Pièces**,
+  **Bundles** et **Offres ultimes**.
+  - **Trésorerie** : 7 offres, base **50 000 € pour 1 €**, avec bonus de volume.
+  - **Pièces** : 10 offres, **1 pièce = 2 000 €** à la conversion.
+  - **Bundles** : 10 offres trésorerie + pièces, entre 55 et 72 k€ de valeur
+    par euro.
+  - **Offres ultimes** : 5 offres pack Flotte + trésorerie + pièces, en achat
+    unique.
+  - Les quatre packs Flotte restent les meilleurs rapports valeur/prix hors
+    offres ultimes. Le paiement réel App Store / Google Play / Stripe reste à
+    brancher avant publication.
 - **Drapeaux** des pays : images PNG locales (149 pays, 55 Ko au total),
   affichées dans la création, la Flotte, le Classement et la carte.
 - **Flotte fluide** : seules les photos du véhicule affiché et de ses voisins

@@ -1174,6 +1174,78 @@ for (const pack of [URBAN_PACK, ESSENTIAL_PACK, HEAVY_PACK, PREMIUM_PACK]) {
 
 export const SHOP_PACKS = [URBAN_PACK, ESSENTIAL_PACK, HEAVY_PACK, PREMIUM_PACK];
 
+export const SHOP_TABS = [
+  { id: 'packs', label: 'Packs Flotte' },
+  { id: 'cash', label: 'Trésorerie' },
+  { id: 'coins', label: 'Pièces' },
+  { id: 'bundles', label: 'Bundles' },
+  { id: 'ultimate', label: 'Ultimes' }
+];
+
+/* 1 € réel = 50 000 € de base. Les offres plus grosses ont un bonus
+   de volume, mais restent sous la valeur des packs Flotte. */
+export const CASH_OFFERS = [
+  { id: 'cash-1', price: 0.99, cash: 50000, label: 'Caisse de dépannage', bonus: '' },
+  { id: 'cash-2', price: 1.99, cash: 105000, label: 'Coup de pouce', bonus: '+5 %' },
+  { id: 'cash-3', price: 2.99, cash: 160000, label: 'Trésorerie solide', bonus: '+6 %' },
+  { id: 'cash-4', price: 4.99, cash: 275000, label: 'Budget de flotte', bonus: '+9 %' },
+  { id: 'cash-5', price: 9.99, cash: 575000, label: 'Capital de croissance', bonus: '+14 %' },
+  { id: 'cash-6', price: 19.99, cash: 1200000, label: 'Trésorerie d’entreprise', bonus: '+19 %' },
+  { id: 'cash-7', price: 49.99, cash: 3250000, label: 'Méga trésorerie', bonus: '+29 %' }
+];
+
+/* 1 pièce = 2 000 € à la conversion. Les offres de pièces restent
+   légèrement moins intéressantes que l'argent direct. */
+export const COIN_OFFERS = [
+  { id: 'coin-1', price: 0.99, coins: 25, label: 'Poignée de pièces', bonus: '' },
+  { id: 'coin-2', price: 1.99, coins: 52, label: 'Petit sac de pièces', bonus: '+5 %' },
+  { id: 'coin-3', price: 2.99, coins: 80, label: 'Sac de pièces', bonus: '+6 %' },
+  { id: 'coin-4', price: 4.99, coins: 137, label: 'Coffre de pièces', bonus: '+9 %' },
+  { id: 'coin-5', price: 6.99, coins: 196, label: 'Réserve de pièces', bonus: '+11 %' },
+  { id: 'coin-6', price: 9.99, coins: 285, label: 'Banque de pièces', bonus: '+13 %' },
+  { id: 'coin-7', price: 14.99, coins: 435, label: 'Grande réserve', bonus: '+15 %' },
+  { id: 'coin-8', price: 19.99, coins: 590, label: 'Coffre-fort', bonus: '+17 %' },
+  { id: 'coin-9', price: 29.99, coins: 900, label: 'Trésor de flotte', bonus: '+19 %' },
+  { id: 'coin-10', price: 49.99, coins: 1530, label: 'Trésor impérial', bonus: '+21 %' }
+];
+
+/* Bundles trésorerie + pièces : environ 55 à 72 k€ de valeur par euro. */
+export const COMBO_OFFERS = [
+  { id: 'bundle-1', price: 1.99, cash: 85000, coins: 15, label: 'Duo découverte', bonus: '' },
+  { id: 'bundle-2', price: 2.99, cash: 120000, coins: 25, label: 'Duo starter', bonus: '+5 %' },
+  { id: 'bundle-3', price: 4.99, cash: 220000, coins: 45, label: 'Duo équilibre', bonus: '+10 %' },
+  { id: 'bundle-4', price: 6.99, cash: 320000, coins: 70, label: 'Duo croissance', bonus: '+15 %' },
+  { id: 'bundle-5', price: 9.99, cash: 480000, coins: 105, label: 'Duo flotte', bonus: '+20 %' },
+  { id: 'bundle-6', price: 14.99, cash: 800000, coins: 125, label: 'Duo entreprise', bonus: '+22 %' },
+  { id: 'bundle-7', price: 19.99, cash: 1120000, coins: 150, label: 'Duo expansion', bonus: '+24 %' },
+  { id: 'bundle-8', price: 29.99, cash: 1750000, coins: 200, label: 'Duo réseau', bonus: '+26 %' },
+  { id: 'bundle-9', price: 49.99, cash: 3000000, coins: 300, label: 'Duo industriel', bonus: '+28 %' },
+  { id: 'bundle-10', price: 99.99, cash: 6000000, coins: 600, label: 'Duo empire', bonus: '+30 %' }
+];
+
+/* Offres uniques : pack Flotte + trésorerie + pièces. */
+export const ULTIMATE_OFFERS = [
+  { id: 'ultimate-urban', price: 7.99, packIds: ['fleet-urban'], cash: 150000, coins: 30, label: 'Urbaine Ultime', bonus: 'Pack + 150 000 € + 30 pièces' },
+  { id: 'ultimate-essential', price: 14.99, packIds: ['fleet-essential'], cash: 300000, coins: 60, label: 'Essentiel Ultime', bonus: 'Pack + 300 000 € + 60 pièces' },
+  { id: 'ultimate-heavy', price: 16.99, packIds: ['fleet-heavy'], cash: 350000, coins: 80, label: 'Chantier Ultime', bonus: 'Pack + 350 000 € + 80 pièces' },
+  { id: 'ultimate-premium', price: 19.99, packIds: ['fleet-premium'], cash: 500000, coins: 100, label: 'Premium Ultime', bonus: 'Pack + 500 000 € + 100 pièces' },
+  { id: 'ultimate-mega', price: 49.99, packIds: ['fleet-urban', 'fleet-essential', 'fleet-heavy', 'fleet-premium'], cash: 1000000, coins: 250, label: 'Méga Flotte Ultime', bonus: '4 packs + 1 000 000 € + 250 pièces' }
+];
+
+function shopPrice(value) {
+  return `${(Number(value) || 0).toFixed(2).replace('.', ',')} €`;
+}
+
+export function findShopOffer(kind, id) {
+  const lists = {
+    cash: CASH_OFFERS,
+    coins: COIN_OFFERS,
+    bundles: COMBO_OFFERS,
+    ultimate: ULTIMATE_OFFERS
+  };
+  return (lists[kind] || []).find(offer => offer.id === id) || null;
+}
+
 function packOwned(pack) {
   return !!(pack && S[pack.flag]);
 }
@@ -1238,10 +1310,164 @@ export function packModalBody(pack) {
   `;
 }
 
+function coinIcon(size = 12) {
+  return `<svg class="b-coin-icon" width="${size}" height="${size}" viewBox="0 0 32 32" aria-hidden="true"><use href="#b-coin-symbol"></use></svg>`;
+}
+
+function renderShopTabs() {
+  const active = SHOP_TABS.some(tab => tab.id === S.shopTab) ? S.shopTab : 'packs';
+  return SHOP_TABS.map(tab => `
+    <button type="button" class="shop-tab-btn ${tab.id === active ? 'is-active' : ''}" data-action="shop-tab" data-tab="${tab.id}">${tab.label}</button>`).join('');
+}
+
+function cashOfferCard(offer) {
+  return `
+    <div class="shop-offer-card">
+      <div class="shop-offer-top">
+        <span class="shop-offer-icon shop-offer-icon--cash">${icon('wallet', 'w-4 h-4')}</span>
+        <span class="shop-offer-price">${shopPrice(offer.price)}</span>
+      </div>
+      <p class="shop-offer-title">${esc(offer.label)}</p>
+      <p class="shop-offer-amount shop-offer-amount--cash">${formatMoney(offer.cash)}</p>
+      <p class="shop-offer-sub">Trésorerie créditée</p>
+      <div class="shop-offer-foot">
+        <span class="shop-offer-bonus">${offer.bonus ? esc(offer.bonus) : '&nbsp;'}</span>
+        <button type="button" class="shop-offer-buy" data-action="shop-buy-offer" data-kind="cash" data-id="${offer.id}">Acheter</button>
+      </div>
+    </div>`;
+}
+
+function coinOfferCard(offer) {
+  return `
+    <div class="shop-offer-card">
+      <div class="shop-offer-top">
+        <span class="shop-offer-icon shop-offer-icon--coin">${coinIcon(16)}</span>
+        <span class="shop-offer-price">${shopPrice(offer.price)}</span>
+      </div>
+      <p class="shop-offer-title">${esc(offer.label)}</p>
+      <p class="shop-offer-amount shop-offer-amount--coin">${offer.coins.toLocaleString('fr-FR')} pièces</p>
+      <p class="shop-offer-sub">≈ ${formatMoney(offer.coins * 2000)} à la conversion</p>
+      <div class="shop-offer-foot">
+        <span class="shop-offer-bonus">${offer.bonus ? esc(offer.bonus) : '&nbsp;'}</span>
+        <button type="button" class="shop-offer-buy" data-action="shop-buy-offer" data-kind="coins" data-id="${offer.id}">Acheter</button>
+      </div>
+    </div>`;
+}
+
+function comboOfferCard(offer) {
+  return `
+    <div class="shop-offer-card">
+      <div class="shop-offer-top">
+        <span class="shop-offer-icon shop-offer-icon--combo">${icon('layers', 'w-4 h-4')}</span>
+        <span class="shop-offer-price">${shopPrice(offer.price)}</span>
+      </div>
+      <p class="shop-offer-title">${esc(offer.label)}</p>
+      <div class="shop-offer-duo">
+        <span>${icon('wallet', 'w-3.5 h-3.5')} ${formatMoney(offer.cash)}</span>
+        <span>${coinIcon(14)} ${offer.coins.toLocaleString('fr-FR')} pièces</span>
+      </div>
+      <p class="shop-offer-sub">≈ ${formatMoney(offer.cash + offer.coins * 2000)} de valeur</p>
+      <div class="shop-offer-foot">
+        <span class="shop-offer-bonus">${offer.bonus ? esc(offer.bonus) : '&nbsp;'}</span>
+        <button type="button" class="shop-offer-buy" data-action="shop-buy-offer" data-kind="bundles" data-id="${offer.id}">Acheter</button>
+      </div>
+    </div>`;
+}
+
+function ultimateOfferCard(offer) {
+  const packs = (offer.packIds || [])
+    .map(packId => SHOP_PACKS.find(pack => pack.id === packId))
+    .filter(Boolean);
+  const owned = packs.some(packOwned);
+  const thumb = packs[0] && packs[0].vehicles[0] ? packs[0].vehicles[0].thumb : '';
+  const packNames = packs.length > 1
+    ? `${packs.length} packs Flotte`
+    : (packs[0] ? packs[0].label : '');
+  const packValue = packs.reduce((sum, pack) => sum + (Number(pack.totalValue) || 0), 0);
+  return `
+    <div class="shop-offer-card shop-offer-card--ultimate">
+      <div class="shop-offer-top">
+        <span class="shop-offer-icon shop-offer-icon--ultimate">${icon('sparkles', 'w-4 h-4')}</span>
+        <span class="shop-offer-price">${shopPrice(offer.price)}</span>
+      </div>
+      <div class="shop-offer-ultimate-head">
+        <span class="shop-offer-ultimate-thumb"><img src="${thumb}" alt="" decoding="async"></span>
+        <div class="min-w-0">
+          <p class="shop-offer-title">${esc(offer.label)}</p>
+          <p class="shop-offer-sub">${esc(packNames)}</p>
+        </div>
+      </div>
+      <div class="shop-offer-duo">
+        <span>${icon('wallet', 'w-3.5 h-3.5')} ${formatMoney(offer.cash)}</span>
+        <span>${coinIcon(14)} ${offer.coins.toLocaleString('fr-FR')} pièces</span>
+      </div>
+      <p class="shop-offer-sub">≈ ${formatMoney(packValue + offer.cash + offer.coins * 2000)} de valeur</p>
+      <div class="shop-offer-foot">
+        <span class="shop-offer-bonus">${esc(offer.bonus)}</span>
+        ${owned
+          ? '<span class="shop-offer-owned">Déjà possédé</span>'
+          : `<button type="button" class="shop-offer-buy" data-action="shop-buy-offer" data-kind="ultimate" data-id="${offer.id}">Acheter</button>`}
+      </div>
+    </div>`;
+}
+
+function offerGrid(kind, offers) {
+  const renderer = kind === 'cash' ? cashOfferCard
+    : kind === 'coins' ? coinOfferCard
+      : kind === 'bundles' ? comboOfferCard : ultimateOfferCard;
+  return `<div class="shop-offer-grid">${offers.map(renderer).join('')}</div>`;
+}
+
+function coinConversionCard() {
+  const coins = Number(S.coins) || 0;
+  return `
+    <div class="shop-coin-convert">
+      <div class="min-w-0">
+        <p class="shop-offer-title">Convertir mes pièces</p>
+        <p class="shop-offer-sub">${coins.toLocaleString('fr-FR')} pièce${coins > 1 ? 's' : ''} = ${formatMoney(coins * 2000)}</p>
+      </div>
+      <button type="button" class="shop-offer-buy" data-action="shop-convert-coins" ${coins > 0 ? '' : 'disabled'}>Convertir</button>
+    </div>`;
+}
+
+function shopSectionHead(title, subtitle, note) {
+  return `
+    <div class="shop-section-head">
+      <div>
+        <p class="shop-section-title">${esc(title)}</p>
+        <p class="shop-section-sub">${esc(subtitle)}</p>
+      </div>
+      <span class="shop-section-note">${esc(note)}</span>
+    </div>`;
+}
+
 export function renderShop() {
+  const tabs = document.getElementById('shop-tabs');
+  if (tabs) tabs.innerHTML = renderShopTabs();
   const list = document.getElementById('shop-list');
   if (!list) return;
-  list.innerHTML = SHOP_PACKS.map(packHero).join('');
+  const tab = SHOP_TABS.some(item => item.id === S.shopTab) ? S.shopTab : 'packs';
+  S.shopTab = tab;
+  if (tab === 'packs') {
+    list.innerHTML = SHOP_PACKS.map(packHero).join('');
+    return;
+  }
+  let body = '';
+  if (tab === 'cash') {
+    body = shopSectionHead('Trésorerie', 'Crédits immédiats sur le compte de l’entreprise.', 'Base : 50 000 € pour 1 €')
+      + offerGrid('cash', CASH_OFFERS);
+  } else if (tab === 'coins') {
+    body = shopSectionHead('Pièces', 'Réserve premium, convertible ou utilisable dans les offres.', '1 pièce = 2 000 €')
+      + offerGrid('coins', COIN_OFFERS)
+      + coinConversionCard();
+  } else if (tab === 'bundles') {
+    body = shopSectionHead('Bundles Trésorerie + Pièces', 'Deux ressources dans une seule offre, avec bonus de volume.', 'Valeur combinée')
+      + offerGrid('bundles', COMBO_OFFERS);
+  } else {
+    body = shopSectionHead('Offres ultimes', 'Un pack Flotte, de la trésorerie et des pièces. Achat unique.', 'Meilleure valeur')
+      + offerGrid('ultimate', ULTIMATE_OFFERS);
+  }
+  list.innerHTML = `<div class="shop-tab-panel">${body}</div>`;
 }
 
 /* ────────────────────────── Exploitation ────────────────────────── */

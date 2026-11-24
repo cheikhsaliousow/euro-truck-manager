@@ -465,6 +465,7 @@ function createCompany() {
   S.activeSaveSlot = target;
   S.selectedOfferId = null;
   S.missionTab = 'active';
+  S.shopTab = 'packs';
   S.loan = null;
   S.market = createMarket();
   S.sites = [];
