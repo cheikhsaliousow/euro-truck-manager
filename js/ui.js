@@ -38,6 +38,7 @@ import {
 } from './pages.js';
 import { addTransaction, grantShopCash } from './finance.js';
 import { coinPriceOf, coinSaleValue, isCoinVehicle } from './coin-prices.js';
+import { ADS_PER_DAY, adProgress, claimAdReward } from './ad-rewards.js';
 import { hasGarageIn } from './sites.js';
 
 import { productImage, preloadProductImages } from './product-images.js';
@@ -1869,6 +1870,122 @@ function buyShopOffer(kind, id) {
   renderIcons();
 }
 
+let adTimer = 0;
+let adTimeout = 0;
+
+function adPlayerBody(reward, seconds) {
+  return `
+    <div class="ad-player">
+      <p class="ad-player__tag">Publicité simulée</p>
+      <p class="ad-player__title">Votre récompense arrive</p>
+      <p class="ad-player__sub">Restez jusqu’à la fin pour recevoir ${reward} pièces.</p>
+      <p class="ad-player__count" id="ad-countdown">${seconds}</p>
+      <div class="ad-player__bar"><span id="ad-progress" style="width:0%"></span></div>
+    </div>
+    <div id="ad-claim-slot"></div>
+    <p class="text-[9px] text-slate-500 mt-2 text-center">Aucune publicité réelle n’est diffusée : le système est simulé pour le prototype.</p>`;
+}
+
+function watchAd() {
+  const progress = adProgress(S.gameMinutes, S.adDay, S.adsWatched);
+  if (!progress.nextReward) {
+    toast('Les récompenses pub du jour sont terminées. Revenez demain.', {
+      icon: 'clock', tone: 'amber'
+    });
+    return;
+  }
+  clearInterval(adTimer);
+  clearTimeout(adTimeout);
+  const total = 5;
+  const endAt = Date.now() + total * 1000;
+  let shown = total;
+  openModal({
+    title: 'Publicité',
+    sub: `Récompense : ${progress.nextReward} pièces`,
+    body: adPlayerBody(progress.nextReward, total),
+    actions: [{ label: 'Fermer', className: 'btn-light' }]
+  });
+  const finish = () => {
+    const modal = document.getElementById('modal');
+    if (!modal || modal.classList.contains('hidden')) {
+      clearInterval(adTimer);
+      clearTimeout(adTimeout);
+      adTimer = 0;
+      adTimeout = 0;
+      return;
+    }
+    if (document.getElementById('ad-claim-slot')) {
+      const slot = document.getElementById('ad-claim-slot');
+      slot.innerHTML = `<button type="button" class="btn-dark w-full mt-3" data-action="ad-claim">${coinIcon(14)} Récupérer +${progress.nextReward} pièces</button>`;
+      const bar = document.getElementById('ad-progress');
+      if (bar) bar.style.width = '100%';
+      const countdown = document.getElementById('ad-countdown');
+      if (countdown) countdown.textContent = '0';
+      if (window.lucide) window.lucide.createIcons();
+    }
+    clearInterval(adTimer);
+    clearTimeout(adTimeout);
+    adTimer = 0;
+    adTimeout = 0;
+  };
+  adTimeout = setTimeout(finish, total * 1000);
+  adTimer = setInterval(() => {
+    const modal = document.getElementById('modal');
+    const countdown = document.getElementById('ad-countdown');
+    if (!modal || modal.classList.contains('hidden') || !countdown) {
+      clearInterval(adTimer);
+      clearTimeout(adTimeout);
+      adTimer = 0;
+      adTimeout = 0;
+      return;
+    }
+    const remaining = Math.max(0, Math.ceil((endAt - Date.now()) / 1000));
+    if (remaining !== shown) {
+      shown = remaining;
+      countdown.textContent = String(remaining);
+      const bar = document.getElementById('ad-progress');
+      if (bar) bar.style.width = `${((total - remaining) / total) * 100}%`;
+    }
+    if (Date.now() >= endAt) finish();
+  }, 200);
+}
+
+function claimAd() {
+  const result = claimAdReward(S.gameMinutes, S.adDay, S.adsWatched);
+  if (!result.claimed) {
+    toast('Cette récompense a déjà été récupérée.', { icon: 'clock', tone: 'amber' });
+    return;
+  }
+  S.adDay = result.day;
+  S.adsWatched = result.watched;
+  S.coins = (Number(S.coins) || 0) + result.reward;
+  S.coinsEarned = (Number(S.coinsEarned) || 0) + result.reward;
+  S.adCoinsEarned = (Number(S.adCoinsEarned) || 0) + result.reward;
+  notify(
+    'Récompense pub',
+    `+${result.reward} pièces · ${result.watched}/${ADS_PER_DAY} publicités aujourd’hui.`,
+    'finance'
+  );
+  toast(`+${result.reward} pièces`, { icon: 'coins', tone: 'green' });
+  renderShop();
+  renderHeader();
+  renderIcons();
+  openModal({
+    title: 'Récompense récupérée',
+    sub: `+${result.reward} pièces`,
+    body: `
+      <div class="ad-success">
+        <span class="ad-success__coin">${coinIcon(46)}</span>
+        <p class="ad-success__amount">+${result.reward} pièces</p>
+        <p class="ad-success__sub">${result.watched}/${ADS_PER_DAY} publicités aujourd’hui · ${S.adCoinsEarned.toLocaleString('fr-FR')} pièces gagnées au total</p>
+        ${result.nextReward
+          ? `<p class="ad-success__next">Prochaine récompense : ${result.nextReward} pièces</p>`
+          : '<p class="ad-success__next">Revenez demain pour 5 nouvelles récompenses.</p>'}
+      </div>`,
+    actions: [{ label: 'Fermer', className: 'btn-dark' }]
+  });
+}
+
 const ACTIONS = {
   'map-zoom-in': () => { if (S.map) S.map.zoomIn(); },
   'map-zoom-out': () => { if (S.map) S.map.zoomOut(); },
@@ -2474,6 +2591,8 @@ const ACTIONS = {
     renderShop();
     renderIcons();
   },
+  'ad-watch': () => watchAd(),
+  'ad-claim': () => claimAd(),
   'shop-buy-offer': (el) => buyShopOffer(el.dataset.kind, el.dataset.id),
   'shop-pack-open': (el) => {
     const pack = SHOP_PACKS.find(item => item.id === el.dataset.pack) || SHOP_PACKS[0];

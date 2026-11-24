@@ -31,6 +31,7 @@ import {
   restQuote, trainingQuote, DRIVER_CONTRACT_DAYS
 } from './drivers.js';
 import { incomeTaxSummary } from './tax.js';
+import { ADS_PER_DAY, adProgress } from './ad-rewards.js';
 
 const icon = (name, cls = 'w-4 h-4') => `<i data-lucide="${name}" class="${cls}"></i>`;
 
@@ -1424,6 +1425,37 @@ function shopSectionHead(title, subtitle, note) {
     </div>`;
 }
 
+function adRewardsCard() {
+  const progress = adProgress(S.gameMinutes, S.adDay, S.adsWatched);
+  const earned = Number(S.adCoinsEarned) || 0;
+  return `
+    <div class="ad-reward-card">
+      <div class="ad-reward-head">
+        <span class="ad-reward-icon">${icon('clapperboard', 'w-4 h-4')}</span>
+        <div class="min-w-0 flex-1">
+          <p class="ad-reward-title">Récompenses pub</p>
+          <p class="ad-reward-sub">${progress.watched}/${ADS_PER_DAY} aujourd’hui · ${earned.toLocaleString('fr-FR')} pièces gagnées</p>
+        </div>
+        <span class="ad-reward-badge">${progress.nextReward ? `${progress.remaining} restante${progress.remaining > 1 ? 's' : ''}` : 'Terminé'}</span>
+      </div>
+      <div class="ad-reward-steps">
+        ${progress.rewards.map((reward, index) => `
+          <div class="ad-reward-step ${index < progress.watched ? 'is-done' : index === progress.watched ? 'is-next' : ''}">
+            <b>${reward}</b>
+            <span>pièces</span>
+          </div>`).join('')}
+      </div>
+      <div class="ad-reward-foot">
+        <p>${progress.nextReward
+          ? `Prochaine : ${coinIcon(12)} ${progress.nextReward} pièces`
+          : 'Toutes les récompenses du jour sont récupérées.'}</p>
+        <button type="button" class="ad-reward-btn" data-action="ad-watch" ${progress.nextReward ? '' : 'disabled'}>
+          ${progress.nextReward ? `${icon('play', 'w-3.5 h-3.5')} Regarder une pub` : 'Revenez demain'}
+        </button>
+      </div>
+    </div>`;
+}
+
 export function renderShop() {
   const tabs = document.getElementById('shop-tabs');
   if (tabs) tabs.innerHTML = renderShopTabs();
@@ -1441,6 +1473,7 @@ export function renderShop() {
       + offerGrid('cash', CASH_OFFERS);
   } else if (tab === 'coins') {
     body = shopSectionHead('Pièces', 'Terminez un trajet instantanément ou achetez un véhicule Premium au concessionnaire.', '1 pièce = 25 km · max 100 / trajet')
+      + adRewardsCard()
       + offerGrid('coins', COIN_OFFERS);
   } else if (tab === 'bundles') {
     body = shopSectionHead('Bundles Trésorerie + Pièces', 'Deux ressources dans une seule offre, avec bonus de volume.', 'Trésorerie + pièces')

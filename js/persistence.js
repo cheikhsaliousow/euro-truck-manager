@@ -80,6 +80,9 @@ function snapshot() {
     money: S.money,
     coins: S.coins,
     coinsEarned: S.coinsEarned,
+    adDay: S.adDay,
+    adsWatched: S.adsWatched,
+    adCoinsEarned: S.adCoinsEarned,
     premiumPackPurchased: S.premiumPackPurchased,
     premiumPackPurchasedAt: S.premiumPackPurchasedAt,
     essentialPackPurchased: S.essentialPackPurchased,
@@ -159,6 +162,9 @@ export function loadGame(slot = S.activeSaveSlot) {
   S.money = Number(saved.money) || 0;
   S.coins = Number(saved.coins) || 0;
   S.coinsEarned = Number(saved.coinsEarned) || 0;
+  S.adDay = Number.isFinite(Number(saved.adDay)) ? Number(saved.adDay) : Math.floor(S.gameMinutes / 1440);
+  S.adsWatched = Number(saved.adsWatched) || 0;
+  S.adCoinsEarned = Number(saved.adCoinsEarned) || 0;
   S.premiumPackPurchased = !!saved.premiumPackPurchased;
   S.premiumPackPurchasedAt = Number(saved.premiumPackPurchasedAt) || 0;
   S.essentialPackPurchased = !!saved.essentialPackPurchased;

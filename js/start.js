@@ -474,6 +474,9 @@ function createCompany() {
   ensureSites(true);
   S.coins = 10;
   S.coinsEarned = 0;
+  S.adDay = 0;
+  S.adsWatched = 0;
+  S.adCoinsEarned = 0;
   S.premiumPackPurchased = false;
   S.premiumPackPurchasedAt = 0;
   S.essentialPackPurchased = false;

@@ -313,6 +313,10 @@ python -m http.server 8080
     instantanément** — **1 pièce par tranche de 25 km restants**, minimum 1,
     maximum 100 par trajet — et à acheter les **modèles Premium** du
     concessionnaire.
+  - **Récompenses pub** : **5 publicités simulées par jour**, avec
+    **5 / 8 / 10 / 12 / 15 pièces** (50 pièces maximum par jour). Le compteur
+    repart à zéro chaque jour de jeu. Aucun réseau publicitaire réel n’est
+    branché.
   - **Bundles** : 10 offres trésorerie + pièces.
   - **Offres ultimes** : 5 offres pack Flotte + trésorerie + pièces, en achat
     répétable. Chaque carte affiche le **nombre exact de véhicules** reçus.
@@ -366,6 +370,7 @@ js/
   mission-stops.js    arrêts en route, détours et réinsertion plus loin
   finance.js          trésorerie et coûts
   ferry.js            traversée de la Manche et tarifs
+  ad-rewards.js       récompenses publicitaires quotidiennes
   coin-prices.js      prix et revente des véhicules premium en pièces
   bank.js             banques, prêts et échéances quotidiennes
   drivers.js          candidatures, embauche, affectation et salaires
@@ -390,6 +395,7 @@ tests/
   trip-cost.test.mjs  coût en pièces pour terminer un trajet (node --test)
   coin-prices.test.mjs  véhicules premium en pièces et revente (node --test)
   ferry.test.mjs      traversée de la Manche et coût du ferry (node --test)
+  ad-rewards.test.mjs récompenses pub quotidiennes (node --test)
 ```
 
 ## Règles et données
