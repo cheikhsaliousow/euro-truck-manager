@@ -565,6 +565,7 @@ function renderMissionActive(host) {
             <p class="text-[9px] font-bold uppercase tracking-wider text-slate-500">${offer.shipper}${offer.shipperSector ? ` · ${offer.shipperSector}` : ''}</p>
             <p class="text-[16px] font-semibold text-slate-900 mt-0.5 inline-flex items-center gap-1.5 flex-wrap">${cityFlagByName(offer.fromName, 12)}<span>${offer.fromName}</span><span class="text-slate-400">→</span>${cityFlagByName(offer.toName, 12)}<span>${offer.toName}</span></p>
             <p class="text-[10px] text-slate-500 mt-0.5">${offer.productName || offer.cargoLabel}${offer.zoneLabel ? ` · ${offer.zoneLabel}` : ''} · ${formatTonnes(offer.weightKg)} · ${formatKm(offer.distanceKm)}</p>
+            ${offer.ferry ? `<p class="text-[9px] font-semibold text-sky-700 mt-0.5 inline-flex items-center gap-1">${icon('ship', 'w-3 h-3')} ${esc(offer.ferry.label || 'Ferry Manche')} · ${formatMoney(offer.ferry.cost)} · ${formatDuration(offer.ferry.minutes)}</p>` : ''}
             <p class="text-[9px] text-slate-500 mt-0.5">${missionTruck ? `${esc(missionTruck.brand)} ${esc(missionTruck.model)}` : 'Camion'} · ${missionDriver ? esc(missionDriver.name) : 'Sans chauffeur'}</p>
           </div>
         </div>
@@ -770,6 +771,7 @@ function activeMissionDetail(mission = selectedMission()) {
       <div class="kv"><dt>Distance</dt><dd>${formatKm(offer.distanceKm)}</dd></div>
       <div class="kv"><dt>Départ</dt><dd>${formatGameDateTime(mission.departAt)}</dd></div>
       <div class="kv"><dt>Arrivée estimée</dt><dd>${formatGameDateTime(mission.arriveAt)}</dd></div>
+      ${offer.ferry ? `<div class="kv"><dt>${esc(offer.ferry.label || 'Ferry Manche')}</dt><dd>${formatMoney(offer.ferry.cost)} · ${formatDuration(offer.ferry.minutes)}</dd></div>` : ''}
       <div class="kv"><dt>Livraison avant</dt><dd>${formatGameDateTime(offer.deadlineAt)}</dd></div>
     </dl>
 

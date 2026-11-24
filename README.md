@@ -165,12 +165,16 @@ python -m http.server 8080
   remorques.
 - **Mission** : chargement (5 min), route, livraison. Les camions avancent sur la
   carte en fonction de l'heure de jeu, pas image par image.
+- **Ferry Manche** : toute mission entre le Royaume-Uni et le continent inclut
+  une traversée en ferry, facturée **260 à 480 €** selon la famille du
+  véhicule, avec **2 h** ajoutées à l'échéance. Le coût apparaît dans le devis,
+  le détail de mission et l'historique.
 - **Terminer instantanément** : depuis la fiche ou le détail d'une mission,
   dépensez des **pièces** pour arriver immédiatement. Coût : **1 pièce par
   tranche de 25 km restants**, minimum 1, maximum 100 par trajet. Les frais de
   carburant, péages et chauffeur restent facturés, et la livraison rapporte
   toujours 1 pièce.
-- **Économie** : prix du fret, carburant, péages, chauffeur, pénalité de retard.
+- **Économie** : prix du fret, carburant, péages, ferry, chauffeur, pénalité de retard.
 - **Marché vivant** (sans menu dédié, intégré aux contrats) : indice carburant
   qui évolue chaque jour, demande par pays, événements (récolte, boom
   construction, grève portuaire, pic pharmaceutique, saison des fêtes…), offres
@@ -298,7 +302,7 @@ python -m http.server 8080
   citerne, remorque frigorifique électrique et camion frigorifique).
   Le **Pack Flotte Chantier & Froid** propose **7 véhicules** pour **12,99 €**
   (3 bennes et 4 camions frigorifiques).
-  Le **Pack Flotte Premium** propose **10 véhicules** pour **12,99 €**.
+  Le **Pack Flotte Premium** propose **10 véhicules** pour **13,49 €**.
   Chaque pack a son visuel dédié, ajoute les véhicules au dépôt et ne
   inclut pas les chauffeurs. La validation de paiement App Store /
   Google Play / Stripe reste à brancher avant publication.
@@ -358,6 +362,7 @@ js/
   missions.js         offres, acceptation, trajet, livraison
   mission-stops.js    arrêts en route, détours et réinsertion plus loin
   finance.js          trésorerie et coûts
+  ferry.js            traversée de la Manche et tarifs
   coin-prices.js      prix et revente des véhicules premium en pièces
   bank.js             banques, prêts et échéances quotidiennes
   drivers.js          candidatures, embauche, affectation et salaires
@@ -381,6 +386,7 @@ tests/
   tax.test.mjs        barème progressif de l’impôt sur le revenu (node --test)
   trip-cost.test.mjs  coût en pièces pour terminer un trajet (node --test)
   coin-prices.test.mjs  véhicules premium en pièces et revente (node --test)
+  ferry.test.mjs      traversée de la Manche et coût du ferry (node --test)
 ```
 
 ## Règles et données
@@ -400,7 +406,7 @@ tests/
   50 000 €**, puis **30 %**. Prélèvement automatique, montant estimé visible
   dans **Statistiques**.
 - Coûts : carburant (31,5 L/100 km à 1,78 €/L), péages (0,075 €/km),
-  chauffeur (0,16 €/km).
+  chauffeur (0,16 €/km), ferry Manche (260 à 480 € + 2 h selon le véhicule).
 - Retard : 2,5 % du prix par heure, plafonné à 60 %.
 - L'argent, les stocks et les prix sont des valeurs de prototype : à équilibrer.
 

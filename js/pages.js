@@ -225,6 +225,7 @@ function requestRow(offer) {
           <span class="flex items-center gap-1.5 mt-1 min-w-0">
             ${unread ? '<span class="mail-unread-dot"></span>' : ''}
             ${offer.returnLoad ? '<span class="chip chip--blue chip--date shrink-0">Retour dépôt</span>' : ''}
+            ${offer.ferry ? '<span class="chip chip--blue chip--date shrink-0">Ferry</span>' : ''}
             <span class="text-[8px] font-semibold text-slate-600 truncate">${esc(offer.productName || offer.cargoLabel)}</span>
             <span class="text-[8px] font-semibold text-emerald-700">${formatMoney(offer.price)}</span>
             <span class="text-[8px] text-slate-500">· ${formatKm(offer.distanceKm)}</span>
@@ -336,6 +337,7 @@ function renderRequestDetail() {
           ${offer.shipperSector ? `<p class="text-[9px] font-semibold uppercase tracking-wider text-indigo-600 mt-0.5">${esc(offer.shipperSector)}</p>` : ''}
           <p class="text-[10px] text-slate-500 mt-0.5">${esc(offer.subject || '')}</p>
           ${offer.zoneLabel ? `<p class="inline-flex items-center gap-1 mt-1 text-[9px] font-semibold text-sky-700">${icon('globe-2', 'w-3 h-3')} ${esc(offer.zoneLabel)}${offer.international ? ' · international' : ''}</p>` : ''}
+          ${offer.ferry ? `<p class="inline-flex items-center gap-1 mt-1 text-[9px] font-semibold text-sky-700">${icon('ship', 'w-3 h-3')} ${esc(offer.ferry.label || 'Ferry Manche')} · ${formatMoney(offer.ferry.cost)} · ${formatDuration(offer.ferry.minutes)}</p>` : ''}
           ${offer.returnLoad ? `<p class="inline-flex items-center gap-1 mt-1 text-[9px] font-semibold text-blue-700">${icon('undo-2', 'w-3 h-3')} Retour vers un dépôt · +8 %</p>` : ''}
           ${offer.vehicleNeeds ? `<p class="inline-flex items-center gap-1 mt-1 text-[9px] font-semibold text-slate-600">${icon('truck', 'w-3 h-3')} Transport : ${esc(offer.vehicleNeeds)}</p>` : ''}
           ${offer.demandMultiplier && Math.abs(offer.demandMultiplier - 1) > 0.03 ? `<p class="text-[9px] font-semibold ${offer.demandMultiplier > 1 ? 'text-emerald-700' : 'text-amber-700'} mt-0.5">Demande du marché ${offer.demandMultiplier > 1 ? '+' : ''}${Math.round((offer.demandMultiplier - 1) * 100)} %</p>` : ''}
@@ -380,7 +382,7 @@ function renderRequestDetail() {
         </div>
       </div>
 
-      <div class="net-line ${net.net >= 0 ? '' : 'is-loss'}" title="Carburant ${formatMoney(net.fuel)} · Péages ${formatMoney(net.tolls)} · Chauffeur ${formatMoney(net.driver)}">
+      <div class="net-line ${net.net >= 0 ? '' : 'is-loss'}" title="Carburant ${formatMoney(net.fuel)} · Péages ${formatMoney(net.tolls)}${net.ferry ? ` · Ferry ${formatMoney(net.ferry)}` : ''} · Chauffeur ${formatMoney(net.driver)}">
         <span class="net-line__label">Revenu net estimé</span>
         <span class="net-line__value">${formatSignedMoney(net.net)}</span>
         <span class="net-line__margin">${net.net >= 0 ? `marge ${margin} %` : 'non rentable'}</span>
@@ -1147,13 +1149,13 @@ export const PREMIUM_PACK = {
   label: 'Pack Flotte Premium',
   kicker: 'Meilleur rapport',
   subtitle: '10 véhicules pour lancer ou compléter votre flotte.',
-  price: 12.99,
-  priceLabel: '12,99 €',
+  price: 13.49,
+  priceLabel: '13,49 €',
   flag: 'premiumPackPurchased',
   flagAt: 'premiumPackPurchasedAt',
   vehicles: [
     { modelId: 'meseta-b20', name: 'Meseta B-20', label: 'Bétaillère', price: 110000, image: 'assets/packs/meseta-b20.png' },
-    { modelId: 'pampa-c40', name: 'Pampa C-40', label: 'Citerne', price: 170000, image: 'assets/packs/pampa-c40.png' },
+    { modelId: 'berg-glacier', name: 'Berg Glacier', label: 'Benne', price: 168000, image: 'assets/packs/berg-glacier.png' },
     { modelId: 'ironhaul-i30', name: 'IronHaul I-30', label: 'Remorque frigorifique', price: 28000, image: 'assets/packs/ironhaul-i30.png' },
     { modelId: 'kruger-k50', name: 'Kruger K50', label: 'Benne', price: 175000, image: 'assets/packs/kruger-k50.png' },
     { modelId: 'auvray-e10', name: 'Auvray E-10', label: 'Camionnette électrique', price: 45000, image: 'assets/packs/auvray-e10.png' },

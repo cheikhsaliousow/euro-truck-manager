@@ -28,6 +28,7 @@ import { formatGameDateTime } from './clock.js';
 import { productImage } from './product-images.js';
 import { drawMissionRoute, refreshTruckMarker, updateTruckPosition } from './map.js';
 import { instantFinishCoinCost } from './trip-cost.js';
+import { ferryQuote } from './ferry.js';
 
 /* Demandes de fret reçues par mail : quelques offres par camion. */
 export const REQUEST_CAP = 120;
@@ -212,8 +213,10 @@ function buildOffer(from, destination, index, truck, driver = null, trailer = nu
      réputation et l'agence de départ influencent le tarif. */
   const continent = (S.company && S.company.continent) || 'europe';
   const homeCountry = (S.company && S.company.country) || countryOfCity(from.name, continent);
+  const fromCountry = countryOfCity(from.name, continent);
   const toCountry = countryOfCity(destination.city.name, continent);
   const international = !!(homeCountry && toCountry && toCountry !== homeCountry);
+  const ferry = ferryQuote({ fromCountry, toCountry, family: spec.family });
   const zone = (international && zoneOfCountry(toCountry)) || null;
   const zoneId = zone ? zone.id : NATIONAL_ZONE;
   const zoneLabel = zone ? zone.label : 'Marché national';
@@ -249,7 +252,8 @@ function buildOffer(from, destination, index, truck, driver = null, trailer = nu
   const travelMin = (distanceKm / spec.speedKmh) * 60;
   const urgent = cargo.id === 'express';
   const buffer = urgent ? 30 + Math.random() * 60 : 90 + Math.random() * 180;
-  const deadlineAt = S.gameMinutes + ECONOMY.loadingMinutes + travelMin + borderMinutes + buffer;
+  const deadlineAt = S.gameMinutes + ECONOMY.loadingMinutes + travelMin + borderMinutes
+    + (ferry ? ferry.minutes : 0) + buffer;
 
   let needs;
   if (spec.trailerType) needs = spec.trailerType;
@@ -276,7 +280,10 @@ function buildOffer(from, destination, index, truck, driver = null, trailer = nu
   const borderLine = international
     ? `\nFormalités frontalières estimées : ${borderMinutes} min.`
     : '';
-  const message = `Bonjour ${companyName},\n\nNous souhaitons expédier ${weightLabel} de ${productLabel} de ${from.name} à ${destination.city.name}.\n\nEnlèvement souhaité avant ${formatGameDateTime(deadlineAt)}.${borderLine}\nNous vous proposons ${formatMoney(price)} pour ce transport.\n\nCordialement,\n${shipperName}\nService expéditions`;
+  const ferryLine = ferry
+    ? `\n${ferry.label} : ${formatDuration(ferry.minutes)} · frais ${formatMoney(ferry.cost)}.`
+    : '';
+  const message = `Bonjour ${companyName},\n\nNous souhaitons expédier ${weightLabel} de ${productLabel} de ${from.name} à ${destination.city.name}.\n\nEnlèvement souhaité avant ${formatGameDateTime(deadlineAt)}.${borderLine}${ferryLine}\nNous vous proposons ${formatMoney(price)} pour ce transport.\n\nCordialement,\n${shipperName}\nService expéditions`;
 
   return {
     id: uid(`offer${index}`),
@@ -302,6 +309,9 @@ function buildOffer(from, destination, index, truck, driver = null, trailer = nu
     zoneId,
     zoneLabel,
     international,
+    fromCountry,
+    toCountry,
+    ferry,
     borderMinutes,
     subject: `${weightLabel} de ${productLabel} — ${from.name} → ${destination.city.name}`,
     message,
@@ -843,6 +853,17 @@ export function generateAllOffers(count = OFFERS_PER_TRUCK) {
   return S.offers;
 }
 
+function ensureOfferFerry(offer) {
+  if (!offer || offer.ferry !== undefined) return;
+  const continent = (S.company && S.company.continent) || 'europe';
+  const fromCountry = offer.fromCountry || countryOfCity(offer.fromName, continent);
+  const toCountry = offer.toCountry || countryOfCity(offer.toName, continent);
+  const family = offer.truckFamily || 'fourgon';
+  offer.fromCountry = fromCountry;
+  offer.toCountry = toCountry;
+  offer.ferry = ferryQuote({ fromCountry, toCountry, family });
+}
+
 export function ensureRequests() {
   const now = S.gameMinutes;
   const busy = new Set((S.missions || []).map(mission => mission.truckId));
@@ -859,6 +880,7 @@ export function ensureRequests() {
         (S.fleet || []).find(truck => truck.id === offer.truckId))
     )
     : [];
+  S.offers.forEach(ensureOfferFerry);
   for (const truck of availableTrucks()) {
     if (offersForTruck(truck.id).length < OFFERS_PER_TRUCK) {
       generateOffersForTruck(truck, OFFERS_PER_TRUCK);
@@ -1107,6 +1129,11 @@ export async function acceptOffer(offerId) {
   const from = cityByName(offer.fromName);
   const to = cityByName(offer.toName);
   if (!from || !to) return false;
+  const continent = (S.company && S.company.continent) || 'europe';
+  const fromCountry = countryOfCity(from.name, continent);
+  const toCountry = countryOfCity(to.name, continent);
+  const ferry = offer.ferry || ferryQuote({ fromCountry, toCountry, family: spec.family });
+  const ferryMinutes = ferry ? ferry.minutes : 0;
 
   const fatigue = Math.max(0, Math.min(100, Number(driver.fatigue) || 0));
   const skill = Math.max(0, Math.min(100, Number(driver.skill) || 55));
@@ -1115,10 +1142,19 @@ export async function acceptOffer(offerId) {
   toast('Calcul de l’itinéraire…', { icon: 'route', tone: 'blue', ms: 1800 });
   const route = await loadRoute(from, to, speed);
   const distanceKm = Math.round(route.distanceKm);
-  const travelMin = (distanceKm / speed) * 60;
+  const driveMinutes = (distanceKm / speed) * 60;
+  /* La traversée ralentit l'ensemble du trajet : le camion avance moins
+     vite sur la carte, mais l'arrivée et l'échéance restent cohérentes. */
+  const effectiveSpeed = ferryMinutes > 0
+    ? Math.max(30, distanceKm / ((driveMinutes + ferryMinutes) / 60))
+    : speed;
+  const travelMin = (distanceKm / effectiveSpeed) * 60;
 
   const realOffer = {
     ...offer,
+    fromCountry,
+    toCountry,
+    ferry,
     distanceKm,
     travelMin,
     deadlineAt: Math.max(offer.deadlineAt, S.gameMinutes + ECONOMY.loadingMinutes + travelMin + 30)
@@ -1147,7 +1183,7 @@ export async function acceptOffer(offerId) {
     routeKm: 0,
     lastUpdateAt: S.gameMinutes,
     baseTravelMin: travelMin + incidentDelay,
-    speedKmh: speed,
+    speedKmh: effectiveSpeed,
     delayMinutes: 0,
     fuelPrepaid: 0,
     fuelBurnedLiters: 0,
@@ -1174,7 +1210,7 @@ export async function acceptOffer(offerId) {
     `${realOffer.fromName} → ${realOffer.toName} · ${realOffer.productName} · ${formatMoney(realOffer.price)} · ${driver.name}. Chargement jusqu’à ${formatGameDateTime(mission.departAt)}.`,
     'mission'
   );
-  toast(`Mission acceptée · ${formatMoney(realOffer.price)}`, { icon: 'check', tone: 'green' });
+  toast(`Mission acceptée · ${formatMoney(realOffer.price)}${ferry ? ` · ${ferry.label.toLowerCase()} ${formatMoney(ferry.cost)}` : ''}`, { icon: ferry ? 'ship' : 'check', tone: 'green' });
   if (typeof S.onChange === 'function') S.onChange();
   return true;
 }
@@ -1326,6 +1362,7 @@ export function completeMission(missionId = null, showSummary = true) {
   const electric = truck.energy === 'electric';
   addTransaction(electric ? 'Recharge' : 'Carburant', -costs.fuel, { icon: electric ? 'battery-charging' : 'fuel' });
   addTransaction('Péages', -costs.tolls, { icon: 'route' });
+  if (costs.ferry > 0) addTransaction((offer.ferry && offer.ferry.label) || 'Ferry', -costs.ferry, { icon: 'ship' });
   if (driver) addTransaction(`Chauffeur · ${driver.name}`, -costs.driver, { icon: 'user-round' });
 
   S.totals.missions += 1;
@@ -1349,7 +1386,7 @@ export function completeMission(missionId = null, showSummary = true) {
     driver.mood = Math.max(0, Math.min(100, (Number(driver.mood) || 70) + (lateMinutes > 0 ? -10 : 4)));
   }
 
-  const net = offer.price - penalty - costs.fuel - costs.tolls - costs.driver;
+  const net = offer.price - penalty - costs.fuel - costs.tolls - costs.ferry - costs.driver;
   if (driver) {
     driver.stats = driver.stats || { deliveries: 0, km: 0, net: 0, late: 0, incidents: 0 };
     driver.stats.deliveries = (Number(driver.stats.deliveries) || 0) + 1;
@@ -1380,6 +1417,8 @@ export function completeMission(missionId = null, showSummary = true) {
     penalty,
     net,
     fuelCost: costs.fuel,
+    ferryCost: costs.ferry,
+    ferryLabel: (offer.ferry && offer.ferry.label) || '',
     fuelPrepaid,
     lateMinutes,
     reputationBefore,
@@ -1422,6 +1461,7 @@ function showDeliverySummary(record, offer, truck, driver = null) {
   const image = productImage(offer.productName);
   const costs = estimateMissionCost(offer, truck, !!driver);
   const fuelCost = Number.isFinite(Number(record.fuelCost)) ? Number(record.fuelCost) : costs.fuel;
+  const ferryCost = Number.isFinite(Number(record.ferryCost)) ? Number(record.ferryCost) : costs.ferry;
 
   openModal({
     title: 'Livraison effectuée',
@@ -1450,6 +1490,7 @@ function showDeliverySummary(record, offer, truck, driver = null) {
         ${reputationLine}
         <div class="kv"><dt>${truck.energy === 'electric' ? 'Recharge' : 'Carburant'}</dt><dd class="neg">−${formatMoney(fuelCost)}</dd></div>
         ${Number(record.fuelPrepaid) > 0 ? `<div class="kv"><dt>Carburant payé en route</dt><dd class="text-slate-600">${formatMoney(record.fuelPrepaid)}</dd></div>` : ''}
+        ${ferryCost > 0 ? `<div class="kv"><dt>${esc(record.ferryLabel || 'Ferry')}</dt><dd class="neg">−${formatMoney(ferryCost)}</dd></div>` : ''}
         <div class="kv"><dt>Péages + chauffeur</dt><dd class="neg">−${formatMoney(costs.tolls + costs.driver)}</dd></div>
         <div class="kv"><dt>Trésorerie</dt><dd>${formatMoney(S.money)}</dd></div>
       </dl>

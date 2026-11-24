@@ -60,6 +60,7 @@ export function estimateMissionCost(offer, selectedVehicle = null, includeDriver
   return {
     fuel: liters * energyPrice,
     tolls: distance * ECONOMY.tollPerKm,
+    ferry: Number(offer && offer.ferry && offer.ferry.cost) || 0,
     driver: includeDriver ? distance * ECONOMY.driverPerKm : 0,
     liters
   };
@@ -77,7 +78,7 @@ export function missionNet(offer, vehicle = null, includeDriver = null) {
   return {
     ...costs,
     revenue: offer.price,
-    net: offer.price - costs.fuel - costs.tolls - costs.driver
+    net: offer.price - costs.fuel - costs.tolls - costs.ferry - costs.driver
   };
 }
 
