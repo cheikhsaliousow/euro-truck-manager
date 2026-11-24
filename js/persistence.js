@@ -82,6 +82,7 @@ function snapshot() {
     coinsEarned: S.coinsEarned,
     transactions: S.transactions,
     totals: S.totals,
+    tax: S.tax,
     fleet: S.fleet,
     activeVehicleId: S.activeVehicleId,
     trailers: S.trailers,
@@ -152,6 +153,29 @@ export function loadGame(slot = S.activeSaveSlot) {
   S.coinsEarned = Number(saved.coinsEarned) || 0;
   S.transactions = Array.isArray(saved.transactions) ? saved.transactions : [];
   S.totals = saved.totals || { revenue: 0, cost: 0, missions: 0, km: 0 };
+  S.tax = saved.tax && typeof saved.tax === 'object'
+    ? { ...saved.tax }
+    : {
+      periodStart: S.gameMinutes,
+      revenueStart: (S.totals && S.totals.revenue) || 0,
+      costStart: (S.totals && S.totals.cost) || 0,
+      paidTotal: 0,
+      lastBillAt: 0,
+      lastBillAmount: 0,
+      lastProfit: 0
+    };
+  S.tax.periodStart = Number.isFinite(Number(S.tax.periodStart)) ? Number(S.tax.periodStart) : S.gameMinutes;
+  S.tax.periodStart = Math.min(S.tax.periodStart, S.gameMinutes);
+  S.tax.revenueStart = Number.isFinite(Number(S.tax.revenueStart))
+    ? Number(S.tax.revenueStart)
+    : ((S.totals && S.totals.revenue) || 0);
+  S.tax.costStart = Number.isFinite(Number(S.tax.costStart))
+    ? Number(S.tax.costStart)
+    : ((S.totals && S.totals.cost) || 0);
+  S.tax.paidTotal = Math.max(0, Number(S.tax.paidTotal) || 0);
+  S.tax.lastBillAt = Math.max(0, Number(S.tax.lastBillAt) || 0);
+  S.tax.lastBillAmount = Math.max(0, Number(S.tax.lastBillAmount) || 0);
+  S.tax.lastProfit = Math.max(0, Number(S.tax.lastProfit) || 0);
 
   /* Flotte : migration des sauvegardes à un seul véhicule. */
   S.fleet = Array.isArray(saved.fleet)

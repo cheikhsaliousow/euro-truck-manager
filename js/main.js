@@ -9,6 +9,7 @@ import { saveGame, autosave } from './persistence.js';
 import { advanceRealTime } from './clock.js';
 import { tickMissions, tickMarket, tickRequests } from './missions.js';
 import { tickLoan } from './bank.js';
+import { tickIncomeTax } from './tax.js';
 import { updateCandidates, tickDriverPayroll, tickDriverCondition, tickDriverContracts } from './drivers.js';
 import { advanceMarket } from './market.js';
 import { notify } from './feedback.js';
@@ -31,6 +32,7 @@ function boot() {
     tickMarket();
     tickRequests();
     tickLoan();
+    tickIncomeTax();
     const marketTick = advanceMarket();
     if (marketTick.changed) {
       marketTick.newEvents.forEach(event => notify(

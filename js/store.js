@@ -62,6 +62,17 @@ export const S = {
   /* Banque */
   loan: null,
 
+  /* Impôt sur le revenu */
+  tax: {
+    periodStart: 0,
+    revenueStart: 0,
+    costStart: 0,
+    paidTotal: 0,
+    lastBillAt: 0,
+    lastBillAmount: 0,
+    lastProfit: 0
+  },
+
   /* Marché */
   market: null,
 

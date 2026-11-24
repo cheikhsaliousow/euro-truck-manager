@@ -30,6 +30,7 @@ import {
   PERMIT_LABELS, allowedCategories, driverCondition, driverEnsemble, driverPermit,
   restQuote, trainingQuote, DRIVER_CONTRACT_DAYS
 } from './drivers.js';
+import { incomeTaxSummary } from './tax.js';
 
 const icon = (name, cls = 'w-4 h-4') => `<i data-lucide="${name}" class="${cls}"></i>`;
 
@@ -865,6 +866,7 @@ export function renderStats() {
   const totals = S.totals || {};
   const balance = (totals.revenue || 0) - (totals.cost || 0);
   const deliveries = totals.missions || 0;
+  const tax = incomeTaxSummary();
   if (kpis) {
     kpis.innerHTML = [
       ['Trésorerie', formatMoney(S.money), 'text-slate-900'],
@@ -874,7 +876,9 @@ export function renderStats() {
       ['Livraisons', String(deliveries), 'text-slate-900'],
       ['Distance', formatKm(totals.km), 'text-slate-900'],
       ['Gain moyen', deliveries ? formatMoney(Math.round((totals.revenue || 0) / deliveries)) : '—', 'text-slate-900'],
-      ['Distance moyenne', deliveries ? formatKm(Math.round((totals.km || 0) / deliveries)) : '—', 'text-slate-900']
+      ['Distance moyenne', deliveries ? formatKm(Math.round((totals.km || 0) / deliveries)) : '—', 'text-slate-900'],
+      ['Impôt payé', formatMoney(tax.paidTotal), 'text-rose-700'],
+      ['Impôt estimé', formatMoney(tax.estimated), 'text-amber-700']
     ].map(([label, value, tone]) => `
       <div class="stat-tile">
         <p class="stat-label">${label}</p>

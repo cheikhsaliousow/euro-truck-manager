@@ -440,6 +440,15 @@ function createCompany() {
   S.gameMinutes = 0;
   S.transactions = [];
   S.totals = { revenue: 0, cost: 0, missions: 0, km: 0 };
+  S.tax = {
+    periodStart: 0,
+    revenueStart: 0,
+    costStart: 0,
+    paidTotal: 0,
+    lastBillAt: 0,
+    lastBillAmount: 0,
+    lastProfit: 0
+  };
   S.offers = [];
   S.history = [];
   S.notifications = [];

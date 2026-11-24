@@ -199,13 +199,13 @@ function buildOffer(from, destination, index, truck, driver = null, trailer = nu
      l'immobilisation du véhicule. Il rend aussi les courtes distances
      rentables sans gonfler artificiellement le prix au kilomètre. */
   const fixedFee = spec.combo
-    ? 280
-    : family === 'tracteur' ? 220
-      : family === 'benne' ? 120
-        : family === 'frigorifique' ? 140
-          : family === 'betaillere' ? 140
-            : family === 'citerne' ? 160
-              : family === 'fourgon' ? 90 : 60;
+    ? 160
+    : family === 'tracteur' ? 130
+      : family === 'benne' ? 70
+        : family === 'frigorifique' ? 80
+          : family === 'betaillere' ? 80
+            : family === 'citerne' ? 90
+              : family === 'fourgon' ? 50 : 30;
 
   /* Destination nationale ou internationale : la zone débloquée, la
      réputation et l'agence de départ influencent le tarif. */
@@ -224,17 +224,25 @@ function buildOffer(from, destination, index, truck, driver = null, trailer = nu
 
   const rate = ECONOMY.baseRatePerKm * rateMultiplier
     * (1 + zoneBonus) * (1 + agencyBonus) * reputationBonus;
-  const rawPrice = distanceKm * rate * weightFactor * cargo.multiplier
-    * (product.value || 1) * demandMultiplier * distanceFactor + fixedFee;
+  /* Les marchandises à forte valeur restent mieux payées, mais leur effet
+     est compressé pour éviter des missions à 8-10 €/km. */
+  const productValue = Math.sqrt(Math.max(0.5, Number(product.value) || 1));
+  const marketMultiplier = clamp(
+    cargo.multiplier * productValue * demandMultiplier,
+    0.8,
+    2.6
+  );
+  const rawPrice = distanceKm * rate * weightFactor * marketMultiplier
+    * distanceFactor + fixedFee;
   const minimum = spec.combo
-    ? 800
+    ? 650
     : family === 'tracteur'
-      ? 650
-      : family === 'benne' ? 320
-        : family === 'frigorifique' ? 380
-          : family === 'betaillere' ? 380
-            : family === 'citerne' ? 420
-              : family === 'fourgon' ? 260 : 180;
+      ? 550
+      : family === 'benne' ? 280
+        : family === 'frigorifique' ? 320
+          : family === 'betaillere' ? 320
+            : family === 'citerne' ? 350
+              : family === 'fourgon' ? 230 : 150;
   const basePrice = Math.max(minimum, Math.round(rawPrice / 10) * 10);
 
   const travelMin = (distanceKm / spec.speedKmh) * 60;

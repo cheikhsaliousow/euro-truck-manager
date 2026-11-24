@@ -340,6 +340,7 @@ tests/
   mission-stops.test.mjs  arrêts en route et reprise sans recul (node --test)
   routing-nearest.test.mjs  recherche accélérée du point de route le plus proche (node --test)
   sites.test.mjs      stations, garages et noms d’entreprises (node --test)
+  tax.test.mjs        barème progressif de l’impôt sur le revenu (node --test)
 ```
 
 ## Règles et données
@@ -348,10 +349,16 @@ tests/
   peuvent rouler en parallèle. Chaque contrat exige un chauffeur assigné.
 - Les missions partent toujours de la ville où se trouve le camion.
 - Après livraison, de nouvelles offres sont générées sur place.
-- Prix : `distance × 1,45 €/km × coefficient de poids × coefficient de marchandise`
+- Prix : `distance × 1,20 €/km × coefficient de poids × coefficient de marché`
   `+ forfait fixe par mission` (chargement, mise à quai, immobilisation),
   modulé par la demande du pays, les événements et la fidélité du client.
-  Les trajets longs ne sont plus pénalisés.
+  Les trajets longs ne sont plus pénalisés et l’effet des marchandises à très
+  forte valeur est plafonné pour éviter les tarifs extrêmes.
+- **Impôt sur le revenu** : tous les **30 jours de jeu**, sur le bénéfice réel
+  de la période (revenus encaissés moins coûts payés). Barème progressif :
+  **0 % jusqu’à 5 000 €**, **10 % jusqu’à 20 000 €**, **20 % jusqu’à
+  50 000 €**, puis **30 %**. Prélèvement automatique, montant estimé visible
+  dans **Statistiques**.
 - Coûts : carburant (31,5 L/100 km à 1,78 €/L), péages (0,075 €/km),
   chauffeur (0,16 €/km).
 - Retard : 2,5 % du prix par heure, plafonné à 60 %.
