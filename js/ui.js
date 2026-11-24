@@ -23,7 +23,7 @@ import {
 import { focusCity, focusMission, invalidateMap, renderSiteMarkers, updateTruckPosition } from './map.js';
 import { loadRoute } from './routing.js';
 import { markNotificationsRead, closeModal, openModal, confirmAction, notify, toast } from './feedback.js';
-import { buyVehicle, selectVehicle, sellVehicle, saleValue, maintenanceCost, maintenanceDueKm, serviceVehicle, sendTruckToSite, useSite, garageChoicesForTruck, attachTrailer, detachTrailer, sellTrailer } from './fleet.js';
+import { buyVehicle, selectVehicle, sellVehicle, saleValue, maintenanceCost, maintenanceDueKm, serviceVehicle, sendTruckToSite, useSite, garageChoicesForTruck, grantVehicles, attachTrailer, detachTrailer, sellTrailer } from './fleet.js';
 import { saveNow, resetGame, loadGame } from './persistence.js';
 import { settings, setSetting, resetSettings } from './settings.js';
 import { BANKS, takeLoan, repayLoan, quote } from './bank.js';
@@ -33,7 +33,7 @@ import { NATIONAL_ZONE, ZONES, canOpenHub, canUnlockZone, reputationOf, zoneById
 import {
   renderMail, renderBank, renderBankSimulator, renderStats, renderObjectivesPage,
   renderAccount, renderRanking, renderSettingsPage, renderShop, renderOperations,
-  renderNetwork, COIN_PACKS
+  renderNetwork, COIN_PACKS, PREMIUM_PACK, premiumPackModalBody
 } from './pages.js';
 import { addTransaction } from './finance.js';
 import { hasGarageIn } from './sites.js';
@@ -1752,6 +1752,33 @@ function openGarageChooser(truckId) {
   });
 }
 
+function buyPremiumPack() {
+  if (S.premiumPackPurchased) {
+    toast('Ce pack est déjà dans votre flotte.', { icon: 'check', tone: 'amber' });
+    return;
+  }
+  const city = (S.company && S.company.homeCity) || 'Lille';
+  const created = grantVehicles(PREMIUM_PACK.vehicles.map(vehicle => vehicle.modelId), city);
+  if (!created.length) {
+    toast('Le pack n’a pas pu être ajouté.', { icon: 'alert-triangle', tone: 'red' });
+    return;
+  }
+  /* Brancher ici la validation du reçu App Store / Google Play / Stripe
+     avant d'appeler grantVehicles. */
+  S.premiumPackPurchased = true;
+  S.premiumPackPurchasedAt = S.gameMinutes;
+  closeModal();
+  notify(
+    'Pack Flotte Premium',
+    `${created.length} véhicules premium ajoutés à votre flotte à ${city}.`,
+    'fleet'
+  );
+  toast(`${created.length} véhicules ajoutés à votre flotte.`, { icon: 'package', tone: 'green' });
+  renderShop();
+  renderFleet();
+  renderIcons();
+}
+
 const ACTIONS = {
   'map-zoom-in': () => { if (S.map) S.map.zoomIn(); },
   'map-zoom-out': () => { if (S.map) S.map.zoomOut(); },
@@ -2302,6 +2329,21 @@ const ACTIONS = {
   },
   'loan-preview': () => previewLoan(),
   'bank-sim': () => renderBankSimulator(),
+  'shop-pack-open': () => {
+    if (S.premiumPackPurchased) {
+      toast('Ce pack est déjà dans votre flotte.', { icon: 'check', tone: 'amber' });
+      return;
+    }
+    openModal({
+      title: PREMIUM_PACK.label,
+      sub: `10 véhicules premium · ${PREMIUM_PACK.priceLabel}`,
+      body: premiumPackModalBody(),
+      actions: [
+        { label: 'Annuler', className: 'btn-light' },
+        { label: `Acheter pour ${PREMIUM_PACK.priceLabel}`, className: 'btn-dark', onClick: buyPremiumPack }
+      ]
+    });
+  },
   'shop-buy': (el) => {
     const pack = COIN_PACKS.find(item => item.id === el.dataset.id);
     if (!pack) return;

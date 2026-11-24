@@ -1094,6 +1094,89 @@ export const COIN_PACKS = [
   }
 ];
 
+/* Pack payant de 10 véhicules premium. Les modèles correspondent aux
+   visuels fournis par le propriétaire du projet. */
+export const PREMIUM_PACK = {
+  id: 'fleet-premium',
+  label: 'Pack Flotte Premium',
+  price: 14.99,
+  priceLabel: '14,99 €',
+  vehicles: [
+    { modelId: 'meseta-b20', name: 'Meseta B-20', label: 'Bétaillère', price: 110000, image: 'assets/packs/meseta-b20.png' },
+    { modelId: 'pampa-c40', name: 'Pampa C-40', label: 'Citerne', price: 170000, image: 'assets/packs/pampa-c40.png' },
+    { modelId: 'ironhaul-i30', name: 'IronHaul I-30', label: 'Remorque frigorifique', price: 28000, image: 'assets/packs/ironhaul-i30.png' },
+    { modelId: 'kruger-k50', name: 'Kruger K50', label: 'Benne', price: 175000, image: 'assets/packs/kruger-k50.png' },
+    { modelId: 'auvray-e10', name: 'Auvray E-10', label: 'Camionnette électrique', price: 45000, image: 'assets/packs/auvray-e10.png' },
+    { modelId: 'lyonel-l3', name: 'Lyonel L3', label: 'Fourgon', price: 46000, image: 'assets/packs/lyonel-l3.png' },
+    { modelId: 'stetson-king', name: 'Stetson King', label: 'Tracteur routier', price: 175000, image: 'assets/packs/stetson-king.png' },
+    { modelId: 'steinbach-spro', name: 'Steinbach S-Pro', label: 'Fourgon', price: 54000, image: 'assets/packs/steinbach-spro.png' },
+    { modelId: 'stetson-ranger', name: 'Stetson Ranger', label: 'Tracteur routier', price: 120000, image: 'assets/packs/stetson-ranger.png' },
+    { modelId: 'tropic-tev', name: 'Tropic T-EV', label: 'Camion frigorifique électrique', price: 220000, image: 'assets/packs/tropic-tev.png' }
+  ]
+};
+PREMIUM_PACK.totalValue = PREMIUM_PACK.vehicles.reduce((sum, item) => sum + (Number(item.price) || 0), 0);
+
+function premiumPackHero() {
+  const pack = PREMIUM_PACK;
+  const owned = !!S.premiumPackPurchased;
+  return `
+    <div class="shop-premium-hero">
+      <div class="shop-premium-copy">
+        <span class="shop-premium-kicker">Offre premium</span>
+        <h2 class="shop-premium-title">${esc(pack.label)}</h2>
+        <p class="shop-premium-sub">10 véhicules pour lancer ou compléter votre flotte.</p>
+        <div class="shop-premium-badges">
+          <span class="shop-premium-badge">10 véhicules</span>
+          <span class="shop-premium-badge">Valeur ${formatMoney(pack.totalValue)}</span>
+          <span class="shop-premium-badge">Achat unique</span>
+        </div>
+        <div class="shop-premium-price-row">
+          <div>
+            <p class="shop-premium-price">${pack.priceLabel}</p>
+            <p class="shop-premium-price-note">soit ${(pack.price / pack.vehicles.length).toFixed(2).replace('.', ',')} € / véhicule</p>
+          </div>
+          ${owned
+            ? '<span class="shop-premium-owned">Déjà dans votre flotte</span>'
+            : `<button type="button" class="shop-premium-cta" data-action="shop-pack-open">Voir le pack</button>`}
+        </div>
+      </div>
+      <div class="shop-premium-gallery">
+        ${pack.vehicles.map(vehicle => `
+          <div class="shop-premium-thumb" title="${esc(vehicle.name)} · ${esc(vehicle.label)}">
+            <img src="${vehicle.image}" alt="" decoding="async">
+            <span>${esc(vehicle.name)}</span>
+          </div>`).join('')}
+      </div>
+    </div>`;
+}
+
+export function premiumPackModalBody() {
+  const pack = PREMIUM_PACK;
+  const city = (S.company && S.company.homeCity) || 'votre dépôt';
+  return `
+    <div class="premium-pack-summary">
+      <div class="min-w-0">
+        <p class="premium-pack-kicker">Pack Flotte Premium</p>
+        <p class="premium-pack-lead">10 véhicules · valeur en jeu ${formatMoney(pack.totalValue)}</p>
+      </div>
+      <p class="premium-pack-price">${pack.priceLabel}</p>
+    </div>
+    <div class="premium-pack-grid">
+      ${pack.vehicles.map(vehicle => `
+        <div class="premium-pack-item">
+          <span class="premium-pack-thumb"><img src="${vehicle.image}" alt="" decoding="async"></span>
+          <span class="premium-pack-info">
+            <b>${esc(vehicle.name)}</b>
+            <span>${esc(vehicle.label)}</span>
+            <em>${formatMoney(vehicle.price)}</em>
+          </span>
+        </div>`).join('')}
+    </div>
+    <p class="premium-pack-note">Les 10 véhicules sont ajoutés à <b>${esc(city)}</b>. Les chauffeurs ne sont pas inclus : recrutez-les dans <b>Mail → Candidatures</b>.</p>
+    <p class="premium-pack-note">Achat unique · aucun abonnement.</p>
+  `;
+}
+
 export function renderShop() {
   const coins = Number(S.coins) || 0;
   const badge = document.getElementById('shop-coins');
@@ -1103,7 +1186,7 @@ export function renderShop() {
 
   const list = document.getElementById('shop-list');
   if (!list) return;
-  list.innerHTML = COIN_PACKS.map(pack => {
+  list.innerHTML = premiumPackHero() + COIN_PACKS.map(pack => {
     const affordable = coins >= pack.coins;
     const blocked = pack.id === 'fuel' && !S.truck;
     const disabled = !affordable || blocked;

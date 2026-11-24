@@ -80,6 +80,8 @@ function snapshot() {
     money: S.money,
     coins: S.coins,
     coinsEarned: S.coinsEarned,
+    premiumPackPurchased: S.premiumPackPurchased,
+    premiumPackPurchasedAt: S.premiumPackPurchasedAt,
     transactions: S.transactions,
     totals: S.totals,
     tax: S.tax,
@@ -151,6 +153,8 @@ export function loadGame(slot = S.activeSaveSlot) {
   S.money = Number(saved.money) || 0;
   S.coins = Number(saved.coins) || 0;
   S.coinsEarned = Number(saved.coinsEarned) || 0;
+  S.premiumPackPurchased = !!saved.premiumPackPurchased;
+  S.premiumPackPurchasedAt = Number(saved.premiumPackPurchasedAt) || 0;
   S.transactions = Array.isArray(saved.transactions) ? saved.transactions : [];
   S.totals = saved.totals || { revenue: 0, cost: 0, missions: 0, km: 0 };
   S.tax = saved.tax && typeof saved.tax === 'object'

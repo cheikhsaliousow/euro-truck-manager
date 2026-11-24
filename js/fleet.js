@@ -113,6 +113,42 @@ export function buyVehicle(modelId) {
   return vehicle;
 }
 
+export function grantVehicles(modelIds, city) {
+  const place = city
+    || (S.company && S.company.homeCity)
+    || (S.truck && S.truck.city)
+    || 'Paris';
+  const created = [];
+  for (const modelId of modelIds || []) {
+    const spec = vehicleById(modelId);
+    if (!spec) continue;
+    const vehicle = createVehicle(spec, place);
+    if (spec.kind === 'trailer') {
+      if (!Array.isArray(S.trailers)) S.trailers = [];
+      S.trailers.push(vehicle);
+      if (!S.activeTrailerId) S.activeTrailerId = vehicle.id;
+    } else {
+      S.fleet.push(vehicle);
+      if (!S.truck) {
+        S.truck = vehicle;
+        S.activeVehicleId = vehicle.id;
+      }
+      generateOffersForTruck(vehicle);
+    }
+    created.push(vehicle);
+  }
+  if (created.length) {
+    refreshTruckMarker();
+    notify(
+      'Pack Flotte Premium',
+      `${created.length} véhicules ajoutés à votre flotte à ${place}.`,
+      'fleet'
+    );
+    if (typeof S.onChange === 'function') S.onChange();
+  }
+  return created;
+}
+
 export function attachTrailer(id) {
   const trailer = (S.trailers || []).find(item => item.id === id);
   if (!trailer) return false;
