@@ -1483,7 +1483,7 @@ function showDeliverySummary(record, offer, truck, driver = null) {
       <dl class="mt-3">
         <div class="kv"><dt>Camion</dt><dd>${esc(truck.brand)} ${esc(truck.model)} · ${esc(truck.plate || '')}</dd></div>
         <div class="kv"><dt>Chauffeur</dt><dd>${driver ? esc(driver.name) : 'Sans chauffeur'}</dd></div>
-        <div class="kv"><dt>Marchandise</dt><dd class="flex items-center justify-end gap-2">${image ? `<img src="${image}" alt="" class="summary-thumb">` : ''}<span>${esc(offer.productName || offer.cargoLabel)}</span></dd></div>
+        <div class="kv"><dt>Marchandise</dt><dd class="flex items-center justify-end gap-2">${image ? `<img src="${image}" alt="" class="summary-thumb" width="160" height="160" loading="eager" decoding="async">` : ''}<span>${esc(offer.productName || offer.cargoLabel)}</span></dd></div>
         <div class="kv"><dt>Prix du fret</dt><dd class="pos">${formatMoney(record.price)}</dd></div>
         <div class="kv"><dt>Zone</dt><dd>${esc(record.zoneLabel || 'Marché national')}</dd></div>
         <div class="kv"><dt>Distance</dt><dd>${record.distanceKm.toLocaleString('fr-FR')} km</dd></div>

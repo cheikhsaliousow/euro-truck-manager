@@ -323,6 +323,9 @@ python -m http.server 8080
   affichées dans la création, la Flotte, le Classement et la carte.
 - **Flotte fluide** : seules les photos du véhicule affiché et de ses voisins
   sont préchargées ; la nouvelle photo arrive en fondu sans écran vide.
+- **Contrats instantanés** : les icônes produits sont servies en **WebP
+  160 px** (moins de 1 Mo pour les 198 visuels, contre 31 Mo en PNG),
+  préchargées pour les demandes visibles et mises en cache par le serveur.
 
 ## Structure
 
@@ -333,7 +336,7 @@ truck.css             composants propres au fret
 assets/vendor/        Tailwind, Leaflet, Lucide, police Inter (locaux)
 assets/vendor/protomaps/  rendu vectoriel protomaps-leaflet
 assets/maps/*.pmtiles  packs vectoriels hors ligne des 5 continents + fond mondial
-assets/products/      icônes des produits (fournies par le propriétaire)
+assets/products/      icônes des produits (originales PNG + vignettes WebP 160 px)
 assets/vehicles/      photos réelles des 66 véhicules
 assets/sites/         visuels des marques de stations et de garages
 assets/packs/         visuels des packs Flotte Urbaine, Essentiel, Chantier & Froid et Premium

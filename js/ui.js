@@ -40,7 +40,7 @@ import { addTransaction, grantShopCash } from './finance.js';
 import { coinPriceOf, coinSaleValue, isCoinVehicle } from './coin-prices.js';
 import { hasGarageIn } from './sites.js';
 
-import { productImage } from './product-images.js';
+import { productImage, preloadProductImages } from './product-images.js';
 import { countryFlagSVG, countryCodeFromName } from './country-flags.js';
 
 /* Drapeau pays en SVG (rendu identique partout, y compris Windows). */
@@ -350,7 +350,7 @@ function productThumb(item, size = 'sm') {
   if (!src) {
     return `<div class="${cls} product-thumb--fallback">${icon(item && item.cargoIcon ? item.cargoIcon : 'package', 'w-4 h-4')}</div>`;
   }
-  return `<div class="${cls}"><img src="${src}" alt="" loading="lazy"></div>`;
+  return `<div class="${cls}"><img src="${src}" alt="" width="160" height="160" loading="eager" decoding="async"></div>`;
 }
 
 /* Icône produit compacte pour les tableaux d'offres et d'historique. */
@@ -358,7 +358,7 @@ function cargoIconHtml(item) {
   const name = item && (item.productName || item.cargoLabel);
   const src = name ? productImage(name) : null;
   if (src) {
-    return `<span class="cargo-ico"><img src="${src}" alt="" loading="lazy" decoding="async"></span>`;
+    return `<span class="cargo-ico"><img src="${src}" alt="" width="160" height="160" loading="lazy" decoding="async"></span>`;
   }
   return `<span class="cargo-ico">${icon(item && item.cargoIcon ? item.cargoIcon : 'package', 'w-3.5 h-3.5 text-slate-400')}</span>`;
 }
@@ -504,6 +504,7 @@ function selectedMission() {
 
 function renderMissionActive(host) {
   const missions = S.missions || [];
+  preloadProductImages(missions.slice(0, 8).map(mission => mission.offer.productName));
   if (!missions.length) {
     host.innerHTML = `
       <div class="panel-head">
@@ -627,6 +628,7 @@ function renderMissionHistory(host) {
   let records = all.filter(record => Number(record.arrivedAt) >= from);
   if (S.histStatus === 'late') records = records.filter(record => Number(record.lateMinutes) > 0);
   if (S.histStatus === 'ontime') records = records.filter(record => !(Number(record.lateMinutes) > 0));
+  preloadProductImages(records.slice(0, 20).map(record => record.productName));
 
   const totalNet = records.reduce((sum, record) => sum + (Number(record.net) || 0), 0);
   const totalKm = records.reduce((sum, record) => sum + (Number(record.distanceKm) || 0), 0);

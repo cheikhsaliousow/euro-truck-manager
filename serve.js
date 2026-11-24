@@ -49,9 +49,16 @@ const server = http.createServer((req, res) => {
 
     const ext = path.extname(filePath).toLowerCase();
     const contentType = MIME[ext] || 'application/octet-stream';
+    const isImage = ['.png', '.jpg', '.jpeg', '.webp', '.svg', '.ico'].includes(ext);
     const cacheControl = ext === '.pmtiles'
       ? 'public, max-age=31536000, immutable'
-      : 'no-cache';
+      : isImage ? 'public, max-age=86400' : 'no-cache';
+    const etag = `"${stat.size.toString(16)}-${Math.floor(stat.mtimeMs).toString(16)}"`;
+    if (req.headers['if-none-match'] === etag) {
+      res.writeHead(304, { 'ETag': etag, 'Cache-Control': cacheControl });
+      res.end();
+      return;
+    }
     const range = req.headers.range;
 
     /* Requêtes partielles : indispensables pour les archives PMTiles. */
@@ -85,7 +92,8 @@ const server = http.createServer((req, res) => {
         'Content-Range': `bytes ${start}-${end}/${stat.size}`,
         'Accept-Ranges': 'bytes',
         'Content-Length': end - start + 1,
-        'Cache-Control': cacheControl
+        'Cache-Control': cacheControl,
+        'ETag': etag
       });
       fs.createReadStream(filePath, { start, end }).pipe(res);
       return;
@@ -95,7 +103,8 @@ const server = http.createServer((req, res) => {
       'Content-Type': contentType,
       'Accept-Ranges': 'bytes',
       'Content-Length': stat.size,
-      'Cache-Control': cacheControl
+      'Cache-Control': cacheControl,
+      'ETag': etag
     });
     fs.createReadStream(filePath).pipe(res);
   });

@@ -21,7 +21,7 @@ import { countryFlagSVG, countryCodeFromName } from './country-flags.js';
 import {
   MAX_NEGOTIATION_ROUNDS, canAcceptOffer, missionNetEstimate, negotiationChance
 } from './missions.js';
-import { productImage } from './product-images.js';
+import { productImage, preloadProductImages } from './product-images.js';
 import {
   NATIONAL_ZONE, ZONES, availableCountries, canOpenHub, canUnlockZone, hubBonus, hubCost,
   hubCountOutsideHome, reputationOf, reputationTier, zoneCountries
@@ -190,7 +190,7 @@ function driverRow(driver) {
 function offerProductIcon(offer, size = 34, radius = 10) {
   const src = productImage(offer && offer.productName);
   if (src) {
-    return `<span class="mail-row-icon mail-product-icon" style="width:${size}px;height:${size}px;border-radius:${radius}px"><img src="${src}" alt="" loading="lazy" decoding="async"></span>`;
+    return `<span class="mail-row-icon mail-product-icon" style="width:${size}px;height:${size}px;border-radius:${radius}px"><img src="${src}" alt="" width="160" height="160" loading="eager" decoding="async"></span>`;
   }
   return `<span class="mail-row-icon" style="background:#eef2ff;color:#4338ca;width:${size}px;height:${size}px;border-radius:${radius}px">${icon('package', 'w-4 h-4')}</span>`;
 }
@@ -297,6 +297,7 @@ function renderRequestsPane() {
     ? all.filter(offer => offerCountryCode(offer) === S.mailCountry)
     : all;
   if (!requests.some(offer => offer.id === S.mailRequestId)) S.mailRequestId = null;
+  preloadProductImages(requests.slice(0, 20).map(offer => offer.productName));
   setMailPaneHeading('Demandes de fret', requests.length, 'demande');
   if (list) {
     list.innerHTML = requests.length
@@ -318,6 +319,7 @@ function renderRequestDetail() {
     return;
   }
   if (app) app.classList.add('mail-reading');
+  preloadProductImages([offer.productName]);
   const truckInfo = offerTruckInfo(offer);
   const truck = truckInfo.truck;
   const net = missionNetEstimate(offer, truck);
@@ -353,7 +355,7 @@ function renderRequestDetail() {
 
       <div class="offer-product-strip">
         ${productImage(offer.productName)
-          ? `<img class="offer-product-strip__img" src="${productImage(offer.productName)}" alt="" loading="lazy" decoding="async">`
+          ? `<img class="offer-product-strip__img" src="${productImage(offer.productName)}" alt="" width="160" height="160" loading="eager" decoding="async">`
           : `<span class="offer-product-strip__img offer-product-strip__fallback">${icon('package', 'w-5 h-5')}</span>`}
         <div class="min-w-0 flex-1">
           <p class="text-[8px] font-bold uppercase tracking-wider text-slate-500">Marchandise</p>
