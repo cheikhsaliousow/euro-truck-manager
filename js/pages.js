@@ -1079,6 +1079,28 @@ export function renderRanking() {
 
 /* Deux packs premium. Les modèles correspondent aux visuels fournis par
    le propriétaire du projet. */
+export const URBAN_PACK = {
+  id: 'fleet-urban',
+  label: 'Pack Flotte Urbaine',
+  kicker: 'Pack d’entrée',
+  subtitle: '9 utilitaires pour les tournées et la livraison urbaine.',
+  price: 5.99,
+  priceLabel: '5,99 €',
+  flag: 'urbanPackPurchased',
+  flagAt: 'urbanPackPurchasedAt',
+  vehicles: [
+    { modelId: 'auvray-c35', name: 'Auvray C35', label: 'Camionnette', price: 42000, image: 'assets/packs/auvray-c35.png' },
+    { modelId: 'steinbach-sbase', name: 'Steinbach S-Base', label: 'Fourgon', price: 36000, image: 'assets/packs/steinbach-sbase.png' },
+    { modelId: 'steinbach-svolt', name: 'Steinbach S-Volt', label: 'Fourgon électrique', price: 68000, image: 'assets/packs/steinbach-svolt.png' },
+    { modelId: 'colossus-c250', name: 'Colossus C-250', label: 'Fourgon', price: 40000, image: 'assets/packs/colossus-c250.png' },
+    { modelId: 'baxter-volt', name: 'Baxter Volt', label: 'Camionnette électrique', price: 55000, image: 'assets/packs/baxter-volt.png' },
+    { modelId: 'colossus-c400', name: 'Colossus C-400', label: 'Fourgon', price: 60000, image: 'assets/packs/colossus-c400.png' },
+    { modelId: 'auvray-e10', name: 'Auvray E-10', label: 'Camionnette électrique', price: 45000, image: 'assets/packs/auvray-e10.png' },
+    { modelId: 'lyonel-l3', name: 'Lyonel L3', label: 'Fourgon', price: 46000, image: 'assets/packs/lyonel-l3.png' },
+    { modelId: 'steinbach-spro', name: 'Steinbach S-Pro', label: 'Fourgon', price: 54000, image: 'assets/packs/steinbach-spro.png' }
+  ]
+};
+
 export const ESSENTIAL_PACK = {
   id: 'fleet-essential',
   label: 'Pack Flotte Essentiel',
@@ -1143,14 +1165,14 @@ export const PREMIUM_PACK = {
   ]
 };
 
-for (const pack of [ESSENTIAL_PACK, HEAVY_PACK, PREMIUM_PACK]) {
+for (const pack of [URBAN_PACK, ESSENTIAL_PACK, HEAVY_PACK, PREMIUM_PACK]) {
   pack.totalValue = pack.vehicles.reduce((sum, item) => sum + (Number(item.price) || 0), 0);
   for (const vehicle of pack.vehicles) {
     vehicle.thumb = vehicle.image.replace('assets/packs/', 'assets/packs/thumbs/');
   }
 }
 
-export const SHOP_PACKS = [ESSENTIAL_PACK, HEAVY_PACK, PREMIUM_PACK];
+export const SHOP_PACKS = [URBAN_PACK, ESSENTIAL_PACK, HEAVY_PACK, PREMIUM_PACK];
 
 function packOwned(pack) {
   return !!(pack && S[pack.flag]);
