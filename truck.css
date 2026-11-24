@@ -2038,20 +2038,6 @@ body[data-background="mail"] #appBackground::after {
   height: 100%;
   object-fit: contain;
 }
-.shop-coin-convert {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  margin-top: 10px;
-  padding: 10px 12px;
-  border: 1px solid #fde68a;
-  border-radius: 11px;
-  background: #fffbeb;
-}
-.shop-coin-convert .shop-offer-title { margin: 0; color: #78350f; }
-.shop-coin-convert .shop-offer-sub { color: #b45309; }
-.shop-coin-convert .shop-offer-buy { background: #b45309; }
 @media (min-width: 640px) {
   .shop-offer-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

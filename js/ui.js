@@ -13,6 +13,7 @@ import {
 import {
   acceptOffer, acceptCounterOffer, availableMissionStops, cancelMissionStop, cityByName,
   generateAllOffers, missionForTruck, missionProgress, missionNetEstimate,
+  missionInstantFinishCost, finishMissionInstantly,
   negotiateOffer, negotiationChance, refuseRequest, scheduleMissionStop,
   MAX_NEGOTIATION_ROUNDS
 } from './missions.js';
@@ -712,6 +713,12 @@ function activeMissionDetail(mission = selectedMission()) {
   const ratio = Math.round(missionProgress(mission) * 100);
   const phase = mission.phase === 'loading' ? 'Chargement en cours' : 'En route';
   const remaining = Math.max(0, mission.arriveAt - S.gameMinutes);
+  const instantCost = missionInstantFinishCost(mission);
+  const coins = Number(S.coins) || 0;
+  const canInstant = coins >= instantCost;
+  const remainingKm = Math.max(1, Math.round(
+    (Number(mission.route && mission.route.distanceKm) || 0) - (Number(mission.routeKm) || 0)
+  ));
 
   return `
     <div class="detail-hero">
@@ -749,7 +756,15 @@ function activeMissionDetail(mission = selectedMission()) {
 
     ${missionStopsBlock(mission)}
 
-    <button type="button" class="btn-dark w-full mt-3" data-action="focus-mission" data-id="${mission.id}">
+    <button type="button" class="btn-light w-full mt-3" data-action="mission-finish-instant" data-id="${mission.id}" ${canInstant ? '' : 'disabled'}>
+      ${icon('zap', 'w-4 h-4')} Terminer instantanément · ${instantCost} pièces
+    </button>
+    <p class="text-[9px] text-slate-500 mt-1.5">
+      ${remainingKm} km restants · 1 pièce par tranche de 25 km · la livraison rapporte 1 pièce.
+    </p>
+    ${canInstant ? '' : `<p class="text-[9px] font-semibold text-rose-600 mt-1">Il manque ${instantCost - coins} pièce${instantCost - coins > 1 ? 's' : ''}.</p>`}
+
+    <button type="button" class="btn-dark w-full mt-2" data-action="focus-mission" data-id="${mission.id}">
       ${icon('map', 'w-4 h-4')} Voir le véhicule sur la carte
     </button>`;
 }
@@ -1821,26 +1836,6 @@ function buyShopOffer(kind, id) {
   renderIcons();
 }
 
-function convertCoins() {
-  const coins = Number(S.coins) || 0;
-  if (coins <= 0) {
-    toast('Aucune pièce à convertir.', { icon: 'alert-triangle', tone: 'amber' });
-    return;
-  }
-  const cash = coins * 2000;
-  grantShopCash(cash, 'Conversion de pièces');
-  S.coins = 0;
-  notify(
-    'Pièces converties',
-    `${coins} pièce${coins > 1 ? 's' : ''} converties en ${formatMoney(cash)}.`,
-    'finance'
-  );
-  toast(`${formatMoney(cash)} crédités sur votre compte.`, { icon: 'wallet', tone: 'green' });
-  renderShop();
-  renderHeader();
-  renderIcons();
-}
-
 const ACTIONS = {
   'map-zoom-in': () => { if (S.map) S.map.zoomIn(); },
   'map-zoom-out': () => { if (S.map) S.map.zoomOut(); },
@@ -1992,6 +1987,26 @@ const ACTIONS = {
       renderMissions();
       renderIcons();
     }
+  },
+  'mission-finish-instant': (el) => {
+    const mission = (S.missions || []).find(item => item.id === el.dataset.id);
+    if (!mission) return;
+    const cost = missionInstantFinishCost(mission);
+    const remainingKm = Math.max(1, Math.round(
+      (Number(mission.route && mission.route.distanceKm) || 0) - (Number(mission.routeKm) || 0)
+    ));
+    confirmAction({
+      title: 'Terminer le trajet ?',
+      message: `Le camion arrivera immédiatement à ${mission.offer.toName}. Coût : ${cost} pièces pour ${remainingKm} km restants. La livraison rapporte 1 pièce.`,
+      confirmLabel: `Terminer · ${cost} pièces`,
+      onConfirm: () => {
+        if (finishMissionInstantly(mission.id)) {
+          renderMissions();
+          renderFleet();
+          renderIcons();
+        }
+      }
+    });
   },
   'mission-select': (el) => {
     if (!(S.missions || []).some(mission => mission.id === el.dataset.id)) return;
@@ -2397,7 +2412,6 @@ const ACTIONS = {
     renderIcons();
   },
   'shop-buy-offer': (el) => buyShopOffer(el.dataset.kind, el.dataset.id),
-  'shop-convert-coins': () => convertCoins(),
   'shop-pack-open': (el) => {
     const pack = SHOP_PACKS.find(item => item.id === el.dataset.pack) || SHOP_PACKS[0];
     if (!pack) return;

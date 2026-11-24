@@ -27,6 +27,7 @@ import { clamp, formatDuration, formatMoney, formatSignedMoney, pick, uid, weigh
 import { formatGameDateTime } from './clock.js';
 import { productImage } from './product-images.js';
 import { drawMissionRoute, refreshTruckMarker, updateTruckPosition } from './map.js';
+import { instantFinishCoinCost } from './trip-cost.js';
 
 /* Demandes de fret reçues par mail : quelques offres par camion. */
 export const REQUEST_CAP = 120;
@@ -1241,6 +1242,53 @@ export function tickMissions(silent = false) {
     if (typeof S.onChange === 'function') S.onChange();
   }
   return result;
+}
+
+export function missionInstantFinishCost(mission) {
+  if (!mission || !mission.route) return 0;
+  const total = Math.max(1, Number(mission.route.distanceKm) || 0);
+  const current = Math.max(0, Number(mission.routeKm) || 0);
+  return instantFinishCoinCost(Math.max(1, total - current));
+}
+
+/* Termine immédiatement la mission en cours. Les coûts d'exploitation
+   (carburant, péages, chauffeur) et la livraison restent normaux ; seuls
+   le temps de trajet et les kilomètres restants sont sautés. */
+export function finishMissionInstantly(missionId) {
+  const mission = (S.missions || []).find(item => item.id === missionId);
+  if (!mission) return false;
+  if (!['loading', 'driving'].includes(mission.phase)) {
+    toast('Ce trajet ne peut pas être terminé maintenant.', { icon: 'alert-triangle', tone: 'amber' });
+    return false;
+  }
+  const cost = missionInstantFinishCost(mission);
+  const coins = Number(S.coins) || 0;
+  if (coins < cost) {
+    toast(`Il manque ${cost - coins} pièce${cost - coins > 1 ? 's' : ''}.`, {
+      icon: 'coins', tone: 'red'
+    });
+    return false;
+  }
+  const truck = (S.fleet || []).find(item => item.id === mission.truckId);
+  if (!truck) return false;
+
+  S.coins = coins - cost;
+  mission.stop = null;
+  mission.routeKm = mission.route.distanceKm;
+  mission.distanceDrivenKm = Math.max(
+    Number(mission.distanceDrivenKm) || 0,
+    Number(mission.route.distanceKm) || 0
+  );
+  consumeMissionFuel(mission);
+  const destination = mission.offer.toName;
+  completeMission(mission.id, false);
+  notify(
+    'Trajet terminé',
+    `${truck.brand} ${truck.model} est arrivé à ${destination} · ${cost} pièces utilisées.`,
+    'mission'
+  );
+  toast(`Trajet terminé · ${cost} pièces utilisées.`, { icon: 'zap', tone: 'green' });
+  return true;
 }
 
 export function completeMission(missionId = null, showSummary = true) {

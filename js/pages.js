@@ -1194,8 +1194,8 @@ export const CASH_OFFERS = [
   { id: 'cash-7', price: 49.99, cash: 3250000, label: 'Méga trésorerie', bonus: '+29 %' }
 ];
 
-/* 1 pièce = 2 000 € à la conversion. Les offres de pièces restent
-   légèrement moins intéressantes que l'argent direct. */
+/* Les pièces servent à terminer un trajet instantanément :
+   1 pièce par tranche de 25 km restants, maximum 100 par trajet. */
 export const COIN_OFFERS = [
   { id: 'coin-1', price: 0.99, coins: 25, label: 'Poignée de pièces', bonus: '' },
   { id: 'coin-2', price: 1.99, coins: 52, label: 'Petit sac de pièces', bonus: '+5 %' },
@@ -1346,7 +1346,7 @@ function coinOfferCard(offer) {
       </div>
       <p class="shop-offer-title">${esc(offer.label)}</p>
       <p class="shop-offer-amount shop-offer-amount--coin">${offer.coins.toLocaleString('fr-FR')} pièces</p>
-      <p class="shop-offer-sub">≈ ${formatMoney(offer.coins * 2000)} à la conversion</p>
+      <p class="shop-offer-sub">≈ ${(offer.coins * 25).toLocaleString('fr-FR')} km de trajet instantané</p>
       <div class="shop-offer-foot">
         <span class="shop-offer-bonus">${offer.bonus ? esc(offer.bonus) : '&nbsp;'}</span>
         <button type="button" class="shop-offer-buy" data-action="shop-buy-offer" data-kind="coins" data-id="${offer.id}">Acheter</button>
@@ -1366,7 +1366,7 @@ function comboOfferCard(offer) {
         <span>${icon('wallet', 'w-3.5 h-3.5')} ${formatMoney(offer.cash)}</span>
         <span>${coinIcon(14)} ${offer.coins.toLocaleString('fr-FR')} pièces</span>
       </div>
-      <p class="shop-offer-sub">≈ ${formatMoney(offer.cash + offer.coins * 2000)} de valeur</p>
+      <p class="shop-offer-sub">Trésorerie + réserve de pièces pour les trajets instantanés.</p>
       <div class="shop-offer-foot">
         <span class="shop-offer-bonus">${offer.bonus ? esc(offer.bonus) : '&nbsp;'}</span>
         <button type="button" class="shop-offer-buy" data-action="shop-buy-offer" data-kind="bundles" data-id="${offer.id}">Acheter</button>
@@ -1383,7 +1383,6 @@ function ultimateOfferCard(offer) {
   const packNames = packs.length > 1
     ? `${packs.length} packs Flotte`
     : (packs[0] ? packs[0].label : '');
-  const packValue = packs.reduce((sum, pack) => sum + (Number(pack.totalValue) || 0), 0);
   return `
     <div class="shop-offer-card shop-offer-card--ultimate">
       <div class="shop-offer-top">
@@ -1401,7 +1400,6 @@ function ultimateOfferCard(offer) {
         <span>${icon('wallet', 'w-3.5 h-3.5')} ${formatMoney(offer.cash)}</span>
         <span>${coinIcon(14)} ${offer.coins.toLocaleString('fr-FR')} pièces</span>
       </div>
-      <p class="shop-offer-sub">≈ ${formatMoney(packValue + offer.cash + offer.coins * 2000)} de valeur</p>
       <div class="shop-offer-foot">
         <span class="shop-offer-bonus">${esc(offer.bonus)}</span>
         ${owned
@@ -1416,18 +1414,6 @@ function offerGrid(kind, offers) {
     : kind === 'coins' ? coinOfferCard
       : kind === 'bundles' ? comboOfferCard : ultimateOfferCard;
   return `<div class="shop-offer-grid">${offers.map(renderer).join('')}</div>`;
-}
-
-function coinConversionCard() {
-  const coins = Number(S.coins) || 0;
-  return `
-    <div class="shop-coin-convert">
-      <div class="min-w-0">
-        <p class="shop-offer-title">Convertir mes pièces</p>
-        <p class="shop-offer-sub">${coins.toLocaleString('fr-FR')} pièce${coins > 1 ? 's' : ''} = ${formatMoney(coins * 2000)}</p>
-      </div>
-      <button type="button" class="shop-offer-buy" data-action="shop-convert-coins" ${coins > 0 ? '' : 'disabled'}>Convertir</button>
-    </div>`;
 }
 
 function shopSectionHead(title, subtitle, note) {
@@ -1457,11 +1443,10 @@ export function renderShop() {
     body = shopSectionHead('Trésorerie', 'Crédits immédiats sur le compte de l’entreprise.', 'Base : 50 000 € pour 1 €')
       + offerGrid('cash', CASH_OFFERS);
   } else if (tab === 'coins') {
-    body = shopSectionHead('Pièces', 'Réserve premium, convertible ou utilisable dans les offres.', '1 pièce = 2 000 €')
-      + offerGrid('coins', COIN_OFFERS)
-      + coinConversionCard();
+    body = shopSectionHead('Pièces', 'Les pièces servent à terminer un trajet instantanément.', '1 pièce = 25 km · max 100 / trajet')
+      + offerGrid('coins', COIN_OFFERS);
   } else if (tab === 'bundles') {
-    body = shopSectionHead('Bundles Trésorerie + Pièces', 'Deux ressources dans une seule offre, avec bonus de volume.', 'Valeur combinée')
+    body = shopSectionHead('Bundles Trésorerie + Pièces', 'Deux ressources dans une seule offre, avec bonus de volume.', 'Trésorerie + pièces')
       + offerGrid('bundles', COMBO_OFFERS);
   } else {
     body = shopSectionHead('Offres ultimes', 'Un pack Flotte, de la trésorerie et des pièces. Achat unique.', 'Meilleure valeur')

@@ -158,6 +158,11 @@ python -m http.server 8080
   remorques.
 - **Mission** : chargement (5 min), route, livraison. Les camions avancent sur la
   carte en fonction de l'heure de jeu, pas image par image.
+- **Terminer instantanément** : depuis la fiche ou le détail d'une mission,
+  dépensez des **pièces** pour arriver immédiatement. Coût : **1 pièce par
+  tranche de 25 km restants**, minimum 1, maximum 100 par trajet. Les frais de
+  carburant, péages et chauffeur restent facturés, et la livraison rapporte
+  toujours 1 pièce.
 - **Économie** : prix du fret, carburant, péages, chauffeur, pénalité de retard.
 - **Marché vivant** (sans menu dédié, intégré aux contrats) : indice carburant
   qui évolue chaque jour, demande par pays, événements (récolte, boom
@@ -292,9 +297,10 @@ python -m http.server 8080
 - **Boutique en 5 onglets** : **Packs Flotte**, **Trésorerie**, **Pièces**,
   **Bundles** et **Offres ultimes**.
   - **Trésorerie** : 7 offres, base **50 000 € pour 1 €**, avec bonus de volume.
-  - **Pièces** : 10 offres, **1 pièce = 2 000 €** à la conversion.
-  - **Bundles** : 10 offres trésorerie + pièces, entre 55 et 72 k€ de valeur
-    par euro.
+  - **Pièces** : 10 offres. Les pièces servent à **terminer un trajet
+    instantanément** : **1 pièce par tranche de 25 km restants**, minimum 1,
+    maximum 100 par trajet.
+  - **Bundles** : 10 offres trésorerie + pièces.
   - **Offres ultimes** : 5 offres pack Flotte + trésorerie + pièces, en achat
     unique.
   - Les quatre packs Flotte restent les meilleurs rapports valeur/prix hors
@@ -363,6 +369,7 @@ tests/
   routing-nearest.test.mjs  recherche accélérée du point de route le plus proche (node --test)
   sites.test.mjs      stations, garages et noms d’entreprises (node --test)
   tax.test.mjs        barème progressif de l’impôt sur le revenu (node --test)
+  trip-cost.test.mjs  coût en pièces pour terminer un trajet (node --test)
 ```
 
 ## Règles et données
