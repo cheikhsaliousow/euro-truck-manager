@@ -1145,10 +1145,10 @@ export const HEAVY_PACK = {
 export const PREMIUM_PACK = {
   id: 'fleet-premium',
   label: 'Pack Flotte Premium',
-  kicker: 'Offre premium',
+  kicker: 'Meilleur rapport',
   subtitle: '10 véhicules pour lancer ou compléter votre flotte.',
-  price: 14.99,
-  priceLabel: '14,99 €',
+  price: 12.99,
+  priceLabel: '12,99 €',
   flag: 'premiumPackPurchased',
   flagAt: 'premiumPackPurchasedAt',
   vehicles: [
@@ -1228,7 +1228,7 @@ export const ULTIMATE_OFFERS = [
   { id: 'ultimate-urban', price: 7.99, packIds: ['fleet-urban'], cash: 150000, coins: 30, label: 'Urbaine Ultime' },
   { id: 'ultimate-essential', price: 14.99, packIds: ['fleet-essential'], cash: 300000, coins: 60, label: 'Essentiel Ultime' },
   { id: 'ultimate-heavy', price: 16.99, packIds: ['fleet-heavy'], cash: 350000, coins: 80, label: 'Chantier Ultime' },
-  { id: 'ultimate-premium', price: 19.99, packIds: ['fleet-premium'], cash: 500000, coins: 100, label: 'Premium Ultime' },
+  { id: 'ultimate-premium', price: 18.99, packIds: ['fleet-premium'], cash: 500000, coins: 100, label: 'Premium Ultime' },
   { id: 'ultimate-mega', price: 49.99, packIds: ['fleet-urban', 'fleet-essential', 'fleet-heavy', 'fleet-premium'], cash: 1000000, coins: 250, label: 'Méga Flotte Ultime' }
 ];
 
@@ -1299,6 +1299,7 @@ export function packModalBody(pack) {
     </div>
     <p class="premium-pack-note">Les ${count} véhicules sont ajoutés à <b>${esc(city)}</b>. Les chauffeurs ne sont pas inclus : recrutez-les dans <b>Mail → Candidatures</b>.</p>
     <p class="premium-pack-note">Achat répétable · aucun abonnement.</p>
+    <p class="premium-pack-note">Les modèles Premium en pièces du concessionnaire sont vendus séparément.</p>
   `;
 }
 
@@ -1435,7 +1436,7 @@ export function renderShop() {
     body = shopSectionHead('Trésorerie', 'Crédits immédiats sur le compte de l’entreprise.', 'Base : 50 000 € pour 1 €')
       + offerGrid('cash', CASH_OFFERS);
   } else if (tab === 'coins') {
-    body = shopSectionHead('Pièces', 'Les pièces servent à terminer un trajet instantanément.', '1 pièce = 25 km · max 100 / trajet')
+    body = shopSectionHead('Pièces', 'Terminez un trajet instantanément ou achetez un véhicule Premium au concessionnaire.', '1 pièce = 25 km · max 100 / trajet')
       + offerGrid('coins', COIN_OFFERS);
   } else if (tab === 'bundles') {
     body = shopSectionHead('Bundles Trésorerie + Pièces', 'Deux ressources dans une seule offre, avec bonus de volume.', 'Trésorerie + pièces')

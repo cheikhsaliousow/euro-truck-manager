@@ -1465,6 +1465,84 @@ body[data-background="mail"] #appBackground::after {
 }
 .site-marker__badge svg { width: 8px; height: 8px; }
 
+/* Hangar du dépôt : regroupe tous les véhicules de la ville de base. */
+.hangar-marker-wrap { background: transparent; border: 0; }
+.hangar-marker {
+  position: relative;
+  width: 34px;
+  height: 34px;
+  border-radius: 11px;
+  display: grid;
+  place-items: center;
+  color: #f8fafc;
+  background: linear-gradient(145deg, #1e293b, #0f172a);
+  border: 2px solid #fbbf24;
+  box-shadow: 0 3px 12px rgba(15, 23, 42, .45);
+  transition: transform .15s ease;
+}
+.hangar-marker:hover { transform: translateY(-1px); }
+.hangar-marker__disc { display: grid; place-items: center; width: 20px; height: 20px; }
+.hangar-marker__disc svg { width: 20px; height: 20px; }
+.hangar-marker__count {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  background: #f59e0b;
+  color: #0f172a;
+  border: 1.5px solid #ffffff;
+  font-size: 9px;
+  font-weight: 800;
+  line-height: 1;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, .3);
+}
+.hangar-popup { width: 240px; max-height: 330px; overflow-y: auto; }
+.hangar-popup-wrap .leaflet-popup-content { margin: 8px 9px; }
+.hangar-popup__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 2px;
+}
+.hangar-popup__badge {
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  flex: none;
+  color: #fbbf24;
+  background: #0f172a;
+}
+.hangar-popup__badge svg { width: 18px; height: 18px; }
+.hangar-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 4px;
+  max-height: 170px;
+  overflow-y: auto;
+}
+.hangar-row { padding: 5px 6px; }
+.hangar-row__icon {
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  display: grid;
+  place-items: center;
+  flex: none;
+  color: #1d4ed8;
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+}
+.hangar-row__icon svg { width: 14px; height: 14px; }
+.hangar-buy { margin-top: 6px; }
+
 /* Popup station / garage : fiche compacte */
 .site-popup { width: 220px; max-height: 300px; overflow-y: auto; }
 .site-popup-wrap .leaflet-popup-content { margin: 7px 8px; }

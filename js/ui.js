@@ -21,7 +21,7 @@ import {
   formatDuration, formatKm, formatMoney, formatSignedMoney, formatTonnes, formatVolume,
   round, escapeHtml as esc
 } from './utils.js';
-import { focusCity, focusMission, invalidateMap, renderSiteMarkers, updateTruckPosition } from './map.js';
+import { focusCity, focusMission, invalidateMap, openHangar, renderSiteMarkers, updateTruckPosition } from './map.js';
 import { loadRoute } from './routing.js';
 import { markNotificationsRead, closeModal, openModal, confirmAction, notify, toast } from './feedback.js';
 import { buyVehicle, selectVehicle, sellVehicle, saleValue, maintenanceCost, maintenanceDueKm, serviceVehicle, sendTruckToSite, useSite, garageChoicesForTruck, grantVehicles, attachTrailer, detachTrailer, sellTrailer } from './fleet.js';
@@ -37,6 +37,7 @@ import {
   renderNetwork, SHOP_PACKS, packModalBody, findShopOffer
 } from './pages.js';
 import { addTransaction, grantShopCash } from './finance.js';
+import { coinPriceOf, coinSaleValue, isCoinVehicle } from './coin-prices.js';
 import { hasGarageIn } from './sites.js';
 
 import { productImage } from './product-images.js';
@@ -318,6 +319,24 @@ const VIEW_META = {
 const PLUS_SPACE = ['plus', 'banque', 'statistiques', 'objectifs', 'exploitation', 'reseau', 'guide', 'compte', 'classement', 'boutique', 'parametres'];
 
 const icon = (name, cls = 'w-4 h-4') => `<i data-lucide="${name}" class="${cls}"></i>`;
+
+const coinIcon = (size = 14) => `<svg class="b-coin-icon" width="${size}" height="${size}" viewBox="0 0 32 32" aria-hidden="true"><use href="#b-coin-symbol"></use></svg>`;
+
+function resaleIsCoins(vehicle) {
+  return isCoinVehicle(vehicle);
+}
+
+function resaleAmount(vehicle) {
+  return resaleIsCoins(vehicle)
+    ? `${coinSaleValue(vehicle).toLocaleString('fr-FR')} pièces`
+    : formatMoney(saleValue(vehicle));
+}
+
+function resaleAmountHtml(vehicle) {
+  return resaleIsCoins(vehicle)
+    ? `<span class="inline-flex items-center gap-1">${coinIcon(11)} ${coinSaleValue(vehicle).toLocaleString('fr-FR')} pièces</span>`
+    : formatMoney(saleValue(vehicle));
+}
 
 function renderIcons() {
   if (window.lucide) window.lucide.createIcons();
@@ -1124,7 +1143,11 @@ function specSheet(vehicle, mode) {
     ['Vitesse max', isTrailer ? `${vehicle.speedKmh} km/h (tractée)` : `${vehicle.speedKmh} km/h`],
     ['Puissance', isTrailer ? 'N/A' : `${vehicle.powerCh} ch`],
     ['Entretien', `${vehicle.maintenanceKm.toLocaleString('fr-FR')} km`],
-    ...(mode === 'shop' ? [['Prix neuf', formatMoney(vehicle.price)]] : [])
+    ...(mode === 'shop'
+      ? (isCoinVehicle(vehicle)
+        ? [['Prix premium', `${coinPriceOf(vehicle)} pièces`], ['Valeur marché', formatMoney(vehicle.price)]]
+        : [['Prix neuf', formatMoney(vehicle.price)]])
+      : [])
   ];
 
   return `
@@ -1330,7 +1353,8 @@ export function renderFleet() {
     let label = 'Neuf';
     let tone = 'hub-chip--open';
     if (isBuying) {
-      label = 'Neuf';
+      label = isCoinVehicle(vehicle) ? 'Premium pièces' : 'Neuf';
+      tone = isCoinVehicle(vehicle) ? 'hub-chip--busy' : 'hub-chip--open';
     } else if (vehicle.status === 'maintenance') {
       label = 'En atelier';
       tone = 'hub-chip--busy';
@@ -1459,16 +1483,29 @@ export function renderFleet() {
 
   let actions = '';
   if (isBuying) {
-    const affordable = S.money >= vehicle.price;
+    const coinPrice = coinPriceOf(vehicle);
+    const paysWithCoins = coinPrice > 0;
+    const affordable = paysWithCoins
+      ? (Number(S.coins) || 0) >= coinPrice
+      : S.money >= vehicle.price;
     actions = `
       <div class="mt-4 border-t border-slate-100 pt-4">
-        <p class="text-[9px] font-semibold uppercase tracking-[0.18em] text-slate-500">Prix neuf</p>
-        <p class="mt-0.5 text-[26px] font-bold tracking-tight text-slate-900 tabular-nums">${formatMoney(vehicle.price)}</p>
+        <p class="text-[9px] font-semibold uppercase tracking-[0.18em] text-slate-500">${paysWithCoins ? 'Prix premium' : 'Prix neuf'}</p>
+        <p class="mt-0.5 text-[26px] font-bold tracking-tight text-slate-900 tabular-nums">
+          ${paysWithCoins
+            ? `<span class="inline-flex items-center gap-1.5">${coinIcon(22)} ${coinPrice.toLocaleString('fr-FR')}<span class="text-[12px] font-semibold text-slate-500">pièces</span></span>`
+            : formatMoney(vehicle.price)}
+        </p>
+        ${paysWithCoins
+          ? `<p class="mt-0.5 text-[9px] text-slate-500">Valeur marché ${formatMoney(vehicle.price)} · achat en pièces uniquement</p>`
+          : ''}
         <button type="button" data-action="fleet-buy" data-id="${vehicle.id}" ${affordable ? '' : 'disabled'}
           class="mt-3 w-full rounded-lg py-2.5 text-[12px] font-semibold transition ${affordable ? 'bg-slate-900 text-white hover:bg-slate-800' : 'cursor-not-allowed bg-slate-100 text-slate-400'}">
-          ${isTrailerShop ? 'Acheter cette remorque' : 'Acheter ce véhicule'}
+          ${paysWithCoins
+            ? `Acheter · ${coinPrice} pièces`
+            : (isTrailerShop ? 'Acheter cette remorque' : 'Acheter ce véhicule')}
         </button>
-        ${affordable ? '' : `<p class="mt-2 text-center text-[9px] font-semibold text-rose-600">Trésorerie insuffisante (${formatMoney(S.money)})</p>`}
+        ${affordable ? '' : `<p class="mt-2 text-center text-[9px] font-semibold text-rose-600">${paysWithCoins ? `Pièces insuffisantes (${(Number(S.coins) || 0).toLocaleString('fr-FR')} disponibles)` : `Trésorerie insuffisante (${formatMoney(S.money)})`}</p>`}
       </div>`;
   } else if (isOwnedTrailers) {
     const canTow = !!S.truck && S.truck.family === 'tracteur';
@@ -1487,7 +1524,7 @@ export function renderFleet() {
         ${driverUsing || isAttached ? '' : `<div class="flex items-center justify-between gap-2 rounded-lg border border-slate-200 px-3 py-2">
           <div>
             <p class="text-[8px] font-semibold uppercase tracking-wider text-slate-500">Valeur de revente</p>
-            <p class="text-[11px] font-bold text-slate-900">${formatMoney(saleValue(vehicle))}</p>
+            <p class="text-[11px] font-bold text-slate-900">${resaleAmountHtml(vehicle)}</p>
           </div>
           <button type="button" class="text-[10px] font-semibold text-rose-600 hover:text-rose-700 transition" data-action="fleet-sell-trailer" data-id="${vehicle.id}">Vendre</button>
         </div>`}
@@ -1512,7 +1549,7 @@ export function renderFleet() {
         <div class="flex items-center justify-between gap-2 rounded-lg border border-slate-200 px-3 py-2">
           <div>
             <p class="text-[8px] font-semibold uppercase tracking-wider text-slate-500">Valeur de revente</p>
-            <p class="text-[11px] font-bold text-slate-900">${formatMoney(saleValue(vehicle))}</p>
+            <p class="text-[11px] font-bold text-slate-900">${resaleAmountHtml(vehicle)}</p>
           </div>
           <button type="button" class="text-[10px] font-semibold text-rose-600 hover:text-rose-700 transition" data-action="fleet-sell" data-id="${vehicle.id}">Vendre</button>
         </div>
@@ -2041,9 +2078,39 @@ const ACTIONS = {
     showView('carte');
     setTimeout(() => {
       const mission = S.truck ? missionForTruck(S.truck.id) : null;
+      const atBase = S.truck && S.company && S.truck.city === S.company.homeCity;
+      if (atBase && (!mission || mission.phase === 'loading')) {
+        openHangar();
+        return;
+      }
       if (mission) focusMission(mission.id);
       else if (S.truck) focusCity(S.truck.city, 7);
     }, 140);
+  },
+  'hangar-open-vehicle': (el) => {
+    const id = el.dataset.id;
+    const trailerIndex = (S.trailers || []).findIndex(trailer => trailer.id === id);
+    if (trailerIndex >= 0) {
+      S.fleetTab = 'mine';
+      S.parkTab = 'trailers';
+      S.trailerIndex = trailerIndex;
+    } else {
+      const fleetIndex = (S.fleet || []).findIndex(vehicle => vehicle.id === id);
+      if (fleetIndex < 0) return;
+      S.fleetTab = 'mine';
+      S.parkTab = 'trucks';
+      S.fleetIndex = fleetIndex;
+    }
+    if (S.map) S.map.closePopup();
+    showView('flotte');
+    renderFleet();
+  },
+  'hangar-buy-vehicle': () => {
+    S.fleetTab = 'shop';
+    S.fleetIndex = 0;
+    if (S.map) S.map.closePopup();
+    showView('flotte');
+    renderFleet();
   },
   'fleet-prev': () => {
     const isTrailerList = S.fleetTab === 'trailers' || (S.fleetTab !== 'shop' && S.parkTab === 'trailers');
@@ -2093,7 +2160,7 @@ const ACTIONS = {
     if (!trailer) return;
     confirmAction({
       title: 'Vendre cette remorque ?',
-      message: `${trailer.brand} ${trailer.model} sera retirée de votre parc pour ${formatMoney(saleValue(trailer))}. Cette action est définitive.`,
+      message: `${trailer.brand} ${trailer.model} sera retirée de votre parc pour ${resaleAmount(trailer)}. Cette action est définitive.`,
       confirmLabel: 'Vendre',
       danger: true,
       onConfirm: () => {
@@ -2112,7 +2179,7 @@ const ACTIONS = {
     if (!vehicle) return;
     confirmAction({
       title: 'Vendre ce véhicule ?',
-      message: `${vehicle.brand} ${vehicle.model} sera retiré de votre flotte pour ${formatMoney(saleValue(vehicle))}. Cette action est définitive.`,
+      message: `${vehicle.brand} ${vehicle.model} sera retiré de votre flotte pour ${resaleAmount(vehicle)}. Cette action est définitive.`,
       confirmLabel: 'Vendre',
       danger: true,
       onConfirm: () => {

@@ -54,6 +54,22 @@ const GARAGE_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" s
   <path d="M6.5 18.5 5 20"/>
 </svg>`;
 
+/* Hangar du dépôt : un seul point d'entrée pour tous les véhicules de la base. */
+const HANGAR_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <path d="M22 8.35V20a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8.35a2 2 0 0 1 1.26-1.85l8-3.2a2 2 0 0 1 1.48 0l8 3.2A2 2 0 0 1 22 8.35Z"/>
+  <path d="M6 18h12"/>
+  <path d="M6 14h12"/>
+  <path d="M6 10h12"/>
+</svg>`;
+
+/* Remorque, pour distinguer les lignes du hangar. */
+const TRAILER_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <rect x="2" y="7" width="16" height="8" rx="1.5"/>
+  <path d="M18 10h3v5h-3"/>
+  <circle cx="7" cy="17" r="1.6"/>
+  <circle cx="16" cy="17" r="1.6"/>
+</svg>`;
+
 function cityTier(city) {
   if (!city) return 3;
   if (S.truck && city.name === S.truck.city) return 1;
@@ -472,6 +488,7 @@ export function initMap() {
   S.layers.citiesOther = L.layerGroup().addTo(S.map);
   S.layers.route = L.layerGroup().addTo(S.map);
   S.layers.sites = L.layerGroup().addTo(S.map);
+  S.layers.hangar = L.layerGroup().addTo(S.map);
 
   S.cityMarkers.clear();
   CONTINENTS.forEach(other => {
@@ -538,6 +555,7 @@ export function initMap() {
   }, 250);
 
   renderSiteMarkers();
+  renderHangarMarker();
   refreshTruckMarker();
   S.mapReady = true;
 }
@@ -586,6 +604,16 @@ export function refreshTruckMarker() {
   });
 
   for (const truck of fleet) {
+    /* Les véhicules garés au dépôt sont regroupés sous l'icône Hangar. */
+    if (isAtHomeBase(truck)) {
+      const parked = S.vehicleMarkers.get(truck.id);
+      if (parked) {
+        if (S.map.hasLayer(parked)) S.map.removeLayer(parked);
+        S.vehicleMarkers.delete(truck.id);
+      }
+      if (truck.id === S.activeVehicleId) S.truckMarker = null;
+      continue;
+    }
     const mission = missionOfTruck(truck);
     const transferring = !!truck.transfer && S.gameMinutes < Number(truck.transfer.arriveAt);
     const servicing = !!(mission && mission.stop && mission.stop.state === 'service');
@@ -626,6 +654,7 @@ export function refreshTruckMarker() {
     if (active) S.truckMarker = marker;
   }
   if (!S.vehicleMarkers.has(S.activeVehicleId)) S.truckMarker = null;
+  syncHangarMarker();
 }
 
 export function updateTruckPosition() {
@@ -735,6 +764,163 @@ function truckPopup(truck) {
           <span class="site-action__cta">Choisir</span>
         </button>` : ''}
     </div>`;
+}
+
+/* ────────────────────────── Hangar du dépôt ────────────────────────── */
+
+function parkedAtHome(vehicle, isTrailer) {
+  const home = S.company && S.company.homeCity;
+  if (!home || !vehicle || vehicle.city !== home) return false;
+  if (vehicle.transfer) return false;
+  const mission = isTrailer
+    ? (S.missions || []).find(item => item.trailerId === vehicle.id)
+    : missionOfTruck(vehicle);
+  return !(mission && mission.phase === 'driving');
+}
+
+function isAtHomeBase(truck) {
+  return parkedAtHome(truck, false);
+}
+
+function homeParkedCount() {
+  return (S.fleet || []).filter(vehicle => parkedAtHome(vehicle, false)).length
+    + (S.trailers || []).filter(vehicle => parkedAtHome(vehicle, true)).length;
+}
+
+function hangarStatus(vehicle, isTrailer) {
+  if (vehicle.transfer) return `Convoyage vers ${vehicle.transfer.toCity}`;
+  const mission = isTrailer
+    ? (S.missions || []).find(item => item.trailerId === vehicle.id)
+    : missionOfTruck(vehicle);
+  if (mission) {
+    return mission.phase === 'loading'
+      ? `Chargement · ${mission.offer.toName}`
+      : `En route · ${mission.offer.toName}`;
+  }
+  if (isTrailer) {
+    if (S.activeTrailerId === vehicle.id) return 'Attelée au tracteur';
+    const driver = (S.drivers || []).find(item => item.trailerId === vehicle.id);
+    return driver ? `Confiée à ${driver.name}` : 'Libre';
+  }
+  if (vehicle.status === 'maintenance') return 'En atelier';
+  const driver = (S.drivers || []).find(item => item.tractorId === vehicle.id);
+  if (driver) return `Confié à ${driver.name}`;
+  if (vehicle.id === S.activeVehicleId) return 'Véhicule actif';
+  return 'Garé';
+}
+
+function hangarRow(vehicle, isTrailer) {
+  return `
+    <button type="button" class="site-action hangar-row" data-action="hangar-open-vehicle" data-id="${vehicle.id}">
+      <span class="hangar-row__icon">${isTrailer ? TRAILER_SVG : TRUCK_SVG}</span>
+      <span class="min-w-0 flex-1 text-left">
+        <b class="block text-[10px] font-semibold text-slate-900 truncate">${esc(vehicle.brand)} ${esc(vehicle.model)}</b>
+        <span class="block text-[8.5px] text-slate-500 truncate">${esc(vehicle.plate || '')}${isTrailer ? ' · Remorque' : ''}</span>
+        <span class="block text-[8px] text-slate-400 truncate">${esc(vehicle.city || '—')} · ${esc(hangarStatus(vehicle, isTrailer))}</span>
+      </span>
+      <span class="site-action__cta">Ouvrir</span>
+    </button>`;
+}
+
+function hangarPopup() {
+  const home = (S.company && S.company.homeCity) || 'Dépôt';
+  const fleet = (S.fleet || []).map(vehicle => ({ vehicle, isTrailer: false }));
+  const trailers = (S.trailers || []).map(vehicle => ({ vehicle, isTrailer: true }));
+  const all = [...fleet, ...trailers]
+    .map(item => ({ ...item, parked: parkedAtHome(item.vehicle, item.isTrailer) }));
+  const here = all.filter(item => item.parked);
+  const away = all.filter(item => !item.parked);
+  const section = (label, items) => items.length ? `
+    <p class="site-popup__label">${label} · ${items.length}</p>
+    <div class="hangar-list">
+      ${items.map(({ vehicle, isTrailer }) => hangarRow(vehicle, isTrailer)).join('')}
+    </div>` : '';
+
+  return `
+    <div class="city-popup hangar-popup">
+      <div class="hangar-popup__head">
+        <span class="hangar-popup__badge">${HANGAR_SVG}</span>
+        <div class="min-w-0">
+          <div class="city-popup__name">Hangar</div>
+          <div class="city-popup__region">${esc(home)} · ${here.length} au dépôt</div>
+        </div>
+      </div>
+      ${section('Au dépôt', here)}
+      ${section('Ailleurs', away)}
+      ${!all.length ? '<p class="site-popup__hint">Aucun véhicule. Achetez votre premier camion pour démarrer.</p>' : ''}
+      <button type="button" class="site-action site-action--local hangar-buy" data-action="hangar-buy-vehicle">
+        <span class="min-w-0 flex-1 text-left">
+          <b class="block text-[10px] font-semibold text-slate-900">Acheter un véhicule</b>
+          <span class="block text-[8.5px] text-slate-500">Concession et modèles premium en pièces</span>
+        </span>
+        <span class="site-action__cta">Voir</span>
+      </button>
+    </div>`;
+}
+
+function hangarIcon() {
+  const home = (S.company && S.company.homeCity) || '';
+  const count = homeParkedCount();
+  return L.divIcon({
+    className: 'hangar-marker-wrap',
+    html: `<div class="hangar-marker" title="Hangar · ${esc(home)}">
+      <span class="hangar-marker__disc">${HANGAR_SVG}</span>
+      ${count ? `<span class="hangar-marker__count">${count}</span>` : ''}
+    </div>`,
+    iconSize: [38, 38],
+    iconAnchor: [19, 19],
+    popupAnchor: [0, -20]
+  });
+}
+
+export function renderHangarMarker() {
+  if (!S.map) return;
+  if (!S.layers.hangar) S.layers.hangar = L.layerGroup().addTo(S.map);
+  S.layers.hangar.clearLayers();
+  S.hangarMarker = null;
+  const home = S.company && S.company.homeCity;
+  if (!home) return;
+  const city = (S.continent && S.continent.cities.find(item => item.name === home))
+    || ALL_WORLD_CITIES.find(item => item.name === home);
+  if (!city) return;
+  const marker = L.marker(city.coords, {
+    icon: hangarIcon(),
+    zIndexOffset: 2600,
+    riseOnHover: true,
+    title: `Hangar · ${home}`
+  });
+  marker._hangarHome = home;
+  marker._hangarCount = homeParkedCount();
+  marker.bindPopup(() => hangarPopup(), {
+    className: 'hangar-popup-wrap',
+    maxWidth: 300,
+    minWidth: 260,
+    autoPanPadding: [18, 18]
+  });
+  marker.addTo(S.layers.hangar);
+  S.hangarMarker = marker;
+}
+
+function syncHangarMarker() {
+  if (!S.map) return;
+  const home = S.company && S.company.homeCity;
+  if (!home) return;
+  const count = homeParkedCount();
+  if (!S.hangarMarker || S.hangarMarker._hangarHome !== home || S.hangarMarker._hangarCount !== count) {
+    renderHangarMarker();
+  }
+}
+
+export function openHangar() {
+  if (!S.map) return;
+  if (!S.hangarMarker) renderHangarMarker();
+  if (!S.hangarMarker) return;
+  S.map.setView(
+    S.hangarMarker.getLatLng(),
+    Math.max(6, S.map.getZoom()),
+    { animate: true }
+  );
+  S.hangarMarker.openPopup();
 }
 
 export function drawMissionRoute() {

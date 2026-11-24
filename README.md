@@ -47,6 +47,10 @@ python -m http.server 8080
   restent dans le projet : la constante `USE_VECTOR_MAP` de `map.js` permet de
   rebasculer sur le rendu vectoriel hors ligne. Attribution :
   © OpenStreetMap contributors (ODbL).
+- **Hangar du dépôt** : à la ville de base, une icône **Hangar** remplace les
+  camions garés et évite les marqueurs superposés. Un clic affiche tous les
+  véhicules et remorques, regroupés entre le dépôt et les autres villes ;
+  chaque ligne ouvre directement la fiche du véhicule dans **Flotte**.
 - **Itinéraires qui suivent les routes** : OSRM en ligne donne le tracé exact ;
   hors ligne, un graphe routier OSM embarqué (`assets/routes`, 137 villes et
   713 tronçons) prend le relais. Les courbes de secours ne sont plus mises en
@@ -79,6 +83,9 @@ python -m http.server 8080
   essence, électrique.
   La partie commence sans véhicule : le premier camion s'achète dans Flotte,
   avec les 500 000 € de capital de départ (valeur de test).
+  **13 modèles Premium** (9 véhicules et 4 remorques) s'achètent uniquement en
+  **pièces** chez le concessionnaire. Leur revente rend des pièces, jamais de
+  la trésorerie, pour éviter toute conversion indirecte.
   Chaque véhicule possède une **photo réelle** dans
   `assets/vehicles/`, optimisée en WebP 1280×853 (66 photos, ~6 Mo au total)
   et préchargée à la demande (véhicule affiché et voisins).
@@ -291,7 +298,7 @@ python -m http.server 8080
   citerne, remorque frigorifique électrique et camion frigorifique).
   Le **Pack Flotte Chantier & Froid** propose **7 véhicules** pour **12,99 €**
   (3 bennes et 4 camions frigorifiques).
-  Le **Pack Flotte Premium** propose **10 véhicules** pour **14,99 €**.
+  Le **Pack Flotte Premium** propose **10 véhicules** pour **12,99 €**.
   Chaque pack a son visuel dédié, ajoute les véhicules au dépôt et ne
   inclut pas les chauffeurs. La validation de paiement App Store /
   Google Play / Stripe reste à brancher avant publication.
@@ -299,8 +306,9 @@ python -m http.server 8080
   **Bundles** et **Offres ultimes**.
   - **Trésorerie** : 7 offres, base **50 000 € pour 1 €**, avec bonus de volume.
   - **Pièces** : 10 offres. Les pièces servent à **terminer un trajet
-    instantanément** : **1 pièce par tranche de 25 km restants**, minimum 1,
-    maximum 100 par trajet.
+    instantanément** — **1 pièce par tranche de 25 km restants**, minimum 1,
+    maximum 100 par trajet — et à acheter les **modèles Premium** du
+    concessionnaire.
   - **Bundles** : 10 offres trésorerie + pièces.
   - **Offres ultimes** : 5 offres pack Flotte + trésorerie + pièces, en achat
     répétable. Chaque carte affiche le **nombre exact de véhicules** reçus.
@@ -350,6 +358,7 @@ js/
   missions.js         offres, acceptation, trajet, livraison
   mission-stops.js    arrêts en route, détours et réinsertion plus loin
   finance.js          trésorerie et coûts
+  coin-prices.js      prix et revente des véhicules premium en pièces
   bank.js             banques, prêts et échéances quotidiennes
   drivers.js          candidatures, embauche, affectation et salaires
   objectives.js       objectifs calculés depuis la progression
@@ -371,6 +380,7 @@ tests/
   sites.test.mjs      stations, garages et noms d’entreprises (node --test)
   tax.test.mjs        barème progressif de l’impôt sur le revenu (node --test)
   trip-cost.test.mjs  coût en pièces pour terminer un trajet (node --test)
+  coin-prices.test.mjs  véhicules premium en pièces et revente (node --test)
 ```
 
 ## Règles et données

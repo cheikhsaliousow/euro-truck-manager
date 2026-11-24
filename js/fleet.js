@@ -16,6 +16,7 @@ import { refreshTruckMarker, drawMissionRoute } from './map.js';
 import { citiesOf } from './continents.js';
 import { haversine } from './routing.js';
 import { fuelIndex } from './market.js';
+import { coinPriceOf, coinSaleValue } from './coin-prices.js';
 import { ensureSites, hasGarageIn, siteById, stationFuelPrice } from './sites.js';
 
 export function nextPlate() {
@@ -56,7 +57,16 @@ export function createVehicle(spec, city) {
 export function buyVehicle(modelId) {
   const spec = vehicleById(modelId);
   if (!spec) return null;
-  if (S.money < spec.price) {
+  const coinPrice = coinPriceOf(spec);
+  if (coinPrice) {
+    const coins = Number(S.coins) || 0;
+    if (coins < coinPrice) {
+      toast(`Il manque ${coinPrice - coins} pièce${coinPrice - coins > 1 ? 's' : ''} pour ce véhicule premium.`, {
+        icon: 'coins', tone: 'red'
+      });
+      return null;
+    }
+  } else if (S.money < spec.price) {
     toast(`Il manque ${(spec.price - S.money).toLocaleString('fr-FR')} € pour ce véhicule.`, {
       icon: 'alert-triangle', tone: 'red'
     });
@@ -65,7 +75,16 @@ export function buyVehicle(modelId) {
 
   const city = (S.truck && S.truck.city) || (S.company && S.company.homeCity) || 'Paris';
   const vehicle = createVehicle(spec, city);
-  addTransaction(`Achat · ${spec.brand} ${spec.model}`, -spec.price, { icon: 'truck' });
+  if (coinPrice) {
+    S.coins = (Number(S.coins) || 0) - coinPrice;
+    vehicle.paidWith = 'coins';
+    vehicle.coinPrice = coinPrice;
+  } else {
+    addTransaction(`Achat · ${spec.brand} ${spec.model}`, -spec.price, { icon: 'truck' });
+  }
+  const priceLabel = coinPrice
+    ? `${coinPrice} pièce${coinPrice > 1 ? 's' : ''}`
+    : `${spec.price.toLocaleString('fr-FR')} €`;
 
   if (spec.kind === 'trailer') {
     if (!Array.isArray(S.trailers)) S.trailers = [];
@@ -81,9 +100,10 @@ export function buyVehicle(modelId) {
       `${spec.brand} ${spec.model} rejoint votre parc à ${city}.`,
       'truck'
     );
-    toast(`${spec.brand} ${spec.model} achetée · ${spec.price.toLocaleString('fr-FR')} €`, {
-      icon: 'check', tone: 'green'
+    toast(`${spec.brand} ${spec.model} achetée · ${priceLabel}`, {
+      icon: coinPrice ? 'coins' : 'check', tone: 'green'
     });
+    refreshTruckMarker();
     if (typeof S.onChange === 'function') S.onChange();
     return vehicle;
   }
@@ -106,9 +126,10 @@ export function buyVehicle(modelId) {
     `${spec.brand} ${spec.model} rejoint votre flotte à ${city}.`,
     'truck'
   );
-  toast(`${spec.brand} ${spec.model} acheté · ${spec.price.toLocaleString('fr-FR')} €`, {
-    icon: 'check', tone: 'green'
+  toast(`${spec.brand} ${spec.model} acheté · ${priceLabel}`, {
+    icon: coinPrice ? 'coins' : 'check', tone: 'green'
   });
+  refreshTruckMarker();
   if (typeof S.onChange === 'function') S.onChange();
   return vehicle;
 }
@@ -576,9 +597,14 @@ export function sellVehicle(id) {
   }
 
   const vehicle = S.fleet[index];
-  const value = saleValue(vehicle);
+  const paidInCoins = coinPriceOf(vehicle) > 0;
+  const value = paidInCoins ? coinSaleValue(vehicle) : saleValue(vehicle);
   const wasActive = S.activeVehicleId === id;
-  addTransaction(`Vente · ${vehicle.brand} ${vehicle.model}`, value, { icon: 'banknote' });
+  if (paidInCoins) {
+    S.coins = (Number(S.coins) || 0) + value;
+  } else {
+    addTransaction(`Vente · ${vehicle.brand} ${vehicle.model}`, value, { icon: 'banknote' });
+  }
 
   S.fleet.splice(index, 1);
   S.offers = (S.offers || []).filter(offer => offer.truckId !== id);
@@ -591,9 +617,12 @@ export function sellVehicle(id) {
   } else {
     if (typeof S.onChange === 'function') S.onChange();
   }
+  refreshTruckMarker();
 
-  toast(`${vehicle.brand} ${vehicle.model} vendu · ${value.toLocaleString('fr-FR')} €`, {
-    icon: 'banknote', tone: 'green'
+  toast(paidInCoins
+    ? `${vehicle.brand} ${vehicle.model} vendu · ${value} pièces`
+    : `${vehicle.brand} ${vehicle.model} vendu · ${value.toLocaleString('fr-FR')} €`, {
+    icon: paidInCoins ? 'coins' : 'banknote', tone: 'green'
   });
   return true;
 }
@@ -621,9 +650,14 @@ export function sellTrailer(id) {
   }
 
   const trailer = S.trailers[index];
-  const value = saleValue(trailer);
+  const paidInCoins = coinPriceOf(trailer) > 0;
+  const value = paidInCoins ? coinSaleValue(trailer) : saleValue(trailer);
   const wasActive = S.activeTrailerId === id;
-  addTransaction(`Vente · ${trailer.brand} ${trailer.model}`, value, { icon: 'banknote' });
+  if (paidInCoins) {
+    S.coins = (Number(S.coins) || 0) + value;
+  } else {
+    addTransaction(`Vente · ${trailer.brand} ${trailer.model}`, value, { icon: 'banknote' });
+  }
   S.trailers.splice(index, 1);
   S.trailerIndex = Math.max(0, Math.min(S.trailerIndex, S.trailers.length - 1));
 
@@ -631,8 +665,11 @@ export function sellTrailer(id) {
     S.activeTrailerId = null;
     if (S.truck) generateOffersForTruck(S.truck);
   }
-  toast(`${trailer.brand} ${trailer.model} vendue · ${value.toLocaleString('fr-FR')} €`, {
-    icon: 'banknote', tone: 'green'
+  refreshTruckMarker();
+  toast(paidInCoins
+    ? `${trailer.brand} ${trailer.model} vendue · ${value} pièces`
+    : `${trailer.brand} ${trailer.model} vendue · ${value.toLocaleString('fr-FR')} €`, {
+    icon: paidInCoins ? 'coins' : 'banknote', tone: 'green'
   });
   if (typeof S.onChange === 'function') S.onChange();
   return true;
