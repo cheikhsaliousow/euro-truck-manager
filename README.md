@@ -313,10 +313,10 @@ python -m http.server 8080
     instantanément** — **1 pièce par tranche de 25 km restants**, minimum 1,
     maximum 100 par trajet — et à acheter les **modèles Premium** du
     concessionnaire.
-  - **Récompenses pub** : **5 publicités simulées par jour**, avec
-    **5 / 8 / 10 / 12 / 15 pièces** (50 pièces maximum par jour). Le compteur
-    repart à zéro chaque jour de jeu. Aucun réseau publicitaire réel n’est
-    branché.
+  - **Récompenses pub** : **3 publicités simulées par jour**, avec
+    **1 / 2 / 3 pièces** (6 pièces maximum par jour). Chaque pub dure
+    8 secondes. Le compteur repart à zéro chaque jour de jeu. Aucun réseau
+    publicitaire réel n’est branché.
   - **Bundles** : 10 offres trésorerie + pièces.
   - **Offres ultimes** : 5 offres pack Flotte + trésorerie + pièces, en achat
     répétable. Chaque carte affiche le **nombre exact de véhicules** reçus.

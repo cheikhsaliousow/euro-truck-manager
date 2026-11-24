@@ -18,7 +18,7 @@ import {
   MAX_NEGOTIATION_ROUNDS
 } from './missions.js';
 import {
-  formatDuration, formatKm, formatMoney, formatSignedMoney, formatTonnes, formatVolume,
+  formatDuration, formatKm, formatMoney, formatSignedMoney, formatTonnes, formatVolume, formatCoins,
   round, escapeHtml as esc
 } from './utils.js';
 import { focusCity, focusMission, invalidateMap, openHangar, renderSiteMarkers, updateTruckPosition } from './map.js';
@@ -38,7 +38,7 @@ import {
 } from './pages.js';
 import { addTransaction, grantShopCash } from './finance.js';
 import { coinPriceOf, coinSaleValue, isCoinVehicle } from './coin-prices.js';
-import { ADS_PER_DAY, adProgress, claimAdReward } from './ad-rewards.js';
+import { ADS_PER_DAY, AD_SECONDS, adProgress, claimAdReward } from './ad-rewards.js';
 import { hasGarageIn } from './sites.js';
 
 import { productImage, preloadProductImages } from './product-images.js';
@@ -1878,7 +1878,7 @@ function adPlayerBody(reward, seconds) {
     <div class="ad-player">
       <p class="ad-player__tag">Publicité simulée</p>
       <p class="ad-player__title">Votre récompense arrive</p>
-      <p class="ad-player__sub">Restez jusqu’à la fin pour recevoir ${reward} pièces.</p>
+      <p class="ad-player__sub">Restez jusqu’à la fin pour recevoir ${formatCoins(reward)}.</p>
       <p class="ad-player__count" id="ad-countdown">${seconds}</p>
       <div class="ad-player__bar"><span id="ad-progress" style="width:0%"></span></div>
     </div>
@@ -1896,12 +1896,12 @@ function watchAd() {
   }
   clearInterval(adTimer);
   clearTimeout(adTimeout);
-  const total = 5;
+  const total = AD_SECONDS;
   const endAt = Date.now() + total * 1000;
   let shown = total;
   openModal({
     title: 'Publicité',
-    sub: `Récompense : ${progress.nextReward} pièces`,
+    sub: `Récompense : ${formatCoins(progress.nextReward)}`,
     body: adPlayerBody(progress.nextReward, total),
     actions: [{ label: 'Fermer', className: 'btn-light' }]
   });
@@ -1916,7 +1916,7 @@ function watchAd() {
     }
     if (document.getElementById('ad-claim-slot')) {
       const slot = document.getElementById('ad-claim-slot');
-      slot.innerHTML = `<button type="button" class="btn-dark w-full mt-3" data-action="ad-claim">${coinIcon(14)} Récupérer +${progress.nextReward} pièces</button>`;
+      slot.innerHTML = `<button type="button" class="btn-dark w-full mt-3" data-action="ad-claim">${coinIcon(14)} Récupérer +${formatCoins(progress.nextReward)}</button>`;
       const bar = document.getElementById('ad-progress');
       if (bar) bar.style.width = '100%';
       const countdown = document.getElementById('ad-countdown');
@@ -1963,24 +1963,24 @@ function claimAd() {
   S.adCoinsEarned = (Number(S.adCoinsEarned) || 0) + result.reward;
   notify(
     'Récompense pub',
-    `+${result.reward} pièces · ${result.watched}/${ADS_PER_DAY} publicités aujourd’hui.`,
+    `+${formatCoins(result.reward)} · ${result.watched}/${ADS_PER_DAY} publicités aujourd’hui.`,
     'finance'
   );
-  toast(`+${result.reward} pièces`, { icon: 'coins', tone: 'green' });
+  toast(`+${formatCoins(result.reward)}`, { icon: 'coins', tone: 'green' });
   renderShop();
   renderHeader();
   renderIcons();
   openModal({
     title: 'Récompense récupérée',
-    sub: `+${result.reward} pièces`,
+    sub: `+${formatCoins(result.reward)}`,
     body: `
       <div class="ad-success">
         <span class="ad-success__coin">${coinIcon(46)}</span>
-        <p class="ad-success__amount">+${result.reward} pièces</p>
-        <p class="ad-success__sub">${result.watched}/${ADS_PER_DAY} publicités aujourd’hui · ${S.adCoinsEarned.toLocaleString('fr-FR')} pièces gagnées au total</p>
+        <p class="ad-success__amount">+${formatCoins(result.reward)}</p>
+        <p class="ad-success__sub">${result.watched}/${ADS_PER_DAY} publicités aujourd’hui · ${formatCoins(S.adCoinsEarned)} gagnée${S.adCoinsEarned > 1 ? 's' : ''}</p>
         ${result.nextReward
-          ? `<p class="ad-success__next">Prochaine récompense : ${result.nextReward} pièces</p>`
-          : '<p class="ad-success__next">Revenez demain pour 5 nouvelles récompenses.</p>'}
+          ? `<p class="ad-success__next">Prochaine récompense : ${formatCoins(result.nextReward)}</p>`
+          : `<p class="ad-success__next">Revenez demain pour ${ADS_PER_DAY} nouvelles récompenses.</p>`}
       </div>`,
     actions: [{ label: 'Fermer', className: 'btn-dark' }]
   });

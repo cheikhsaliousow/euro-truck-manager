@@ -30,6 +30,11 @@ export function formatNumber(value) {
   return Math.round(Number(value) || 0).toLocaleString('fr-FR').replace(/\u202f/g, ' ');
 }
 
+export function formatCoins(value) {
+  const n = Math.round(Number(value) || 0);
+  return `${formatNumber(n)} pièce${n > 1 ? 's' : ''}`;
+}
+
 export function formatKm(value) {
   return `${formatNumber(value)} km`;
 }

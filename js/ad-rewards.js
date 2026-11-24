@@ -1,12 +1,13 @@
 /* ============================================================
    Récompenses publicitaires quotidiennes.
-   Cinq publicités simulées par jour, avec une récompense
+   Trois publicités simulées par jour, avec une petite récompense
    croissante. Le compteur repart à zéro chaque jour de jeu.
    ============================================================ */
 
-export const AD_REWARDS = [5, 8, 10, 12, 15];
+export const AD_REWARDS = [1, 2, 3];
 export const ADS_PER_DAY = AD_REWARDS.length;
 export const AD_TOTAL_COINS = AD_REWARDS.reduce((sum, value) => sum + value, 0);
+export const AD_SECONDS = 8;
 
 export function adDay(gameMinutes) {
   return Math.floor(Math.max(0, Number(gameMinutes) || 0) / 1440);

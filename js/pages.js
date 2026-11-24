@@ -12,7 +12,7 @@ import {
   formatGameDate, formatGameDateCompact, formatGameDateTime, formatGameTime, MINUTES_PER_DAY
 } from './clock.js';
 import {
-  formatDuration, formatKm, formatMoney, formatSignedMoney, formatTonnes, escapeHtml as esc, clamp
+  formatDuration, formatKm, formatMoney, formatSignedMoney, formatTonnes, formatCoins, escapeHtml as esc, clamp
 } from './utils.js';
 import { BANKS, currentLoan, loanProgress, quote } from './bank.js';
 import { objectives, objectivesSummary } from './objectives.js';
@@ -1434,7 +1434,7 @@ function adRewardsCard() {
         <span class="ad-reward-icon">${icon('clapperboard', 'w-4 h-4')}</span>
         <div class="min-w-0 flex-1">
           <p class="ad-reward-title">Récompenses pub</p>
-          <p class="ad-reward-sub">${progress.watched}/${ADS_PER_DAY} aujourd’hui · ${earned.toLocaleString('fr-FR')} pièces gagnées</p>
+          <p class="ad-reward-sub">${progress.watched}/${ADS_PER_DAY} aujourd’hui · ${formatCoins(earned)} gagnée${earned > 1 ? 's' : ''}</p>
         </div>
         <span class="ad-reward-badge">${progress.nextReward ? `${progress.remaining} restante${progress.remaining > 1 ? 's' : ''}` : 'Terminé'}</span>
       </div>
@@ -1442,12 +1442,12 @@ function adRewardsCard() {
         ${progress.rewards.map((reward, index) => `
           <div class="ad-reward-step ${index < progress.watched ? 'is-done' : index === progress.watched ? 'is-next' : ''}">
             <b>${reward}</b>
-            <span>pièces</span>
+            <span>pièce${reward > 1 ? 's' : ''}</span>
           </div>`).join('')}
       </div>
       <div class="ad-reward-foot">
         <p>${progress.nextReward
-          ? `Prochaine : ${coinIcon(12)} ${progress.nextReward} pièces`
+          ? `Prochaine : ${coinIcon(12)} ${formatCoins(progress.nextReward)}`
           : 'Toutes les récompenses du jour sont récupérées.'}</p>
         <button type="button" class="ad-reward-btn" data-action="ad-watch" ${progress.nextReward ? '' : 'disabled'}>
           ${progress.nextReward ? `${icon('play', 'w-3.5 h-3.5')} Regarder une pub` : 'Revenez demain'}
