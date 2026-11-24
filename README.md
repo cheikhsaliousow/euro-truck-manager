@@ -153,17 +153,16 @@ python -m http.server 8080
   propre catalogue dans l'onglet « Remorques », affiché directement quand le
   parc est vide. Achat, vente, sélection du véhicule actif et attelage des
   remorques.
-- **Mission** : chargement → route → livraison. Les camions avancent sur la
+- **Mission** : chargement (5 min), route, livraison. Les camions avancent sur la
   carte en fonction de l'heure de jeu, pas image par image.
 - **Économie** : prix du fret, carburant, péages, chauffeur, pénalité de retard.
 - **Marché vivant** (sans menu dédié, intégré aux contrats) : indice carburant
   qui évolue chaque jour, demande par pays, événements (récolte, boom
   construction, grève portuaire, pic pharmaceutique, saison des fêtes…), offres
   de **retour vers un dépôt** (+8 %) pour éviter les trajets à vide,
-  **négociation en deux rounds** avec demande au choix (+3, +6 ou +10 %),
-  **prix libre proposé par le joueur**, chance affichée en direct, refus
-  possible et **contre-proposition** du client, puis **fidélité client**
-  jusqu’à +10 % après plusieurs livraisons.
+  **négociation en deux rounds**, **prix libre proposé par le joueur**, chance
+  affichée en direct, refus possible et **contre-proposition** du client, puis
+  **fidélité client** jusqu’à +10 % après plusieurs livraisons.
 - **Chauffeurs vivants** : fatigue, moral, incidents de route, repos et
   formation payante. Un chauffeur fatigué roule moins vite et risque davantage
   un retard. La fiche reprend la présentation d’Euro Coach : identité, permis,
@@ -346,8 +345,10 @@ tests/
   peuvent rouler en parallèle. Chaque contrat exige un chauffeur assigné.
 - Les missions partent toujours de la ville où se trouve le camion.
 - Après livraison, de nouvelles offres sont générées sur place.
-- Prix : `distance × 1,05 €/km × coefficient de poids × coefficient de marchandise`,
+- Prix : `distance × 1,45 €/km × coefficient de poids × coefficient de marchandise`
+  `+ forfait fixe par mission` (chargement, mise à quai, immobilisation),
   modulé par la demande du pays, les événements et la fidélité du client.
+  Les trajets longs ne sont plus pénalisés.
 - Coûts : carburant (31,5 L/100 km à 1,78 €/L), péages (0,075 €/km),
   chauffeur (0,16 €/km).
 - Retard : 2,5 % du prix par heure, plafonné à 60 %.

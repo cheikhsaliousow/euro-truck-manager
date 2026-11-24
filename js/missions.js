@@ -184,7 +184,7 @@ function buildOffer(from, destination, index, truck, driver = null, trailer = nu
   const distanceKm = Math.round(destination.distanceKm);
 
   const weightFactor = 0.6 + (weightKg / spec.payloadKg) * 0.8;
-  const distanceFactor = distanceKm < 300 ? 1.12 : distanceKm > 1400 ? 0.92 : 1;
+  const distanceFactor = distanceKm < 300 ? 1.05 : distanceKm > 1200 ? 1.02 : 1;
   const rateMultiplier = spec.combo
     ? 1.3
     : family === 'tracteur'
@@ -194,6 +194,18 @@ function buildOffer(from, destination, index, truck, driver = null, trailer = nu
           : family === 'betaillere' ? 1.4
             : family === 'citerne' ? 1.35
               : family === 'fourgon' ? 1.2 : 1.35;
+
+  /* Forfait fixe par mission : il couvre le chargement, la mise à quai et
+     l'immobilisation du véhicule. Il rend aussi les courtes distances
+     rentables sans gonfler artificiellement le prix au kilomètre. */
+  const fixedFee = spec.combo
+    ? 280
+    : family === 'tracteur' ? 220
+      : family === 'benne' ? 120
+        : family === 'frigorifique' ? 140
+          : family === 'betaillere' ? 140
+            : family === 'citerne' ? 160
+              : family === 'fourgon' ? 90 : 60;
 
   /* Destination nationale ou internationale : la zone débloquée, la
      réputation et l'agence de départ influencent le tarif. */
@@ -213,16 +225,16 @@ function buildOffer(from, destination, index, truck, driver = null, trailer = nu
   const rate = ECONOMY.baseRatePerKm * rateMultiplier
     * (1 + zoneBonus) * (1 + agencyBonus) * reputationBonus;
   const rawPrice = distanceKm * rate * weightFactor * cargo.multiplier
-    * (product.value || 1) * demandMultiplier * distanceFactor;
+    * (product.value || 1) * demandMultiplier * distanceFactor + fixedFee;
   const minimum = spec.combo
-    ? 300
+    ? 800
     : family === 'tracteur'
-      ? 450
-      : family === 'benne' ? 250
-        : family === 'frigorifique' ? 300
-          : family === 'betaillere' ? 300
-            : family === 'citerne' ? 350
-              : family === 'fourgon' ? 180 : 120;
+      ? 650
+      : family === 'benne' ? 320
+        : family === 'frigorifique' ? 380
+          : family === 'betaillere' ? 380
+            : family === 'citerne' ? 420
+              : family === 'fourgon' ? 260 : 180;
   const basePrice = Math.max(minimum, Math.round(rawPrice / 10) * 10);
 
   const travelMin = (distanceKm / spec.speedKmh) * 60;
@@ -446,8 +458,12 @@ function planMissionFuel(mission, truck) {
         truck.fuelL = clamp((Number(truck.fuelL) || 0) + liters, 0, tank);
         mission.fuelPrepaid = (Number(mission.fuelPrepaid) || 0) + cost;
         const minutes = fuelStationMinutes(liters);
-        mission.departAt += minutes;
-        mission.arriveAt += minutes;
+        /* Le plein se fait pendant le chargement quand c'est possible :
+           on ne rajoute que le temps de pompe qui dépasse le chargement. */
+        const readyAt = (Number(S.gameMinutes) || 0) + minutes;
+        const delay = Math.max(0, readyAt - (Number(mission.departAt) || readyAt));
+        mission.departAt += delay;
+        mission.arriveAt += delay;
         notify(
           'Plein avant départ',
           `${truck.brand} ${truck.model} · ${Math.round(liters)} L à ${currentStation.name} (${currentStation.city}) · ${formatMoney(cost)}.`,

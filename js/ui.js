@@ -1616,19 +1616,6 @@ export function openNotifications() {
 
 /* ────────────────────────── Négociation ────────────────────────── */
 
-function negotiationRow(offer, percent, disabled) {
-  const chance = Math.round(negotiationChance(offer, percent) * 100);
-  const price = Math.round(((Number(offer.price) || 0) * (1 + percent / 100)) / 10) * 10;
-  return `
-    <button type="button" class="btn-light w-full flex items-center justify-between gap-2" data-action="neg-ask" data-id="${offer.id}" data-percent="${percent}" ${disabled ? 'disabled' : ''}>
-      <span class="font-semibold">Demander +${percent} %</span>
-      <span class="text-right">
-        <b class="block text-[12px] text-slate-900 tabular-nums">${formatMoney(price)}</b>
-        <span class="block text-[8px] font-semibold ${chance >= 55 ? 'text-emerald-700' : chance >= 35 ? 'text-amber-700' : 'text-rose-700'}">${chance} % de réussite</span>
-      </span>
-    </button>`;
-}
-
 function customNegotiationPreview(offer, value) {
   const current = Number(offer && offer.price) || 0;
   const price = Math.max(current, Math.round(Number(value) || 0));
@@ -1661,49 +1648,34 @@ function showNegotiationModal(offerId, result = null) {
   }
 
   const counter = offer.counterPrice && !offer.negotiated ? `
-    <div class="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 mt-3">
-      <p class="text-[9px] font-bold uppercase tracking-wider text-amber-800">Contre-proposition du client</p>
-      <div class="flex items-center justify-between gap-2 mt-1.5">
-        <p class="text-[18px] font-extrabold text-slate-900 tabular-nums">${formatMoney(offer.counterPrice)}</p>
+    <div class="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 mt-2">
+      <p class="text-[8px] font-bold uppercase tracking-wider text-amber-800">Contre-proposition du client</p>
+      <div class="flex items-center justify-between gap-2 mt-1">
+        <p class="text-[16px] font-extrabold text-slate-900 tabular-nums">${formatMoney(offer.counterPrice)}</p>
         <button type="button" class="btn-dark" data-action="neg-counter" data-id="${offer.id}">Accepter</button>
       </div>
-      <p class="text-[9px] text-amber-700 mt-1">+${offer.counterPercent} % par rapport au prix actuel.</p>
+      <p class="text-[8px] text-amber-700 mt-0.5">+${offer.counterPercent} % par rapport au prix actuel.</p>
     </div>` : '';
 
   const customDefault = Math.round(((Number(offer.price) || 0) * 1.05) / 10) * 10;
   const custom = customNegotiationPreview(offer, customDefault);
 
   const body = `
-    <div class="detail-hero">
-      <div class="flex items-center justify-between gap-3">
-        <div>
-          <p class="text-[9px] font-bold uppercase tracking-wider text-slate-500">Prix actuel du contrat</p>
-          <p class="text-[26px] font-extrabold text-slate-900 tabular-nums leading-none mt-1">${formatMoney(offer.price)}</p>
-          <p class="text-[9px] text-slate-500 mt-1">${esc(offer.shipper || 'Client')} · ${esc(offer.fromName)} → ${esc(offer.toName)}</p>
+    <div class="rounded-xl border border-slate-200 px-3 py-2.5">
+      <div class="flex items-end justify-between gap-3">
+        <div class="min-w-0">
+          <p class="text-[8px] font-bold uppercase tracking-wider text-slate-500">Prix actuel</p>
+          <p class="text-[22px] font-extrabold text-slate-900 tabular-nums leading-none mt-1">${formatMoney(offer.price)}</p>
+          <p class="text-[9px] text-slate-500 mt-1 truncate">${esc(offer.shipper || 'Client')} · ${esc(offer.fromName)} → ${esc(offer.toName)}</p>
         </div>
-        <div class="w-11 h-11 rounded-xl bg-indigo-50 text-indigo-700 grid place-items-center">
-          <i data-lucide="handshake" class="w-5 h-5"></i>
+        <div class="text-right shrink-0">
+          <p class="text-[8px] text-slate-500">Réputation <b class="text-slate-700">${reputation}/100</b></p>
+          <p class="text-[8px] text-slate-500 mt-0.5">Fidélité <b class="${fidelity > 0 ? 'text-emerald-700' : 'text-slate-700'}">${fidelity > 0 ? `+${fidelity} %` : '—'}</b></p>
         </div>
       </div>
     </div>
     ${banner}
-    <div class="grid grid-cols-2 gap-2 mt-3">
-      <div class="rounded-xl border border-slate-200 px-3 py-2">
-        <p class="text-[8px] uppercase tracking-wider text-slate-500">Réputation</p>
-        <p class="text-[12px] font-semibold text-slate-900 mt-0.5">${reputation}/100</p>
-      </div>
-      <div class="rounded-xl border border-slate-200 px-3 py-2">
-        <p class="text-[8px] uppercase tracking-wider text-slate-500">Client fidèle</p>
-        <p class="text-[12px] font-semibold ${fidelity > 0 ? 'text-emerald-700' : 'text-slate-900'} mt-0.5">${fidelity > 0 ? `+${fidelity} %` : '—'}</p>
-      </div>
-    </div>
-    <p class="text-[10px] text-slate-600 leading-relaxed mt-3">Choisissez votre demande. Plus le montant est élevé, plus le client risque de refuser. Un refus peut ouvrir une contre-proposition.</p>
-    <div class="grid grid-cols-1 gap-2 mt-2">
-      ${negotiationRow(offer, 3, locked)}
-      ${negotiationRow(offer, 6, locked)}
-      ${negotiationRow(offer, 10, locked)}
-    </div>
-    <div class="mt-3 rounded-xl border border-slate-200 p-3">
+    <div class="mt-2 rounded-xl border border-slate-200 p-3">
       <p class="text-[9px] font-bold uppercase tracking-wider text-slate-500">Proposer votre prix</p>
       <div class="flex items-center gap-2 mt-1.5">
         <input id="neg-custom-price" type="number" inputmode="numeric" min="${Number(offer.price) || 0}" step="10" value="${customDefault}"
@@ -1717,14 +1689,14 @@ function showNegotiationModal(offerId, result = null) {
       </p>
     </div>
     ${counter}
-    <p class="text-[9px] text-slate-400 mt-3">${locked
+    <p class="text-[9px] text-slate-400 mt-2">${locked
       ? offer.negotiated ? 'Cette offre a déjà été renégociée.' : 'Le client ne négocie plus cette offre.'
       : `Round ${Math.min(MAX_NEGOTIATION_ROUNDS, (Number(offer.negotiationRounds) || 0) + 1)} sur ${MAX_NEGOTIATION_ROUNDS}.`}</p>
   `;
 
   openModal({
     title: 'Négocier le contrat',
-    sub: 'Prix, risque et contre-proposition',
+    sub: 'Proposez votre prix',
     body,
     actions: [{ label: 'Fermer', className: 'btn-light' }]
   });
@@ -1848,14 +1820,6 @@ const ACTIONS = {
   'request-negotiate': (el) => {
     S.mailRequestId = el.dataset.id;
     showNegotiationModal(el.dataset.id);
-  },
-  'neg-ask': (el) => {
-    const id = el.dataset.id;
-    const result = negotiateOffer(id, Number(el.dataset.percent) || 3);
-    S.mailRequestId = id;
-    renderMail();
-    renderIcons();
-    showNegotiationModal(id, result);
   },
   'neg-counter': (el) => {
     const id = el.dataset.id;

@@ -2074,12 +2074,12 @@ export const ECONOMY = {
   fuelPrice: 1.78,          // €/L
   tollPerKm: 0.075,         // €/km
   driverPerKm: 0.16,        // €/km (salaire + frais de route)
-  baseRatePerKm: 1.05,      // €/km avant coefficients
+  baseRatePerKm: 1.45,      // €/km avant coefficients
   wearPer1000Km: 0.9,       // points de jauge d'usure
   latePenaltyPerHour: 0.025,// part du prix perdue par heure de retard
   maxLatePenalty: 0.6,      // plafond à 60 %
-  loadingMinutes: 30,
-  unloadingMinutes: 30
+  loadingMinutes: 5,
+  unloadingMinutes: 10
 };
 
 /* ── Destination : bandes de distance ── */
