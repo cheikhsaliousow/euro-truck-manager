@@ -277,11 +277,14 @@ python -m http.server 8080
 - **Sauvegarde locale** automatique toutes les 10 s, avec rattrapage du temps
   écoulé hors ligne (plafonné à 7 jours).
 - **Historique** des livraisons et **journal des notifications**.
-- **Pack Flotte Premium** : 10 véhicules (3 remorques et 7 porteurs/
-  tracteurs) proposés à **14,99 €** dans la Boutique, en achat unique.
-  Le pack a son visuel dédié, ajoute les véhicules au dépôt et ne inclut
-  pas les chauffeurs. La validation de paiement App Store / Google Play /
-  Stripe reste à brancher avant publication.
+- **Packs Flotte** : deux offres premium dans la Boutique, en achat unique.
+  Le **Pack Flotte Essentiel** propose **8 véhicules** pour **11,99 €**
+  (camionnette électrique, fourgon, tracteur électrique, benne, bétaillère,
+  citerne, remorque frigorifique électrique et camion frigorifique).
+  Le **Pack Flotte Premium** propose **10 véhicules** pour **14,99 €**.
+  Chaque pack a son visuel dédié, ajoute les véhicules au dépôt et ne
+  inclut pas les chauffeurs. La validation de paiement App Store /
+  Google Play / Stripe reste à brancher avant publication.
 - **Pièces (B)** : une pièce par livraison, conservée comme compteur de
   progression. Les anciennes offres d’échange en pièces ont été retirées de la
   Boutique, qui propose désormais le **Pack Flotte Premium**.
@@ -302,7 +305,7 @@ assets/maps/*.pmtiles  packs vectoriels hors ligne des 5 continents + fond mondi
 assets/products/      icônes des produits (fournies par le propriétaire)
 assets/vehicles/      photos réelles des 66 véhicules
 assets/sites/         visuels des marques de stations et de garages
-assets/packs/         visuels du Pack Flotte Premium
+assets/packs/         visuels des packs Flotte Essentiel et Premium
 assets/flags/         drapeaux PNG des 149 pays jouables
 assets/routes/        graphe routier OSM embarqué (hors ligne)
 js/
@@ -382,8 +385,8 @@ tests/
 - Visuels des stations et garages (`assets/sites/station-*.jpg` et
   `garage-*.jpg`) : photos fournies par le propriétaire du projet, une par
   marque partenaire.
-- Visuels du Pack Flotte Premium (`assets/packs/*.png`) : rendus fournis par
-  le propriétaire du projet, un par véhicule du pack.
+- Visuels des packs Flotte (`assets/packs/*.png`) : rendus fournis par
+  le propriétaire du projet, un par véhicule des packs.
 - Visuels de secours (`assets/sites/station.webp` et `garage.webp`) : fonds
   `bg-planification.webp` et `bg-flotte.webp` fournis avec Euro Coach.
 - Icônes des produits : fournies par le propriétaire du projet.

@@ -1077,13 +1077,38 @@ export function renderRanking() {
 
 /* Boutique : offres premium. */
 
-/* Pack payant de 10 véhicules premium. Les modèles correspondent aux
-   visuels fournis par le propriétaire du projet. */
+/* Deux packs premium. Les modèles correspondent aux visuels fournis par
+   le propriétaire du projet. */
+export const ESSENTIAL_PACK = {
+  id: 'fleet-essential',
+  label: 'Pack Flotte Essentiel',
+  kicker: 'Nouveau pack',
+  subtitle: '8 véhicules modernes pour lancer votre flotte.',
+  price: 11.99,
+  priceLabel: '11,99 €',
+  flag: 'essentialPackPurchased',
+  flagAt: 'essentialPackPurchasedAt',
+  vehicles: [
+    { modelId: 'baxter-volt', name: 'Baxter Volt', label: 'Camionnette électrique', price: 55000, image: 'assets/packs/baxter-volt.png' },
+    { modelId: 'colossus-c400', name: 'Colossus C-400', label: 'Fourgon', price: 60000, image: 'assets/packs/colossus-c400.png' },
+    { modelId: 'nordvik-emax', name: 'Nordvik E-Max', label: 'Tracteur routier électrique', price: 180000, image: 'assets/packs/nordvik-emax.png' },
+    { modelId: 'berg-glacier', name: 'Berg Glacier', label: 'Benne', price: 168000, image: 'assets/packs/berg-glacier.png' },
+    { modelId: 'pampa-b30', name: 'Pampa B-30', label: 'Bétaillère', price: 145000, image: 'assets/packs/pampa-b30.png' },
+    { modelId: 'pampa-c25', name: 'Pampa C-25', label: 'Citerne', price: 135000, image: 'assets/packs/pampa-c25.png' },
+    { modelId: 'aerotrail-aev', name: 'AeroTrail A-EV', label: 'Remorque frigorifique électrique', price: 35000, image: 'assets/packs/aerotrail-aev.png' },
+    { modelId: 'tropic-t18', name: 'Tropic T-18', label: 'Camion frigorifique', price: 125000, image: 'assets/packs/tropic-t18.png' }
+  ]
+};
+
 export const PREMIUM_PACK = {
   id: 'fleet-premium',
   label: 'Pack Flotte Premium',
+  kicker: 'Offre premium',
+  subtitle: '10 véhicules pour lancer ou compléter votre flotte.',
   price: 14.99,
   priceLabel: '14,99 €',
+  flag: 'premiumPackPurchased',
+  flagAt: 'premiumPackPurchasedAt',
   vehicles: [
     { modelId: 'meseta-b20', name: 'Meseta B-20', label: 'Bétaillère', price: 110000, image: 'assets/packs/meseta-b20.png' },
     { modelId: 'pampa-c40', name: 'Pampa C-40', label: 'Citerne', price: 170000, image: 'assets/packs/pampa-c40.png' },
@@ -1097,19 +1122,27 @@ export const PREMIUM_PACK = {
     { modelId: 'tropic-tev', name: 'Tropic T-EV', label: 'Camion frigorifique électrique', price: 220000, image: 'assets/packs/tropic-tev.png' }
   ]
 };
-PREMIUM_PACK.totalValue = PREMIUM_PACK.vehicles.reduce((sum, item) => sum + (Number(item.price) || 0), 0);
 
-function premiumPackHero() {
-  const pack = PREMIUM_PACK;
-  const owned = !!S.premiumPackPurchased;
+for (const pack of [ESSENTIAL_PACK, PREMIUM_PACK]) {
+  pack.totalValue = pack.vehicles.reduce((sum, item) => sum + (Number(item.price) || 0), 0);
+}
+
+export const SHOP_PACKS = [ESSENTIAL_PACK, PREMIUM_PACK];
+
+function packOwned(pack) {
+  return !!(pack && S[pack.flag]);
+}
+
+function packHero(pack) {
+  const owned = packOwned(pack);
   return `
     <div class="shop-premium-hero">
       <div class="shop-premium-copy">
-        <span class="shop-premium-kicker">Offre premium</span>
+        <span class="shop-premium-kicker">${esc(pack.kicker)}</span>
         <h2 class="shop-premium-title">${esc(pack.label)}</h2>
-        <p class="shop-premium-sub">10 véhicules pour lancer ou compléter votre flotte.</p>
+        <p class="shop-premium-sub">${esc(pack.subtitle)}</p>
         <div class="shop-premium-badges">
-          <span class="shop-premium-badge">10 véhicules</span>
+          <span class="shop-premium-badge">${pack.vehicles.length} véhicules</span>
           <span class="shop-premium-badge">Valeur ${formatMoney(pack.totalValue)}</span>
           <span class="shop-premium-badge">Achat unique</span>
         </div>
@@ -1120,10 +1153,10 @@ function premiumPackHero() {
           </div>
           ${owned
             ? '<span class="shop-premium-owned">Déjà dans votre flotte</span>'
-            : `<button type="button" class="shop-premium-cta" data-action="shop-pack-open">Voir le pack</button>`}
+            : `<button type="button" class="shop-premium-cta" data-action="shop-pack-open" data-pack="${pack.id}">Voir le pack</button>`}
         </div>
       </div>
-      <div class="shop-premium-gallery">
+      <div class="shop-premium-gallery shop-premium-gallery--${pack.vehicles.length}">
         ${pack.vehicles.map(vehicle => `
           <div class="shop-premium-thumb" title="${esc(vehicle.name)} · ${esc(vehicle.label)}">
             <img src="${vehicle.image}" alt="" decoding="async">
@@ -1133,14 +1166,14 @@ function premiumPackHero() {
     </div>`;
 }
 
-export function premiumPackModalBody() {
-  const pack = PREMIUM_PACK;
+export function packModalBody(pack) {
   const city = (S.company && S.company.homeCity) || 'votre dépôt';
+  const count = pack.vehicles.length;
   return `
     <div class="premium-pack-summary">
       <div class="min-w-0">
-        <p class="premium-pack-kicker">Pack Flotte Premium</p>
-        <p class="premium-pack-lead">10 véhicules · valeur en jeu ${formatMoney(pack.totalValue)}</p>
+        <p class="premium-pack-kicker">${esc(pack.label)}</p>
+        <p class="premium-pack-lead">${count} véhicules · valeur en jeu ${formatMoney(pack.totalValue)}</p>
       </div>
       <p class="premium-pack-price">${pack.priceLabel}</p>
     </div>
@@ -1155,7 +1188,7 @@ export function premiumPackModalBody() {
           </span>
         </div>`).join('')}
     </div>
-    <p class="premium-pack-note">Les 10 véhicules sont ajoutés à <b>${esc(city)}</b>. Les chauffeurs ne sont pas inclus : recrutez-les dans <b>Mail → Candidatures</b>.</p>
+    <p class="premium-pack-note">Les ${count} véhicules sont ajoutés à <b>${esc(city)}</b>. Les chauffeurs ne sont pas inclus : recrutez-les dans <b>Mail → Candidatures</b>.</p>
     <p class="premium-pack-note">Achat unique · aucun abonnement.</p>
   `;
 }
@@ -1163,7 +1196,7 @@ export function premiumPackModalBody() {
 export function renderShop() {
   const list = document.getElementById('shop-list');
   if (!list) return;
-  list.innerHTML = premiumPackHero();
+  list.innerHTML = SHOP_PACKS.map(packHero).join('');
 }
 
 /* ────────────────────────── Exploitation ────────────────────────── */

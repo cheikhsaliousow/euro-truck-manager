@@ -475,6 +475,8 @@ function createCompany() {
   S.coinsEarned = 0;
   S.premiumPackPurchased = false;
   S.premiumPackPurchasedAt = 0;
+  S.essentialPackPurchased = false;
+  S.essentialPackPurchasedAt = 0;
   S.drivers = [];
   S.candidates = [];
   S.driverPayrollAt = 0;

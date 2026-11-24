@@ -33,7 +33,7 @@ import { NATIONAL_ZONE, ZONES, canOpenHub, canUnlockZone, reputationOf, zoneById
 import {
   renderMail, renderBank, renderBankSimulator, renderStats, renderObjectivesPage,
   renderAccount, renderRanking, renderSettingsPage, renderShop, renderOperations,
-  renderNetwork, PREMIUM_PACK, premiumPackModalBody
+  renderNetwork, SHOP_PACKS, packModalBody
 } from './pages.js';
 import { addTransaction } from './finance.js';
 import { hasGarageIn } from './sites.js';
@@ -1752,25 +1752,26 @@ function openGarageChooser(truckId) {
   });
 }
 
-function buyPremiumPack() {
-  if (S.premiumPackPurchased) {
+function buyPack(pack) {
+  if (!pack) return;
+  if (S[pack.flag]) {
     toast('Ce pack est déjà dans votre flotte.', { icon: 'check', tone: 'amber' });
     return;
   }
   const city = (S.company && S.company.homeCity) || 'Lille';
-  const created = grantVehicles(PREMIUM_PACK.vehicles.map(vehicle => vehicle.modelId), city);
+  const created = grantVehicles(pack.vehicles.map(vehicle => vehicle.modelId), city);
   if (!created.length) {
     toast('Le pack n’a pas pu être ajouté.', { icon: 'alert-triangle', tone: 'red' });
     return;
   }
   /* Brancher ici la validation du reçu App Store / Google Play / Stripe
      avant d'appeler grantVehicles. */
-  S.premiumPackPurchased = true;
-  S.premiumPackPurchasedAt = S.gameMinutes;
+  S[pack.flag] = true;
+  S[pack.flagAt] = S.gameMinutes;
   closeModal();
   notify(
-    'Pack Flotte Premium',
-    `${created.length} véhicules premium ajoutés à votre flotte à ${city}.`,
+    pack.label,
+    `${created.length} véhicules ajoutés à votre flotte à ${city}.`,
     'fleet'
   );
   toast(`${created.length} véhicules ajoutés à votre flotte.`, { icon: 'package', tone: 'green' });
@@ -2329,18 +2330,20 @@ const ACTIONS = {
   },
   'loan-preview': () => previewLoan(),
   'bank-sim': () => renderBankSimulator(),
-  'shop-pack-open': () => {
-    if (S.premiumPackPurchased) {
+  'shop-pack-open': (el) => {
+    const pack = SHOP_PACKS.find(item => item.id === el.dataset.pack) || SHOP_PACKS[0];
+    if (!pack) return;
+    if (S[pack.flag]) {
       toast('Ce pack est déjà dans votre flotte.', { icon: 'check', tone: 'amber' });
       return;
     }
     openModal({
-      title: PREMIUM_PACK.label,
-      sub: `10 véhicules premium · ${PREMIUM_PACK.priceLabel}`,
-      body: premiumPackModalBody(),
+      title: pack.label,
+      sub: `${pack.vehicles.length} véhicules premium · ${pack.priceLabel}`,
+      body: packModalBody(pack),
       actions: [
         { label: 'Annuler', className: 'btn-light' },
-        { label: `Acheter pour ${PREMIUM_PACK.priceLabel}`, className: 'btn-dark', onClick: buyPremiumPack }
+        { label: `Acheter pour ${pack.priceLabel}`, className: 'btn-dark', onClick: () => buyPack(pack) }
       ]
     });
   },

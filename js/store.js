@@ -22,6 +22,8 @@ export const S = {
   coinsEarned: 0,
   premiumPackPurchased: false,
   premiumPackPurchasedAt: 0,
+  essentialPackPurchased: false,
+  essentialPackPurchasedAt: 0,
   transactions: [],
   totals: { revenue: 0, cost: 0, missions: 0, km: 0 },
 
