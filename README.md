@@ -122,6 +122,9 @@ python -m http.server 8080
   et les remorques sont rattachées à la catégorie A du tracteur.
   Le dossier **Chauffeurs** et la page **Exploitation** permettent de confier
   ou retirer le véhicule, de licencier et de suivre le salaire et la disponibilité.
+  **Un contrat dure 15 jours maximum** : il est renouvelable depuis la fiche du
+  chauffeur. À l’échéance, le chauffeur termine sa mission en cours puis quitte
+  l’entreprise ; le camion est libéré.
   L'affectation tient en une fenêtre : on choisit un **véhicule** (tous types
   libres et compatibles) puis, si c'est un tracteur, sa **remorque**. Seules
   les combinaisons valides sont proposées ; on confirme et le chauffeur a

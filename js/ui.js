@@ -27,7 +27,7 @@ import { buyVehicle, selectVehicle, sellVehicle, saleValue, maintenanceCost, mai
 import { saveNow, resetGame, loadGame } from './persistence.js';
 import { settings, setSetting, resetSettings } from './settings.js';
 import { BANKS, takeLoan, repayLoan, quote } from './bank.js';
-import { hireCandidate, refuseCandidate, fireDriver, assignEnsemble, unassignEnsemble, driverPermit, driverEnsemble, ensembleCompatible, freeVehicles, freeTrailers, trailerInUse, restDriver, trainDriver, allowedCategories, PERMIT_LABELS, requiredPermit } from './drivers.js';
+import { hireCandidate, refuseCandidate, fireDriver, assignEnsemble, unassignEnsemble, driverPermit, driverEnsemble, ensembleCompatible, freeVehicles, freeTrailers, trailerInUse, restDriver, trainDriver, renewDriverContract, allowedCategories, PERMIT_LABELS, requiredPermit } from './drivers.js';
 import { objectivesSummary } from './objectives.js';
 import { NATIONAL_ZONE, ZONES, canOpenHub, canUnlockZone, reputationOf, zoneById } from './network.js';
 import {
@@ -2179,6 +2179,13 @@ const ACTIONS = {
   },
   'driver-train': (el) => {
     if (trainDriver(el.dataset.id)) {
+      renderMail();
+      renderIcons();
+      if (S.view === 'exploitation') renderOperations();
+    }
+  },
+  'driver-renew': (el) => {
+    if (renewDriverContract(el.dataset.id)) {
       renderMail();
       renderIcons();
       if (S.view === 'exploitation') renderOperations();

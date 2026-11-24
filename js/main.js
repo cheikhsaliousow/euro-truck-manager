@@ -9,7 +9,7 @@ import { saveGame, autosave } from './persistence.js';
 import { advanceRealTime } from './clock.js';
 import { tickMissions, tickMarket, tickRequests } from './missions.js';
 import { tickLoan } from './bank.js';
-import { updateCandidates, tickDriverPayroll, tickDriverCondition } from './drivers.js';
+import { updateCandidates, tickDriverPayroll, tickDriverCondition, tickDriverContracts } from './drivers.js';
 import { advanceMarket } from './market.js';
 import { notify } from './feedback.js';
 import { invalidateMap, updateTruckPosition } from './map.js';
@@ -40,6 +40,7 @@ function boot() {
       ));
     }
     updateCandidates();
+    tickDriverContracts();
     tickDriverPayroll();
     tickDriverCondition();
     tickFleetMaintenance();

@@ -9,7 +9,7 @@ import { S } from './store.js';
 import { citiesOf } from './continents.js';
 import { ECONOMY, photoOf, countryName } from './data.js';
 import {
-  formatGameDate, formatGameDateCompact, formatGameDateTime, formatGameTime
+  formatGameDate, formatGameDateCompact, formatGameDateTime, formatGameTime, MINUTES_PER_DAY
 } from './clock.js';
 import {
   formatDuration, formatKm, formatMoney, formatSignedMoney, formatTonnes, escapeHtml as esc, clamp
@@ -28,7 +28,7 @@ import {
 } from './network.js';
 import {
   PERMIT_LABELS, allowedCategories, driverCondition, driverEnsemble, driverPermit,
-  restQuote, trainingQuote
+  restQuote, trainingQuote, DRIVER_CONTRACT_DAYS
 } from './drivers.js';
 
 const icon = (name, cls = 'w-4 h-4') => `<i data-lucide="${name}" class="${cls}"></i>`;
@@ -151,6 +151,8 @@ function driverRow(driver) {
   const active = S.mailDriverId === driver.id;
   const { tractor, trailer, complete, solo } = driverEnsemble(driver);
   const mission = (S.missions || []).find(item => item.driverId === driver.id) || null;
+  const contractRemaining = Math.max(0, Number(driver.contractEnd) - S.gameMinutes);
+  const contractDaysLeft = Math.max(0, Math.ceil(contractRemaining / MINUTES_PER_DAY));
   const label = complete
     ? solo
       ? `${tractor.brand} ${tractor.model} · véhicule seul`
@@ -172,7 +174,7 @@ function driverRow(driver) {
         <span class="min-w-0 flex-1">
           <span class="flex items-center justify-between gap-2">
             <span class="mail-row-title text-[11px] font-semibold text-slate-800 truncate">${esc(driver.name)}</span>
-            <span class="text-[8px] text-slate-500 shrink-0">${driver.salary} €/j</span>
+            <span class="text-[8px] text-slate-500 shrink-0">${driver.salary} €/j · ${contractDaysLeft} j</span>
           </span>
           <span class="block text-[10px] text-slate-600 truncate mt-0.5">${esc(label)}</span>
           <span class="flex items-center gap-1.5 mt-1 min-w-0">
@@ -464,7 +466,7 @@ function renderApplicantDetail() {
         <button type="button" class="btn-dark flex-1" data-action="cand-hire" data-id="${candidate.id}">${icon('user-check', 'w-4 h-4')} Recruter</button>
         <button type="button" class="btn-danger" data-action="cand-refuse" data-id="${candidate.id}">Refuser</button>
       </div>
-      <p class="text-[9px] text-slate-400 mt-2">Le salaire est versé chaque jour de jeu. La candidature expire si vous ne répondez pas.</p>
+      <p class="text-[9px] text-slate-400 mt-2">Le salaire est versé chaque jour de jeu. Contrat de ${DRIVER_CONTRACT_DAYS} jours maximum, renouvelable. La candidature expire si vous ne répondez pas.</p>
     </div>`;
 }
 
@@ -518,6 +520,10 @@ function renderDriverDetail() {
     : condition === 'ready'
       ? 'Disponible pour un contrat. Le repos récupère selon la fatigue ; la formation fait monter d’un grade de permis.'
       : `${statusLabel} jusqu’à ${formatGameDateTime(conditionUntil)} · encore ${formatDuration(Math.max(0, conditionUntil - S.gameMinutes))}.`;
+  const contractEnd = Number(driver.contractEnd) || 0;
+  const contractRemaining = Math.max(0, contractEnd - S.gameMinutes);
+  const contractDaysLeft = Math.max(0, Math.ceil(contractRemaining / MINUTES_PER_DAY));
+  const contractUrgent = contractRemaining <= 3 * MINUTES_PER_DAY;
 
   const stats = driver.stats || {};
   const history = S.history || [];
@@ -590,6 +596,17 @@ function renderDriverDetail() {
           <p class="text-[9px] uppercase tracking-wider text-slate-400">Embauché</p>
           <p class="text-[15px] font-semibold text-slate-900 mt-0.5">${formatGameDate(driver.hiredAt || 0)}</p>
         </div>
+      </div>
+
+      <div class="mt-4 rounded-xl border ${contractUrgent ? 'border-rose-200 bg-rose-50/50' : 'border-slate-200'} p-3">
+        <div class="flex items-center justify-between gap-2">
+          <h4 class="text-[10px] font-semibold uppercase tracking-wider ${contractUrgent ? 'text-rose-700' : 'text-slate-400'}">Contrat</h4>
+          <span class="chip ${contractUrgent ? 'chip--rose' : 'chip--green'} chip--date">${contractDaysLeft} j restants</span>
+        </div>
+        <p class="text-[10px] text-slate-600 mt-1.5">Fin le ${formatGameDateTime(contractEnd)} · maximum ${DRIVER_CONTRACT_DAYS} jours par contrat.</p>
+        <button type="button" class="btn-light w-full mt-2" data-action="driver-renew" data-id="${driver.id}">
+          ${icon('file-signature', 'w-3.5 h-3.5')} Renouveler ${DRIVER_CONTRACT_DAYS} jours
+        </button>
       </div>
 
       <div class="mt-4 rounded-xl border border-slate-200 p-3">

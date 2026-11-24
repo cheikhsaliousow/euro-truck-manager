@@ -11,7 +11,7 @@ import { catchUpOffline, formatGameTime } from './clock.js';
 import { ensureRequests, tickMissions } from './missions.js';
 import { toast } from './feedback.js';
 import {
-  classLevel, derivePermit, driverPermit, ensureCandidateFlow, requiredPermit
+  classLevel, derivePermit, driverPermit, ensureCandidateFlow, requiredPermit, DRIVER_CONTRACT_DAYS
 } from './drivers.js';
 import { normalizeCompanyNetwork } from './network.js';
 import { normalizeMarket } from './market.js';
@@ -237,6 +237,24 @@ export function loadGame(slot = S.activeSaveSlot) {
     }
     driver.salaryHistory = Array.isArray(driver.salaryHistory) ? driver.salaryHistory : [];
     driver.salaryPaidTotal = Math.max(0, Number(driver.salaryPaidTotal) || 0);
+    driver.contractDays = Math.min(
+      DRIVER_CONTRACT_DAYS,
+      Math.max(1, Number(driver.contractDays) || DRIVER_CONTRACT_DAYS)
+    );
+    driver.contractStart = Number.isFinite(Number(driver.contractStart))
+      ? Number(driver.contractStart)
+      : (Number(driver.hiredAt) || S.gameMinutes);
+    driver.contractEnd = Number(driver.contractEnd);
+    if (!Number.isFinite(driver.contractEnd) || driver.contractEnd <= 0) {
+      driver.contractEnd = driver.contractStart + DRIVER_CONTRACT_DAYS * 1440;
+    }
+    const contractLimit = driver.contractStart + DRIVER_CONTRACT_DAYS * 1440;
+    if (driver.contractEnd > contractLimit) driver.contractEnd = contractLimit;
+    /* Migration : un ancien chauffeur ne doit pas disparaître au chargement. */
+    if (driver.contractEnd <= S.gameMinutes) {
+      driver.contractStart = S.gameMinutes;
+      driver.contractEnd = S.gameMinutes + DRIVER_CONTRACT_DAYS * 1440;
+    }
     driver.stats = driver.stats && typeof driver.stats === 'object'
       ? {
         deliveries: Math.max(0, Number(driver.stats.deliveries) || 0),

@@ -10,7 +10,7 @@
 import { S } from './store.js';
 import { addTransaction } from './finance.js';
 import { notify, toast } from './feedback.js';
-import { MINUTES_PER_DAY } from './clock.js';
+import { MINUTES_PER_DAY, formatGameDateTime } from './clock.js';
 import { generateOffersForTruck, missionForTruck } from './missions.js';
 import { clamp } from './utils.js';
 
@@ -31,6 +31,8 @@ const MIN_CANDIDATES = 6;
 const CANDIDATE_TTL_MS = 45 * 60 * 1000;
 const NEW_CANDIDATE_MIN_MS = 4 * 60 * 1000;
 const NEW_CANDIDATE_MAX_MS = 7 * 60 * 1000;
+export const DRIVER_CONTRACT_DAYS = 15;
+const DRIVER_CONTRACT_MINUTES = DRIVER_CONTRACT_DAYS * MINUTES_PER_DAY;
 
 function pick(list) {
   return list[Math.floor(Math.random() * list.length)];
@@ -148,6 +150,10 @@ export function hireCandidate(id) {
     salaryPaidTotal: 0,
     stats: { deliveries: 0, km: 0, net: 0, late: 0, incidents: 0 },
     hiredAt: S.gameMinutes,
+    contractDays: DRIVER_CONTRACT_DAYS,
+    contractStart: S.gameMinutes,
+    contractEnd: S.gameMinutes + DRIVER_CONTRACT_MINUTES,
+    contractExpiredNotified: false,
     tractorId: null,
     trailerId: null,
     fatigue: 0,
@@ -159,7 +165,7 @@ export function hireCandidate(id) {
   ensureCandidateFlow();
   notify(
     'Nouveau chauffeur',
-    `${candidate.name} rejoint votre entreprise (${candidate.experience} ans d’expérience, ${candidate.salary} €/jour).`,
+    `${candidate.name} rejoint votre entreprise pour ${DRIVER_CONTRACT_DAYS} jours (${candidate.experience} ans d’expérience, ${candidate.salary} €/jour).`,
     'fleet'
   );
   toast(`${candidate.name} est embauché.`, { icon: 'user-check', tone: 'green' });
@@ -192,6 +198,65 @@ export function fireDriver(id) {
   toast(`${driver.name} quitte l'entreprise.`, { icon: 'user-x', tone: 'red' });
   if (typeof S.onChange === 'function') S.onChange();
   return true;
+}
+
+/* Renouvelle le contrat pour une nouvelle période de 15 jours maximum. */
+export function renewDriverContract(driverId) {
+  const driver = (S.drivers || []).find(item => item.id === driverId);
+  if (!driver) return false;
+  driver.contractDays = DRIVER_CONTRACT_DAYS;
+  driver.contractStart = S.gameMinutes;
+  driver.contractEnd = S.gameMinutes + DRIVER_CONTRACT_MINUTES;
+  driver.contractExpiredNotified = false;
+  notify(
+    'Contrat renouvelé',
+    `${driver.name} reste dans l’entreprise jusqu’au ${formatGameDateTime(driver.contractEnd)} (${DRIVER_CONTRACT_DAYS} jours maximum).`,
+    'fleet'
+  );
+  toast(`Contrat de ${driver.name} renouvelé pour ${DRIVER_CONTRACT_DAYS} jours.`, {
+    icon: 'file-signature', tone: 'green'
+  });
+  if (typeof S.onChange === 'function') S.onChange();
+  return true;
+}
+
+/* Fin de contrat : le chauffeur termine sa mission en cours, puis quitte
+   l'entreprise. Un contrat ne peut jamais dépasser 15 jours. */
+export function tickDriverContracts() {
+  let changed = false;
+  for (const driver of [...(S.drivers || [])]) {
+    const end = Number(driver.contractEnd) || 0;
+    if (!end || end > S.gameMinutes) continue;
+    const mission = (S.missions || []).some(item => item.driverId === driver.id);
+    if (mission) {
+      if (!driver.contractExpiredNotified) {
+        driver.contractExpiredNotified = true;
+        notify(
+          'Fin de contrat',
+          `${driver.name} termine sa mission en cours, puis son contrat de ${DRIVER_CONTRACT_DAYS} jours prendra fin.`,
+          'fleet'
+        );
+      }
+      continue;
+    }
+    const truck = (S.fleet || []).find(vehicle => vehicle.id === driver.tractorId);
+    if (truck && (truck.transfer || ['maintenance', 'loading', 'driving'].includes(truck.status))) continue;
+    S.drivers = S.drivers.filter(item => item.id !== driver.id);
+    if (truck) {
+      truck.status = truck.status === 'maintenance' ? truck.status : 'idle';
+      generateOffersForTruck(truck);
+    }
+    notify(
+      'Fin de contrat',
+      `${driver.name} quitte l’entreprise après ${DRIVER_CONTRACT_DAYS} jours. Recrutez un nouveau chauffeur ou renouvelez avant l’échéance.`,
+      'fleet'
+    );
+    toast(`Contrat de ${driver.name} terminé.`, { icon: 'user-x', tone: 'amber' });
+    ensureCandidateFlow();
+    changed = true;
+  }
+  if (changed && typeof S.onChange === 'function') S.onChange();
+  return changed;
 }
 
 /* ─────────────── Permis et ensembles ─────────────── */
