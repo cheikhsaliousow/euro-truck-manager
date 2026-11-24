@@ -1075,24 +1075,7 @@ export function renderRanking() {
 
 /* ────────────────────────── Boutique ────────────────────────── */
 
-export const COIN_PACKS = [
-  {
-    id: 'cash5', coins: 2, money: 5000, icon: 'wallet', tone: 'emerald',
-    label: 'Caisse de trésorerie', desc: '5 000 € crédités sur votre compte.'
-  },
-  {
-    id: 'cash15', coins: 5, money: 15000, icon: 'banknote', tone: 'blue',
-    label: 'Contrat publicitaire', desc: '15 000 € crédités sur votre compte.'
-  },
-  {
-    id: 'cash40', coins: 12, money: 40000, icon: 'landmark', tone: 'indigo',
-    label: 'Subvention régionale', desc: '40 000 € crédités sur votre compte.'
-  },
-  {
-    id: 'fuel', coins: 1, icon: 'fuel', tone: 'amber',
-    label: 'Plein offert', desc: 'Remplit le réservoir du véhicule actif.'
-  }
-];
+/* Boutique : offres premium. */
 
 /* Pack payant de 10 véhicules premium. Les modèles correspondent aux
    visuels fournis par le propriétaire du projet. */
@@ -1178,32 +1161,9 @@ export function premiumPackModalBody() {
 }
 
 export function renderShop() {
-  const coins = Number(S.coins) || 0;
-  const badge = document.getElementById('shop-coins');
-  if (badge) badge.textContent = String(coins);
-  const large = document.getElementById('shop-coins-large');
-  if (large) large.textContent = String(coins);
-
   const list = document.getElementById('shop-list');
   if (!list) return;
-  list.innerHTML = premiumPackHero() + COIN_PACKS.map(pack => {
-    const affordable = coins >= pack.coins;
-    const blocked = pack.id === 'fuel' && !S.truck;
-    const disabled = !affordable || blocked;
-    return `
-      <div class="bank-card flex flex-col">
-        <div class="flex items-start justify-between gap-3">
-          <div class="w-10 h-10 rounded-xl bg-${pack.tone}-50 text-${pack.tone}-700 grid place-items-center">${icon(pack.icon, 'w-5 h-5')}</div>
-          <span class="chip chip--amber"><svg class="b-coin-icon" width="11" height="11" viewBox="0 0 32 32" aria-hidden="true"><use href="#b-coin-symbol"></use></svg> ${pack.coins}</span>
-        </div>
-        <p class="text-[13px] font-semibold text-slate-900 mt-3">${pack.label}</p>
-        <p class="text-[10px] text-slate-600 mt-1 leading-relaxed flex-1">${blocked ? 'Achetez d’abord un véhicule.' : pack.desc}</p>
-        <button type="button" data-action="shop-buy" data-id="${pack.id}" ${disabled ? 'disabled' : ''}
-          class="mt-3 w-full rounded-lg py-2 text-[11px] font-semibold transition ${disabled ? 'cursor-not-allowed bg-slate-100 text-slate-400' : 'bg-slate-900 text-white hover:bg-slate-800'}">
-          ${blocked ? 'Aucun véhicule' : affordable ? 'Échanger' : 'Pièces insuffisantes'}
-        </button>
-      </div>`;
-  }).join('');
+  list.innerHTML = premiumPackHero();
 }
 
 /* ────────────────────────── Exploitation ────────────────────────── */

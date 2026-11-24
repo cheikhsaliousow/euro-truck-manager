@@ -33,7 +33,7 @@ import { NATIONAL_ZONE, ZONES, canOpenHub, canUnlockZone, reputationOf, zoneById
 import {
   renderMail, renderBank, renderBankSimulator, renderStats, renderObjectivesPage,
   renderAccount, renderRanking, renderSettingsPage, renderShop, renderOperations,
-  renderNetwork, COIN_PACKS, PREMIUM_PACK, premiumPackModalBody
+  renderNetwork, PREMIUM_PACK, premiumPackModalBody
 } from './pages.js';
 import { addTransaction } from './finance.js';
 import { hasGarageIn } from './sites.js';
@@ -2343,28 +2343,6 @@ const ACTIONS = {
         { label: `Acheter pour ${PREMIUM_PACK.priceLabel}`, className: 'btn-dark', onClick: buyPremiumPack }
       ]
     });
-  },
-  'shop-buy': (el) => {
-    const pack = COIN_PACKS.find(item => item.id === el.dataset.id);
-    if (!pack) return;
-    if ((S.coins || 0) < pack.coins) {
-      toast('Pas assez de pièces.', { icon: 'alert-triangle', tone: 'red' });
-      return;
-    }
-    if (pack.id === 'fuel' && !S.truck) {
-      toast('Achetez d’abord un véhicule.', { icon: 'truck', tone: 'amber' });
-      return;
-    }
-    S.coins -= pack.coins;
-    if (pack.money) {
-      addTransaction(pack.label, pack.money, { icon: 'gift' });
-    }
-    if (pack.id === 'fuel') {
-      S.truck.fuelL = S.truck.tankL;
-    }
-    renderShop();
-    renderHeader();
-    toast(`${pack.label} — merci !`, { icon: 'check', tone: 'green' });
   },
   'bank-repay': () => confirmAction({
     title: 'Solder votre prêt ?',

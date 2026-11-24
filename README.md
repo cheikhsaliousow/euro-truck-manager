@@ -282,8 +282,9 @@ python -m http.server 8080
   Le pack a son visuel dédié, ajoute les véhicules au dépôt et ne inclut
   pas les chauffeurs. La validation de paiement App Store / Google Play /
   Stripe reste à brancher avant publication.
-- **Pièces (B)** : une pièce par livraison, échangeable dans la Boutique
-  contre de la trésorerie ou un plein de carburant.
+- **Pièces (B)** : une pièce par livraison, conservée comme compteur de
+  progression. Les anciennes offres d’échange en pièces ont été retirées de la
+  Boutique, qui propose désormais le **Pack Flotte Premium**.
 - **Drapeaux** des pays : images PNG locales (149 pays, 55 Ko au total),
   affichées dans la création, la Flotte, le Classement et la carte.
 - **Flotte fluide** : seules les photos du véhicule affiché et de ses voisins
