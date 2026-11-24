@@ -1223,13 +1223,13 @@ export const COMBO_OFFERS = [
   { id: 'bundle-10', price: 99.99, cash: 6000000, coins: 600, label: 'Duo empire', bonus: '+30 %' }
 ];
 
-/* Offres uniques : pack Flotte + trésorerie + pièces. */
+/* Offres répétables : pack Flotte + trésorerie + pièces. */
 export const ULTIMATE_OFFERS = [
-  { id: 'ultimate-urban', price: 7.99, packIds: ['fleet-urban'], cash: 150000, coins: 30, label: 'Urbaine Ultime', bonus: 'Pack + 150 000 € + 30 pièces' },
-  { id: 'ultimate-essential', price: 14.99, packIds: ['fleet-essential'], cash: 300000, coins: 60, label: 'Essentiel Ultime', bonus: 'Pack + 300 000 € + 60 pièces' },
-  { id: 'ultimate-heavy', price: 16.99, packIds: ['fleet-heavy'], cash: 350000, coins: 80, label: 'Chantier Ultime', bonus: 'Pack + 350 000 € + 80 pièces' },
-  { id: 'ultimate-premium', price: 19.99, packIds: ['fleet-premium'], cash: 500000, coins: 100, label: 'Premium Ultime', bonus: 'Pack + 500 000 € + 100 pièces' },
-  { id: 'ultimate-mega', price: 49.99, packIds: ['fleet-urban', 'fleet-essential', 'fleet-heavy', 'fleet-premium'], cash: 1000000, coins: 250, label: 'Méga Flotte Ultime', bonus: '4 packs + 1 000 000 € + 250 pièces' }
+  { id: 'ultimate-urban', price: 7.99, packIds: ['fleet-urban'], cash: 150000, coins: 30, label: 'Urbaine Ultime' },
+  { id: 'ultimate-essential', price: 14.99, packIds: ['fleet-essential'], cash: 300000, coins: 60, label: 'Essentiel Ultime' },
+  { id: 'ultimate-heavy', price: 16.99, packIds: ['fleet-heavy'], cash: 350000, coins: 80, label: 'Chantier Ultime' },
+  { id: 'ultimate-premium', price: 19.99, packIds: ['fleet-premium'], cash: 500000, coins: 100, label: 'Premium Ultime' },
+  { id: 'ultimate-mega', price: 49.99, packIds: ['fleet-urban', 'fleet-essential', 'fleet-heavy', 'fleet-premium'], cash: 1000000, coins: 250, label: 'Méga Flotte Ultime' }
 ];
 
 function shopPrice(value) {
@@ -1246,12 +1246,7 @@ export function findShopOffer(kind, id) {
   return (lists[kind] || []).find(offer => offer.id === id) || null;
 }
 
-function packOwned(pack) {
-  return !!(pack && S[pack.flag]);
-}
-
 function packHero(pack) {
-  const owned = packOwned(pack);
   return `
     <div class="shop-premium-hero">
       <div class="shop-premium-copy">
@@ -1261,16 +1256,13 @@ function packHero(pack) {
         <div class="shop-premium-badges">
           <span class="shop-premium-badge">${pack.vehicles.length} véhicules</span>
           <span class="shop-premium-badge">Valeur ${formatMoney(pack.totalValue)}</span>
-          <span class="shop-premium-badge">Achat unique</span>
+          <span class="shop-premium-badge">Achat répétable</span>
         </div>
         <div class="shop-premium-price-row">
           <div>
             <p class="shop-premium-price">${pack.priceLabel}</p>
-            <p class="shop-premium-price-note">soit ${(pack.price / pack.vehicles.length).toFixed(2).replace('.', ',')} € / véhicule</p>
           </div>
-          ${owned
-            ? '<span class="shop-premium-owned">Déjà dans votre flotte</span>'
-            : `<button type="button" class="shop-premium-cta" data-action="shop-pack-open" data-pack="${pack.id}">Voir le pack</button>`}
+          <button type="button" class="shop-premium-cta" data-action="shop-pack-open" data-pack="${pack.id}">Voir le pack</button>
         </div>
       </div>
       <div class="shop-premium-gallery shop-premium-gallery--${pack.vehicles.length}">
@@ -1306,7 +1298,7 @@ export function packModalBody(pack) {
         </div>`).join('')}
     </div>
     <p class="premium-pack-note">Les ${count} véhicules sont ajoutés à <b>${esc(city)}</b>. Les chauffeurs ne sont pas inclus : recrutez-les dans <b>Mail → Candidatures</b>.</p>
-    <p class="premium-pack-note">Achat unique · aucun abonnement.</p>
+    <p class="premium-pack-note">Achat répétable · aucun abonnement.</p>
   `;
 }
 
@@ -1329,7 +1321,6 @@ function cashOfferCard(offer) {
       </div>
       <p class="shop-offer-title">${esc(offer.label)}</p>
       <p class="shop-offer-amount shop-offer-amount--cash">${formatMoney(offer.cash)}</p>
-      <p class="shop-offer-sub">Trésorerie créditée</p>
       <div class="shop-offer-foot">
         <span class="shop-offer-bonus">${offer.bonus ? esc(offer.bonus) : '&nbsp;'}</span>
         <button type="button" class="shop-offer-buy" data-action="shop-buy-offer" data-kind="cash" data-id="${offer.id}">Acheter</button>
@@ -1346,7 +1337,6 @@ function coinOfferCard(offer) {
       </div>
       <p class="shop-offer-title">${esc(offer.label)}</p>
       <p class="shop-offer-amount shop-offer-amount--coin">${offer.coins.toLocaleString('fr-FR')} pièces</p>
-      <p class="shop-offer-sub">≈ ${(offer.coins * 25).toLocaleString('fr-FR')} km de trajet instantané</p>
       <div class="shop-offer-foot">
         <span class="shop-offer-bonus">${offer.bonus ? esc(offer.bonus) : '&nbsp;'}</span>
         <button type="button" class="shop-offer-buy" data-action="shop-buy-offer" data-kind="coins" data-id="${offer.id}">Acheter</button>
@@ -1366,7 +1356,6 @@ function comboOfferCard(offer) {
         <span>${icon('wallet', 'w-3.5 h-3.5')} ${formatMoney(offer.cash)}</span>
         <span>${coinIcon(14)} ${offer.coins.toLocaleString('fr-FR')} pièces</span>
       </div>
-      <p class="shop-offer-sub">Trésorerie + réserve de pièces pour les trajets instantanés.</p>
       <div class="shop-offer-foot">
         <span class="shop-offer-bonus">${offer.bonus ? esc(offer.bonus) : '&nbsp;'}</span>
         <button type="button" class="shop-offer-buy" data-action="shop-buy-offer" data-kind="bundles" data-id="${offer.id}">Acheter</button>
@@ -1378,11 +1367,11 @@ function ultimateOfferCard(offer) {
   const packs = (offer.packIds || [])
     .map(packId => SHOP_PACKS.find(pack => pack.id === packId))
     .filter(Boolean);
-  const owned = packs.some(packOwned);
   const thumb = packs[0] && packs[0].vehicles[0] ? packs[0].vehicles[0].thumb : '';
+  const vehicleCount = packs.reduce((sum, pack) => sum + pack.vehicles.length, 0);
   const packNames = packs.length > 1
     ? `${packs.length} packs Flotte`
-    : (packs[0] ? packs[0].label : '');
+    : (packs[0] ? packs[0].label : 'Pack Flotte');
   return `
     <div class="shop-offer-card shop-offer-card--ultimate">
       <div class="shop-offer-top">
@@ -1396,15 +1385,18 @@ function ultimateOfferCard(offer) {
           <p class="shop-offer-sub">${esc(packNames)}</p>
         </div>
       </div>
+      <p class="shop-offer-fleet">
+        ${icon('truck', 'w-3.5 h-3.5')}
+        <b>${vehicleCount} véhicules</b>
+        <span>ajoutés à votre flotte</span>
+      </p>
       <div class="shop-offer-duo">
         <span>${icon('wallet', 'w-3.5 h-3.5')} ${formatMoney(offer.cash)}</span>
         <span>${coinIcon(14)} ${offer.coins.toLocaleString('fr-FR')} pièces</span>
       </div>
       <div class="shop-offer-foot">
-        <span class="shop-offer-bonus">${esc(offer.bonus)}</span>
-        ${owned
-          ? '<span class="shop-offer-owned">Déjà possédé</span>'
-          : `<button type="button" class="shop-offer-buy" data-action="shop-buy-offer" data-kind="ultimate" data-id="${offer.id}">Acheter</button>`}
+        <span class="shop-offer-bonus">Achat répétable</span>
+        <button type="button" class="shop-offer-buy" data-action="shop-buy-offer" data-kind="ultimate" data-id="${offer.id}">Acheter</button>
       </div>
     </div>`;
 }
@@ -1449,7 +1441,7 @@ export function renderShop() {
     body = shopSectionHead('Bundles Trésorerie + Pièces', 'Deux ressources dans une seule offre, avec bonus de volume.', 'Trésorerie + pièces')
       + offerGrid('bundles', COMBO_OFFERS);
   } else {
-    body = shopSectionHead('Offres ultimes', 'Un pack Flotte, de la trésorerie et des pièces. Achat unique.', 'Meilleure valeur')
+    body = shopSectionHead('Offres ultimes', 'Un pack Flotte, de la trésorerie et des pièces. Achat répétable.', 'Meilleure valeur')
       + offerGrid('ultimate', ULTIMATE_OFFERS);
   }
   list.innerHTML = `<div class="shop-tab-panel">${body}</div>`;

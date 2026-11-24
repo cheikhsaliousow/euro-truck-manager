@@ -1641,11 +1641,6 @@ body[data-background="mail"] #appBackground::after {
   line-height: 1;
   letter-spacing: -.03em;
 }
-.shop-premium-price-note {
-  margin: 3px 0 0;
-  color: #94a3b8;
-  font-size: 8px;
-}
 .shop-premium-cta {
   flex: none;
   padding: 9px 14px;
@@ -1662,18 +1657,6 @@ body[data-background="mail"] #appBackground::after {
 .shop-premium-cta:hover {
   transform: translateY(-1px);
   box-shadow: 0 12px 22px -8px rgba(245, 158, 11, .8);
-}
-.shop-premium-owned {
-  display: inline-flex;
-  align-items: center;
-  padding: 6px 10px;
-  border: 1px solid rgba(74, 222, 128, .32);
-  border-radius: 999px;
-  background: rgba(74, 222, 128, .10);
-  color: #86efac;
-  font-size: 8px;
-  font-weight: 800;
-  white-space: nowrap;
 }
 .shop-premium-gallery {
   display: grid;
@@ -1987,11 +1970,28 @@ body[data-background="mail"] #appBackground::after {
 }
 .shop-offer-buy:hover { background: #1e293b; }
 .shop-offer-buy:disabled { background: #e2e8f0; color: #94a3b8; cursor: not-allowed; }
-.shop-offer-owned {
-  flex: none;
-  color: #86efac;
-  font-size: 8px;
+.shop-offer-fleet {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin: 7px 0 0;
+  padding: 5px 7px;
+  border: 1px solid rgba(245, 158, 11, .28);
+  border-radius: 7px;
+  background: rgba(245, 158, 11, .10);
+  color: #fde68a;
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+.shop-offer-fleet b {
+  color: #fbbf24;
+  font-size: 11px;
   font-weight: 800;
+}
+.shop-offer-fleet span {
+  color: #cbd5e1;
+  font-weight: 600;
 }
 .shop-offer-card--ultimate {
   border-color: rgba(245, 158, 11, .4);

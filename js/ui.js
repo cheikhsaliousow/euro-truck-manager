@@ -1769,10 +1769,6 @@ function openGarageChooser(truckId) {
 
 function buyPack(pack) {
   if (!pack) return;
-  if (S[pack.flag]) {
-    toast('Ce pack est déjà dans votre flotte.', { icon: 'check', tone: 'amber' });
-    return;
-  }
   const city = (S.company && S.company.homeCity) || 'Lille';
   const created = grantVehicles(pack.vehicles.map(vehicle => vehicle.modelId), city);
   if (!created.length) {
@@ -1805,10 +1801,6 @@ function buyShopOffer(kind, id) {
     packs = (offer.packIds || [])
       .map(packId => SHOP_PACKS.find(pack => pack.id === packId))
       .filter(Boolean);
-    if (packs.some(pack => S[pack.flag])) {
-      toast('Un pack de cette offre est déjà possédé.', { icon: 'alert-triangle', tone: 'amber' });
-      return;
-    }
   }
   if (offer.cash) {
     grantShopCash(offer.cash, `Boutique · ${offer.label}`);
@@ -2415,10 +2407,6 @@ const ACTIONS = {
   'shop-pack-open': (el) => {
     const pack = SHOP_PACKS.find(item => item.id === el.dataset.pack) || SHOP_PACKS[0];
     if (!pack) return;
-    if (S[pack.flag]) {
-      toast('Ce pack est déjà dans votre flotte.', { icon: 'check', tone: 'amber' });
-      return;
-    }
     openModal({
       title: pack.label,
       sub: `${pack.vehicles.length} véhicules premium · ${pack.priceLabel}`,

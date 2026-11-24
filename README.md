@@ -282,7 +282,8 @@ python -m http.server 8080
 - **Sauvegarde locale** automatique toutes les 10 s, avec rattrapage du temps
   écoulé hors ligne (plafonné à 7 jours).
 - **Historique** des livraisons et **journal des notifications**.
-- **Packs Flotte** : quatre offres premium dans la Boutique, en achat unique.
+- **Packs Flotte** : quatre offres premium dans la Boutique, en **achat
+  répétable**. Chaque achat ajoute à nouveau tous les véhicules du pack.
   Le **Pack Flotte Urbaine** propose **9 utilitaires** pour **5,99 €**
   (camionnettes et fourgons pour les tournées).
   Le **Pack Flotte Essentiel** propose **8 véhicules** pour **11,99 €**
@@ -302,7 +303,7 @@ python -m http.server 8080
     maximum 100 par trajet.
   - **Bundles** : 10 offres trésorerie + pièces.
   - **Offres ultimes** : 5 offres pack Flotte + trésorerie + pièces, en achat
-    unique.
+    répétable. Chaque carte affiche le **nombre exact de véhicules** reçus.
   - Les quatre packs Flotte restent les meilleurs rapports valeur/prix hors
     offres ultimes. Le paiement réel App Store / Google Play / Stripe reste à
     brancher avant publication.
