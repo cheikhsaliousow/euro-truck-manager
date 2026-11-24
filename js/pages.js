@@ -1100,6 +1100,26 @@ export const ESSENTIAL_PACK = {
   ]
 };
 
+export const HEAVY_PACK = {
+  id: 'fleet-heavy',
+  label: 'Pack Flotte Chantier & Froid',
+  kicker: 'Nouveau pack',
+  subtitle: '3 bennes et 4 frigorifiques pour les chantiers et la chaîne du froid.',
+  price: 12.99,
+  priceLabel: '12,99 €',
+  flag: 'heavyPackPurchased',
+  flagAt: 'heavyPackPurchasedAt',
+  vehicles: [
+    { modelId: 'kruger-k35', name: 'Kruger K35', label: 'Benne', price: 118000, image: 'assets/packs/kruger-k35.png' },
+    { modelId: 'titano-t30', name: 'Titano T30', label: 'Benne', price: 155000, image: 'assets/packs/titano-t30.png' },
+    { modelId: 'andes-a20', name: 'Andes A-20', label: 'Camion frigorifique', price: 140000, image: 'assets/packs/andes-a20.png' },
+    { modelId: 'frigor-f25', name: 'Frigor F-25', label: 'Camion frigorifique', price: 130000, image: 'assets/packs/frigor-f25.png' },
+    { modelId: 'nordfrost-nfvolt', name: 'Nordfrost NF-Volt', label: 'Camion frigorifique électrique', price: 250000, image: 'assets/packs/nordfrost-nfvolt.png' },
+    { modelId: 'berg-glacier', name: 'Berg Glacier', label: 'Benne', price: 168000, image: 'assets/packs/berg-glacier.png' },
+    { modelId: 'tropic-t18', name: 'Tropic T-18', label: 'Camion frigorifique', price: 125000, image: 'assets/packs/tropic-t18.png' }
+  ]
+};
+
 export const PREMIUM_PACK = {
   id: 'fleet-premium',
   label: 'Pack Flotte Premium',
@@ -1123,11 +1143,14 @@ export const PREMIUM_PACK = {
   ]
 };
 
-for (const pack of [ESSENTIAL_PACK, PREMIUM_PACK]) {
+for (const pack of [ESSENTIAL_PACK, HEAVY_PACK, PREMIUM_PACK]) {
   pack.totalValue = pack.vehicles.reduce((sum, item) => sum + (Number(item.price) || 0), 0);
+  for (const vehicle of pack.vehicles) {
+    vehicle.thumb = vehicle.image.replace('assets/packs/', 'assets/packs/thumbs/');
+  }
 }
 
-export const SHOP_PACKS = [ESSENTIAL_PACK, PREMIUM_PACK];
+export const SHOP_PACKS = [ESSENTIAL_PACK, HEAVY_PACK, PREMIUM_PACK];
 
 function packOwned(pack) {
   return !!(pack && S[pack.flag]);
@@ -1159,7 +1182,7 @@ function packHero(pack) {
       <div class="shop-premium-gallery shop-premium-gallery--${pack.vehicles.length}">
         ${pack.vehicles.map(vehicle => `
           <div class="shop-premium-thumb" title="${esc(vehicle.name)} · ${esc(vehicle.label)}">
-            <img src="${vehicle.image}" alt="" decoding="async">
+            <img src="${vehicle.thumb}" alt="" decoding="async">
             <span>${esc(vehicle.name)}</span>
           </div>`).join('')}
       </div>

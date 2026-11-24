@@ -277,10 +277,12 @@ python -m http.server 8080
 - **Sauvegarde locale** automatique toutes les 10 s, avec rattrapage du temps
   écoulé hors ligne (plafonné à 7 jours).
 - **Historique** des livraisons et **journal des notifications**.
-- **Packs Flotte** : deux offres premium dans la Boutique, en achat unique.
+- **Packs Flotte** : trois offres premium dans la Boutique, en achat unique.
   Le **Pack Flotte Essentiel** propose **8 véhicules** pour **11,99 €**
   (camionnette électrique, fourgon, tracteur électrique, benne, bétaillère,
   citerne, remorque frigorifique électrique et camion frigorifique).
+  Le **Pack Flotte Chantier & Froid** propose **7 véhicules** pour **12,99 €**
+  (3 bennes et 4 camions frigorifiques).
   Le **Pack Flotte Premium** propose **10 véhicules** pour **14,99 €**.
   Chaque pack a son visuel dédié, ajoute les véhicules au dépôt et ne
   inclut pas les chauffeurs. La validation de paiement App Store /
@@ -305,7 +307,7 @@ assets/maps/*.pmtiles  packs vectoriels hors ligne des 5 continents + fond mondi
 assets/products/      icônes des produits (fournies par le propriétaire)
 assets/vehicles/      photos réelles des 66 véhicules
 assets/sites/         visuels des marques de stations et de garages
-assets/packs/         visuels des packs Flotte Essentiel et Premium
+assets/packs/         visuels des packs Flotte Essentiel, Chantier & Froid et Premium
 assets/flags/         drapeaux PNG des 149 pays jouables
 assets/routes/        graphe routier OSM embarqué (hors ligne)
 js/

@@ -1682,6 +1682,7 @@ body[data-background="mail"] #appBackground::after {
   align-content: center;
 }
 .shop-premium-gallery--8 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.shop-premium-gallery--7 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .shop-premium-thumb {
   display: flex;
   flex-direction: column;
