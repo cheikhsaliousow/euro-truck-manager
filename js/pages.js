@@ -31,7 +31,7 @@ import {
   restQuote, trainingQuote, DRIVER_CONTRACT_DAYS
 } from './drivers.js';
 import { incomeTaxSummary } from './tax.js';
-import { ADS_PER_DAY, adProgress } from './ad-rewards.js';
+import { ADS_PER_DAY, AD_SECONDS, adProgress } from './ad-rewards.js';
 
 const icon = (name, cls = 'w-4 h-4') => `<i data-lucide="${name}" class="${cls}"></i>`;
 
@@ -1434,7 +1434,7 @@ function adRewardsCard() {
         <span class="ad-reward-icon">${icon('clapperboard', 'w-4 h-4')}</span>
         <div class="min-w-0 flex-1">
           <p class="ad-reward-title">Récompenses pub</p>
-          <p class="ad-reward-sub">${progress.watched}/${ADS_PER_DAY} aujourd’hui · ${formatCoins(earned)} gagnée${earned > 1 ? 's' : ''}</p>
+          <p class="ad-reward-sub">${progress.watched}/${ADS_PER_DAY} aujourd’hui · ${formatCoins(earned)} gagnée${earned > 1 ? 's' : ''} · ${AD_SECONDS} s/pub</p>
         </div>
         <span class="ad-reward-badge">${progress.nextReward ? `${progress.remaining} restante${progress.remaining > 1 ? 's' : ''}` : 'Terminé'}</span>
       </div>

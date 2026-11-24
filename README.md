@@ -313,10 +313,13 @@ python -m http.server 8080
     instantanément** — **1 pièce par tranche de 25 km restants**, minimum 1,
     maximum 100 par trajet — et à acheter les **modèles Premium** du
     concessionnaire.
-  - **Récompenses pub** : **3 publicités simulées par jour**, avec
-    **1 / 2 / 3 pièces** (6 pièces maximum par jour). Chaque pub dure
-    8 secondes. Le compteur repart à zéro chaque jour de jeu. Aucun réseau
-    publicitaire réel n’est branché.
+  - **Récompenses pub** : **5 publicités rewarded de 15 secondes par jour**,
+    avec **2 / 3 / 4 / 5 / 6 pièces** (20 pièces maximum par jour). Le format
+    rewarded est choisi pour son bon rendement publicitaire et son caractère
+    optionnel, moins intrusif qu’un interstitiel ou une bannière. En production,
+    la durée exacte sera imposée par la régie (souvent 15 à 30 s) et le jeu
+    attendra le callback de récompense du SDK. Le compteur repart à zéro chaque
+    jour de jeu. Aucun réseau publicitaire réel n’est branché.
   - **Bundles** : 10 offres trésorerie + pièces.
   - **Offres ultimes** : 5 offres pack Flotte + trésorerie + pièces, en achat
     répétable. Chaque carte affiche le **nombre exact de véhicules** reçus.

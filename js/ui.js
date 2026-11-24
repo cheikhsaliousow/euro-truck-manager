@@ -1876,7 +1876,7 @@ let adTimeout = 0;
 function adPlayerBody(reward, seconds) {
   return `
     <div class="ad-player">
-      <p class="ad-player__tag">Publicité simulée</p>
+      <p class="ad-player__tag">Publicité rewarded · ${AD_SECONDS} s</p>
       <p class="ad-player__title">Votre récompense arrive</p>
       <p class="ad-player__sub">Restez jusqu’à la fin pour recevoir ${formatCoins(reward)}.</p>
       <p class="ad-player__count" id="ad-countdown">${seconds}</p>

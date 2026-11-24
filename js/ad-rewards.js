@@ -1,13 +1,17 @@
 /* ============================================================
    Récompenses publicitaires quotidiennes.
-   Trois publicités simulées par jour, avec une petite récompense
-   croissante. Le compteur repart à zéro chaque jour de jeu.
+   Format retenu : rewarded video de 15 s, lancée volontairement
+   par le joueur. C'est le format le plus rentable et le moins
+   intrusif pour ce type de récompense.
+   Cinq publicités par jour, avec une récompense croissante.
+   Le compteur repart à zéro chaque jour de jeu.
    ============================================================ */
 
-export const AD_REWARDS = [1, 2, 3];
+export const AD_FORMAT = 'rewarded-video';
+export const AD_REWARDS = [2, 3, 4, 5, 6];
 export const ADS_PER_DAY = AD_REWARDS.length;
 export const AD_TOTAL_COINS = AD_REWARDS.reduce((sum, value) => sum + value, 0);
-export const AD_SECONDS = 8;
+export const AD_SECONDS = 15;
 
 export function adDay(gameMinutes) {
   return Math.floor(Math.max(0, Number(gameMinutes) || 0) / 1440);
