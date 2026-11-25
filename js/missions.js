@@ -371,8 +371,10 @@ const FUEL_RESERVE_RATIO = 0.05;
    qu'un arrêt demandé à la main pour ne jamais tomber en panne. */
 const AUTO_FUEL_MAX_DETOUR_KM = 40;
 
-function fuelStationMinutes(liters) {
-  return Math.max(8, Math.min(20, Math.round(8 + (Number(liters) || 0) * 0.05)));
+function fuelStationMinutes(liters, electric = false) {
+  const minutes = Math.max(8, Math.round(8 + (Number(liters) || 0) * 0.05));
+  /* Une recharge électrique ne doit jamais dépasser 10 minutes de jeu. */
+  return Math.min(electric ? 10 : 20, minutes);
 }
 
 function energyPriceFor(truck, site) {
@@ -481,7 +483,7 @@ function planMissionFuel(mission, truck) {
         addTransaction(`Plein avant départ · ${currentStation.name}`, -cost, { icon: 'fuel' });
         truck.fuelL = clamp((Number(truck.fuelL) || 0) + liters, 0, tank);
         mission.fuelPrepaid = (Number(mission.fuelPrepaid) || 0) + cost;
-        const minutes = fuelStationMinutes(liters);
+        const minutes = fuelStationMinutes(liters, truck.energy === 'electric');
         /* Le plein se fait pendant le chargement quand c'est possible :
            on ne rajoute que le temps de pompe qui dépasse le chargement. */
         const readyAt = (Number(S.gameMinutes) || 0) + minutes;
@@ -556,7 +558,7 @@ function planRouteFuelStop(mission, truck, force = false) {
   const remainingAfter = Math.max(0, mission.route.distanceKm - plan.rejoinKm);
   const target = Math.min(tank, (remainingAfter + (Number(plan.connectorKm) || 0)) * perKm + reserve);
   const liters = Math.max(0.1, target - fuelAtStop);
-  plan.serviceMinutes = fuelStationMinutes(liters);
+  plan.serviceMinutes = fuelStationMinutes(liters, truck.energy === 'electric');
   plan.totalMinutes = plan.detourMinutes + plan.serviceMinutes + plan.connectorMinutes;
   startStop(mission, plan, S.gameMinutes);
   if (!mission.stop) return false;

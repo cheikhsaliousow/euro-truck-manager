@@ -27,7 +27,8 @@ import './start.js';
 import './main.js';
 
 /* Application installable sur Android / Chrome. */
-if ('serviceWorker' in navigator) {
+const isEmbeddedApp = location.hostname === 'appassets.androidplatform.net';
+if ('serviceWorker' in navigator && !isEmbeddedApp) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('/sw.js').catch(() => {});
   });

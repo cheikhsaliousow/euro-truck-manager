@@ -87,7 +87,8 @@ compte.
   **16 remorques** (Acheter remorque). Le parc « Mes véhicules » dispose d'un
   interrupteur Camions / Remorques pour ne jamais mélanger les deux.
   Quatre catégories de permis (D, C, B, A) et trois énergies : diesel,
-  essence, électrique.
+  essence, électrique. Les modèles électriques se rechargent en **10 minutes
+  maximum** en jeu.
   La partie commence sans véhicule : le premier camion s'achète dans Flotte,
   avec les 24 000 € de capital de départ : le camion le moins cher
   (22 000 €) et 2 000 € de réserve.
