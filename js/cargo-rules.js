@@ -115,7 +115,9 @@ export function vehicleCapabilities(spec) {
     if (type.includes('frigor')) return ['fresh', 'general', 'fragile'];
     if (type.includes('bétaill') || type.includes('betail')) return ['animal'];
     if (type.includes('citerne')) return ['liquid', 'adr_liquid'];
-    return ['general'];
+    /* Semi-remorque plateau / tautliner : marchandises générales,
+       palettes, colis fragiles, vrac conditionné et hors gabarit. */
+    return ['general', 'fragile', 'express', 'bulk', 'oversize', 'adr_packaged'];
   }
   switch (spec.family) {
     case 'camionnette':
@@ -133,10 +135,37 @@ export function vehicleCapabilities(spec) {
   }
 }
 
+/* Types de véhicules qui peuvent prendre ce produit, pour l'afficher
+   clairement dans le marché. La capacité réellement demandée (poids et
+   volume) est précisée à part, car un même produit peut voyager en
+   camionnette comme en semi-remorque selon la quantité commandée. */
+export function vehicleRequirementLabelForProduct(product) {
+  const classes = productTransportClasses(product);
+  const labels = [];
+  const has = (...items) => items.some(item => classes.includes(item));
+  if (has('general', 'fragile', 'express', 'adr_packaged')) {
+    labels.push('Camionnette, fourgon ou semi-remorque');
+  }
+  if (has('fresh')) labels.push('Frigorifique ou semi frigorifique');
+  if (has('animal')) labels.push('Bétaillère ou semi bétaillère');
+  if (has('liquid', 'adr_liquid')) labels.push('Citerne ou semi citerne');
+  if (has('bulk', 'adr_bulk')) labels.push('Benne ou semi-remorque adaptée');
+  if (has('oversize')) labels.push('Benne ou convoi exceptionnel');
+  return labels.length ? labels.join(' · ') : 'Véhicule adapté';
+}
+
 export function productFitsVehicle(product, spec) {
   const capabilities = vehicleCapabilities(spec);
   if (!capabilities.length) return false;
   return productTransportClasses(resolveProduct(product)).some(item => capabilities.includes(item));
+}
+
+/* Capacité réelle : poids et volume. Un véhicule plus grand que la
+   commande reste autorisé, c'est un choix du joueur. */
+export function vehicleFitsLoad(spec, weightKg, volumeM3) {
+  if (!spec) return false;
+  return (Number(spec.payloadKg) || 0) >= (Number(weightKg) || 0)
+    && (Number(spec.volumeM3) || 0) >= (Number(volumeM3) || 0);
 }
 
 export function vehicleRequirementLabel(spec) {

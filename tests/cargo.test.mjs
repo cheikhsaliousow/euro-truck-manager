@@ -9,7 +9,8 @@ import test from 'node:test';
 import { PRODUCTS } from '../js/data-products.js';
 import { VEHICLES as VEHICLE_MODELS } from '../js/data.js';
 import {
-  productFitsVehicle, productTransportClasses, vehicleCapabilities
+  productFitsVehicle, productTransportClasses, vehicleCapabilities, vehicleFitsLoad,
+  vehicleRequirementLabelForProduct
 } from '../js/cargo-rules.js';
 
 const VEHICLES = {
@@ -94,4 +95,33 @@ test('les capacités des véhicules sont cohérentes', () => {
   assert.ok(vehicleCapabilities(VEHICLES.camionnette).includes('express'));
   assert.ok(!vehicleCapabilities(VEHICLES.camionnette).includes('bulk'));
   assert.deepEqual(vehicleCapabilities({ family: 'tracteur' }), []);
+});
+
+test('500 kg de sel peuvent partir en camionnette, fourgon ou semi-remorque', () => {
+  const camionnette = { family: 'camionnette', payloadKg: 800, volumeM3: 3 };
+  const fourgon = { family: 'fourgon', payloadKg: 1800, volumeM3: 12 };
+  const semi = { family: 'tracteur', trailerType: 'Semi-remorque tautliner', payloadKg: 24000, volumeM3: 90 };
+  for (const spec of [camionnette, fourgon, semi]) {
+    assert.ok(productFitsVehicle('Sel', spec), spec.family);
+    assert.ok(vehicleFitsLoad(spec, 500, 1), spec.family);
+  }
+  assert.match(vehicleRequirementLabelForProduct('Sel'), /Camionnette, fourgon ou semi-remorque/);
+});
+
+test('un véhicule surdimensionné reste autorisé pour une petite commande', () => {
+  const semi = { family: 'tracteur', trailerType: 'Semi-remorque tautliner', payloadKg: 24000, volumeM3: 90 };
+  assert.ok(vehicleFitsLoad(semi, 500, 1));
+});
+
+test('la charge et le volume bloquent les véhicules trop petits', () => {
+  const camionnette = { family: 'camionnette', payloadKg: 800, volumeM3: 3 };
+  assert.ok(!vehicleFitsLoad(camionnette, 1700, 2), 'charge de 1,7 t');
+  assert.ok(!vehicleFitsLoad(camionnette, 300, 5), 'volume de 5 m³');
+  assert.ok(vehicleFitsLoad(camionnette, 300, 2));
+});
+
+test('le type de produit reste prioritaire sur la capacité', () => {
+  const semi = { family: 'tracteur', trailerType: 'Semi-remorque tautliner', payloadKg: 24000, volumeM3: 90 };
+  assert.ok(!productFitsVehicle('Bananes', semi), 'les produits frais exigent le froid');
+  assert.ok(productFitsVehicle('Bananes', { family: 'frigorifique', payloadKg: 18000, volumeM3: 60 }));
 });

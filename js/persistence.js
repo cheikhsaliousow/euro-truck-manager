@@ -342,6 +342,7 @@ export function loadGame(slot = S.activeSaveSlot) {
   S.mailFolder = 'demandes';
   S.mailCountry = null;
   S.mailCategory = 'all';
+  S.mailTruckChoice = null;
   S.mailSearch = '';
   S.mailSelectedId = null;
   S.started = true;

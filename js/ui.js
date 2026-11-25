@@ -2026,12 +2026,14 @@ const ACTIONS = {
   'open-requests': () => {
     S.mailFolder = 'demandes';
     S.mailRequestId = null;
+    S.mailTruckChoice = null;
     showView('mail');
   },
   'request-select': (el) => {
     const offer = (S.offers || []).find(item => item.id === el.dataset.id);
     if (!offer) return;
     S.mailRequestId = offer.id;
+    S.mailTruckChoice = null;
     offer.read = true;
     S.mailSelectedId = null;
     S.mailCandidateId = null;
@@ -2041,6 +2043,11 @@ const ACTIONS = {
     const to = cityByName(offer.toName);
     const truck = (S.fleet || []).find(item => item.id === offer.truckId);
     if (from && to) loadRoute(from, to, truck ? truck.speedKmh : 80).catch(() => {});
+    renderMail();
+    renderIcons();
+  },
+  'request-truck': (el) => {
+    S.mailTruckChoice = el.dataset.truck || null;
     renderMail();
     renderIcons();
   },
@@ -2095,9 +2102,11 @@ const ACTIONS = {
   },
   'request-accept': (el) => {
     const id = el.dataset.id;
-    acceptOffer(id).then(accepted => {
+    const truckId = el.dataset.truck || S.mailTruckChoice || null;
+    acceptOffer(id, truckId).then(accepted => {
       if (accepted) {
         S.mailRequestId = null;
+        S.mailTruckChoice = null;
         showView('missions');
         renderIcons();
       }
@@ -2106,12 +2115,14 @@ const ACTIONS = {
   'mail-country': (el) => {
     S.mailCountry = el.dataset.country || null;
     S.mailRequestId = null;
+    S.mailTruckChoice = null;
     renderMail();
     renderIcons();
   },
   'mail-category': (el) => {
     S.mailCategory = el.dataset.category || 'all';
     S.mailRequestId = null;
+    S.mailTruckChoice = null;
     renderMail();
     renderIcons();
   },
@@ -2392,6 +2403,7 @@ const ACTIONS = {
     S.mailCandidateId = null;
     S.mailDriverId = null;
     S.mailRequestId = null;
+    S.mailTruckChoice = null;
     renderMail();
     renderIcons();
   },
@@ -2400,6 +2412,7 @@ const ACTIONS = {
     S.mailCandidateId = null;
     S.mailDriverId = null;
     S.mailRequestId = null;
+    S.mailTruckChoice = null;
     renderMail();
     renderIcons();
   },

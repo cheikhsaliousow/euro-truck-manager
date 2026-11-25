@@ -67,6 +67,7 @@ export const S = {
   mailFolder: 'demandes',
   mailCountry: null,
   mailCategory: 'all',
+  mailTruckChoice: null,
   mailSearch: '',
   mailSelectedId: null,
   mailCandidateId: null,

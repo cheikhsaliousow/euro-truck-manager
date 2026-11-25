@@ -19,7 +19,7 @@ import { objectives, objectivesSummary } from './objectives.js';
 import { settings } from './settings.js';
 import { countryFlagSVG, countryCodeFromName } from './country-flags.js';
 import {
-  MAX_NEGOTIATION_ROUNDS, canAcceptOffer, missionNetEstimate, negotiationChance
+  MAX_NEGOTIATION_ROUNDS, canAcceptOffer, compatibleTrucksForOffer, missionNetEstimate, negotiationChance
 } from './missions.js';
 import { productImage, preloadProductImages } from './product-images.js';
 import {
@@ -196,9 +196,11 @@ function offerProductIcon(offer, size = 34, radius = 10) {
   return `<span class="mail-row-icon" style="background:#eef2ff;color:#4338ca;width:${size}px;height:${size}px;border-radius:${radius}px">${icon('package', 'w-4 h-4')}</span>`;
 }
 
-function offerTruckInfo(offer) {
-  const truck = (S.fleet || []).find(item => item.id === offer.truckId) || null;
-  const driver = (S.drivers || []).find(item => item.tractorId === offer.truckId) || null;
+function offerTruckInfo(offer, selectedTruck = null) {
+  const truck = selectedTruck || (S.fleet || []).find(item => item.id === offer.truckId) || null;
+  const driver = truck
+    ? (S.drivers || []).find(item => item.tractorId === truck.id) || null
+    : null;
   return {
     truck,
     driver,
@@ -210,7 +212,6 @@ function offerTruckInfo(offer) {
 function requestRow(offer) {
   const unread = offer.read !== true;
   const active = S.mailRequestId === offer.id;
-  const truckInfo = offerTruckInfo(offer);
   const minutes = Math.max(1, Math.round((Number(offer.expiresAt) || S.gameMinutes) - S.gameMinutes));
   return `
     <button type="button" class="mail-row ${active ? 'active' : ''} ${unread ? 'unread' : ''}" data-action="request-select" data-id="${offer.id}">
@@ -222,7 +223,7 @@ function requestRow(offer) {
             <span class="text-[8px] text-slate-500 shrink-0">${formatGameTime(offer.receivedAt || S.gameMinutes)}</span>
           </span>
           <span class="block text-[10px] text-slate-600 truncate mt-0.5 inline-flex items-center gap-1">${cityFlag(offer.fromName)}<span class="truncate">${esc(offer.fromName)}</span><span class="text-slate-400">→</span>${cityFlag(offer.toName)}<span class="truncate">${esc(offer.toName)}</span></span>
-          <span class="block text-[8px] text-sky-700 font-semibold truncate mt-0.5">${icon('truck', 'w-3 h-3 inline-block mr-0.5')} Requis : ${esc(offer.vehicleNeeds || offer.cargoNeeds || 'Véhicule adapté')} · ${esc(truckInfo.label)} · ${esc(truckInfo.driverName)}</span>
+          <span class="block text-[8px] text-sky-700 font-semibold truncate mt-0.5">${icon('truck', 'w-3 h-3 inline-block mr-0.5')} Requis : ${esc(offer.vehicleNeeds || offer.cargoNeeds || 'Véhicule adapté')} · ${formatTonnes(offer.weightKg)} · ${Number(offer.volumeM3) || 0} m³</span>
           <span class="flex items-center gap-1.5 mt-1 min-w-0">
             ${unread ? '<span class="mail-unread-dot"></span>' : ''}
             ${offer.returnLoad ? '<span class="chip chip--blue chip--date shrink-0">Retour dépôt</span>' : ''}
@@ -354,13 +355,41 @@ function renderRequestDetail() {
   }
   if (app) app.classList.add('mail-reading');
   preloadProductImages([offer.productName]);
-  const truckInfo = offerTruckInfo(offer);
-  const truck = truckInfo.truck;
-  const net = missionNetEstimate(offer, truck);
+  const options = compatibleTrucksForOffer(offer);
+  const availableOptions = options.filter(item => item.check.ok);
+  let selectedOption = options.find(item => item.truck.id === S.mailTruckChoice) || null;
+  if (!selectedOption || !selectedOption.check.ok) {
+    selectedOption = availableOptions[0] || options[0] || null;
+  }
+  S.mailTruckChoice = selectedOption ? selectedOption.truck.id : null;
+  const chosenTruck = selectedOption ? selectedOption.truck : null;
+  const truckInfo = offerTruckInfo(offer, chosenTruck);
+  const net = missionNetEstimate(offer, chosenTruck);
   const margin = offer.price > 0 ? Math.round((net.net / offer.price) * 100) : 0;
   const minutes = Math.max(1, Math.round((Number(offer.expiresAt) || S.gameMinutes) - S.gameMinutes));
-  const acceptCheck = canAcceptOffer(offer);
+  const acceptCheck = canAcceptOffer(offer, chosenTruck ? chosenTruck.id : null);
   const canAccept = acceptCheck.ok;
+  const shownOptions = options.slice(0, 24);
+  const truckPicker = options.length
+    ? `<div class="offer-truck-picker">
+        <p class="offer-truck-picker__title">${icon('truck', 'w-3.5 h-3.5')} Véhicule affecté au contrat</p>
+        <p class="offer-truck-picker__hint">Le client demande ${formatTonnes(offer.weightKg)} et ${Number(offer.volumeM3) || 0} m³. Choisissez n’importe quel véhicule compatible, même plus grand.</p>
+        <div class="offer-truck-options">
+          ${shownOptions.map(item => {
+            const vehicle = item.truck;
+            const isActive = !!(chosenTruck && vehicle.id === chosenTruck.id);
+            const enabled = item.check.ok;
+            const capacity = `${formatTonnes(item.capacity.spec.payloadKg)} · ${Number(item.capacity.spec.volumeM3) || 0} m³`;
+            return `<button type="button" class="offer-truck-option ${isActive ? 'is-active' : ''} ${enabled ? '' : 'is-blocked'}" data-action="request-truck" data-id="${offer.id}" data-truck="${vehicle.id}" ${enabled ? '' : 'disabled'} title="${esc(item.check.reason || '')}">
+              <span class="offer-truck-option__name">${esc(vehicle.brand)} ${esc(vehicle.model)}</span>
+              <span class="offer-truck-option__meta">${esc(vehicle.plate || '')} · ${capacity}</span>
+              <span class="offer-truck-option__state">${enabled ? `${icon('check', 'w-3 h-3')} Disponible` : esc(item.check.reason || 'Indisponible')}</span>
+            </button>`;
+          }).join('')}
+        </div>
+        ${options.length > shownOptions.length ? `<p class="offer-truck-picker__more">+ ${options.length - shownOptions.length} autre${options.length - shownOptions.length > 1 ? 's' : ''} véhicule${options.length - shownOptions.length > 1 ? 's' : ''} compatible${options.length - shownOptions.length > 1 ? 's' : ''}</p>` : ''}
+      </div>`
+    : `<div class="offer-truck-empty">${icon('truck', 'w-4 h-4')} Aucun véhicule de votre flotte ne peut transporter ${formatTonnes(offer.weightKg)} (${Number(offer.volumeM3) || 0} m³) de ${esc(String(offer.productName || 'cette marchandise').toLowerCase())}.</div>`;
   const roundsLeft = Math.max(0, MAX_NEGOTIATION_ROUNDS - (Number(offer.negotiationRounds) || 0));
   const chance = Math.round(negotiationChance(offer, 4) * 100);
   detail.innerHTML = `
@@ -379,7 +408,7 @@ function renderRequestDetail() {
           ${offer.demandMultiplier && Math.abs(offer.demandMultiplier - 1) > 0.03 ? `<p class="text-[9px] font-semibold ${offer.demandMultiplier > 1 ? 'text-emerald-700' : 'text-amber-700'} mt-0.5">Demande du marché ${offer.demandMultiplier > 1 ? '+' : ''}${Math.round((offer.demandMultiplier - 1) * 100)} %</p>` : ''}
           ${offer.clientFidelity > 0 ? `<p class="text-[9px] font-semibold text-emerald-700 mt-0.5">Client fidèle · +${Math.round(offer.clientFidelity * 100)} %</p>` : ''}
           ${offer.counterPrice ? `<p class="text-[9px] font-semibold text-amber-700 mt-0.5">Contre-proposition : ${formatMoney(offer.counterPrice)} · +${offer.counterPercent} %</p>` : ''}
-          <p class="inline-flex items-center gap-1 mt-1 text-[9px] font-semibold text-slate-600">${icon('truck', 'w-3 h-3')} ${esc(truckInfo.label)} · ${esc(truckInfo.driverName)}</p>
+          <p class="inline-flex items-center gap-1 mt-1 text-[9px] font-semibold text-slate-600">${icon('truck', 'w-3 h-3')} ${chosenTruck ? `${esc(truckInfo.label)} · ${esc(truckInfo.driverName)}` : 'Aucun véhicule compatible'}</p>
           <p class="text-[9px] text-slate-400 mt-1">Reçu à ${formatGameTime(offer.receivedAt || S.gameMinutes)} · expire dans ${minutes} min</p>
         </div>
         <span class="chip chip--green shrink-0">${formatMoney(offer.price)}</span>
@@ -425,8 +454,10 @@ function renderRequestDetail() {
         <span class="net-line__margin">${net.net >= 0 ? `marge ${margin} %` : 'non rentable'}</span>
       </div>
 
+      ${truckPicker}
+
       <div class="flex flex-wrap gap-2 mt-4">
-        <button type="button" class="btn-dark flex-1" data-action="request-accept" data-id="${offer.id}" ${canAccept ? '' : 'disabled'}>
+        <button type="button" class="btn-dark flex-1" data-action="request-accept" data-id="${offer.id}" data-truck="${chosenTruck ? chosenTruck.id : ''}" ${canAccept ? '' : 'disabled'}>
           ${icon('check', 'w-4 h-4')} Accepter la mission
         </button>
         <button type="button" class="btn-light" data-action="request-negotiate" data-id="${offer.id}" ${roundsLeft <= 0 || offer.negotiated ? 'disabled' : ''}>

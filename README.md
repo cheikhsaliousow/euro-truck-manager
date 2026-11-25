@@ -100,28 +100,29 @@ compte.
   et préchargée à la demande (véhicule affiché et voisins).
 - **Marché du fret** : plateforme unique dans **Mail → Marché du fret**.
   Toutes les offres de tous les camions sont visibles ensemble ; le joueur
-  filtre par **pays** ou par **type de produit** (général, frais, fragile,
-  ADR, animaux, express, hors gabarit…). Chaque ligne indique le **type de
-  camion requis** et le camion concerné ; un clic ouvre le **message du client**
-  avec le poids, le trajet, l'échéance et le **prix proposé**. **8 offres par
-  camion** sont disponibles en permanence, dont un **retour vers un dépôt**.
-  Elles **expirent après 8 à 14 minutes de jeu** et sont complétées en continu.
-  Le joueur **accepte** (la mission démarre) ou **refuse** (l'offre est
-  remplacée). Sans camion, les offres arrivent mais l'acceptation est bloquée.
-  Les offres sont adaptées à la charge, au volume et aux marchandises
-  autorisées du véhicule ; **197 produits** répartis en 6 catégories, chacun
-  avec sa vignette, son poids, son volume, son prix, son délai et sa pénalité.
-  Les citernes ne reçoivent que des produits liquides. Chaque offre affiche
-  l'**icône réelle du produit**. La fiche affiche aussi le **revenu net sur une
-  ligne discrète** : montant, marge et détail des coûts au survol.
+  filtre par **pays** (« Tous les pays » par défaut) ou par **type de produit**
+  (général, frais, fragile, ADR, animaux, express, hors gabarit…). Chaque ligne
+  indique le **type de véhicule demandé**, le **poids** et le **volume** ; un clic
+  ouvre le **message du client** avec le trajet, l'échéance et le **prix proposé**.
+  **8 offres par camion** sont disponibles en permanence, dont un **retour vers
+  un dépôt**. Elles **expirent après 8 à 14 minutes de jeu** et sont complétées
+  en continu. Le joueur **accepte** (la mission démarre) ou **refuse** (l'offre
+  est remplacée). Sans camion, les offres arrivent mais l'acceptation est bloquée.
+  Dans la fiche, un **sélecteur de véhicule** propose tous les camions compatibles
+  avec la quantité commandée : le joueur peut prendre une **camionnette, un
+  fourgon ou un semi-remorque** pour le même contrat, même si son véhicule est
+  plus grand que nécessaire. La charge utile et le volume sont vérifiés avant
+  l'acceptation ; les véhicules trop petits, déjà en mission ou sans chauffeur
+  sont signalés. **197 produits** répartis en 6 catégories, chacun avec sa
+  vignette, son poids, son volume, son prix, son délai et sa pénalité. Les
+  produits frais restent dans la chaîne du froid, les animaux en bétaillère,
+  les liquides en citerne et le vrac en benne. Chaque offre affiche l'**icône
+  réelle du produit**. La fiche affiche aussi le **revenu net sur une ligne
+  discrète** : montant, marge et détail des coûts au survol.
   Le **Mail** ne contient que les échanges utiles : **Marché du fret**,
   **Candidatures** et **Chauffeurs**, groupés en Clients / Équipe. Les
   événements de partie (achats, prêts, livraisons) restent dans la cloche de
   **notifications** et n'encombrent plus la messagerie.
-  Chaque camion possède **sa propre liste d'offres**. Le Mail affiche d'abord
-  les **pays où se trouvent les camions** ; en cliquant sur un pays, on voit
-  ses contrats, avec le camion et le chauffeur concernés. Les camions peuvent
-  être dans des pays différents et recevoir des offres en même temps.
   Le menu **Missions** sert au suivi : **En cours** (liste des camions en
   mission, journal du camion sélectionné) et **Historique** (filtrable par
   période et statut).

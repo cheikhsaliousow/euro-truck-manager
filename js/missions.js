@@ -9,7 +9,7 @@ import { CARGO_TYPES, PRODUCTS, ECONOMY, VAN_DISTANCE_BANDS, FOURGON_DISTANCE_BA
 import { familyOf as productFamilyOf, pickShipperFor, sectorOf } from './shippers.js';
 import { fuelIndex, offerDemandMultiplier } from './market.js';
 import { clientFidelity, recordClientDelivery } from './clients.js';
-import { productFitsVehicle, vehicleRequirementLabel } from './cargo-rules.js';
+import { productFitsVehicle, productTransportClasses, vehicleFitsLoad, vehicleRequirementLabelForProduct } from './cargo-rules.js';
 import {
   NATIONAL_ZONE, addReputation, availableCountries, countryOfCity, deliveryReputationDelta,
   hubBonus, reputationOf, reputationRateMultiplier, zoneBorderMinutes, zoneOfCountry,
@@ -23,7 +23,7 @@ import {
 import { addTransaction, estimateMissionCost, maintenanceCost, missionNet } from './finance.js';
 import { ensureSites, siteById, stationFuelPrice } from './sites.js';
 import { notify, toast, openModal } from './feedback.js';
-import { clamp, formatDuration, formatMoney, formatSignedMoney, pick, uid, weightedPick, escapeHtml as esc } from './utils.js';
+import { clamp, formatDuration, formatMoney, formatSignedMoney, formatTonnes, pick, uid, weightedPick, escapeHtml as esc } from './utils.js';
 import { formatGameDateTime } from './clock.js';
 import { productImage } from './product-images.js';
 import { drawMissionRoute, refreshTruckMarker, updateTruckPosition } from './map.js';
@@ -162,6 +162,22 @@ export function productAllowedForTruck(product, truck) {
   return !!spec && productFitsVehicle(product, spec);
 }
 
+function orderWeightBand(product, cargo) {
+  const classes = productTransportClasses(product);
+  if (classes.includes('liquid')) return [2000, 24000];
+  if (classes.includes('bulk')) return [3000, 24000];
+  if (classes.includes('oversize')) return [1000, 20000];
+  return ({
+    express: [20, 3000],
+    fragile: [100, 8000],
+    frais: [300, 20000],
+    adr: [500, 18000],
+    animaux: [2000, 20000],
+    hors_gabarit: [1000, 20000],
+    palettes: [500, 22000]
+  })[cargo.id] || [200, 20000];
+}
+
 function buildOffer(from, destination, index, truck, driver = null, trailer = null) {
   const spec = truck ? vehicleForTruck(truck) : null;
   if (!spec) return null;
@@ -171,13 +187,14 @@ function buildOffer(from, destination, index, truck, driver = null, trailer = nu
   if (!product) return null;
   const cargo = CARGO_TYPES.find(type => type.id === product.category) || CARGO_TYPES[0];
 
-  /* Le poids est borné par la charge utile ET par le volume disponible. */
+  /* Le client commande une quantité précise. Elle peut être petite ou
+     proche de la capacité du véhicule qui reçoit l'offre ; le joueur
+     pourra ensuite choisir n'importe quel véhicule compatible. */
   const family = spec.family || 'camionnette';
-  const heavyFamily = ['tracteur', 'benne', 'betaillere', 'citerne'].includes(family);
-  const maxByVolume = product.density * spec.volumeM3;
-  const cargoMax = heavyFamily ? spec.payloadKg * 0.9 : cargo.maxKg;
-  const maxKg = Math.max(120, Math.min(cargoMax, spec.payloadKg, maxByVolume));
-  let minKg = heavyFamily ? maxKg * 0.55 : Math.min(cargo.minKg, maxKg * 0.55);
+  const band = orderWeightBand(product, cargo);
+  const maxByVolume = product.density * spec.volumeM3 * 0.9;
+  const maxKg = Math.max(50, Math.min(band[1], spec.payloadKg * 0.92, maxByVolume));
+  let minKg = Math.min(band[0], maxKg * 0.6);
   if (minKg >= maxKg) minKg = maxKg * 0.5;
 
   const step = maxKg < 4000 ? 10 : 100;
@@ -185,7 +202,7 @@ function buildOffer(from, destination, index, truck, driver = null, trailer = nu
   const volumeM3 = Math.min(spec.volumeM3, Math.max(1, Math.round(weightKg / product.density)));
   const distanceKm = Math.round(destination.distanceKm);
 
-  const weightFactor = 0.6 + (weightKg / spec.payloadKg) * 0.8;
+  const weightFactor = 0.55 + Math.min(1, weightKg / 12000) * 0.9;
   const distanceFactor = distanceKm < 300 ? 1.05 : distanceKm > 1200 ? 1.02 : 1;
   const rateMultiplier = spec.combo
     ? 1.3
@@ -325,7 +342,11 @@ function buildOffer(from, destination, index, truck, driver = null, trailer = nu
     read: false,
     productName: product.name,
     productDensity: product.density,
-    vehicleNeeds: vehicleRequirementLabel(spec),
+    /* Le client précise le type de véhicule attendu et la quantité exacte.
+       Le joueur reste libre de prendre plus grand s'il le souhaite. */
+    vehicleNeeds: vehicleRequirementLabelForProduct(product),
+    minPayloadKg: weightKg,
+    minVolumeM3: volumeM3,
     cargoId: cargo.id,
     cargoLabel: cargo.label,
     cargoIcon: cargo.icon,
@@ -342,13 +363,15 @@ function buildOffer(from, destination, index, truck, driver = null, trailer = nu
   };
 }
 
-/* Un contrat est valide tant que le véhicule attelé peut le transporter. */
+/* Un contrat est valide tant que le véhicule peut le transporter :
+   classe de produit compatible, charge utile suffisante et volume suffisant. */
 export function offerCompatibleWithTruck(offer, truck, knownSpec = null) {
   if (!offer || !truck) return false;
   const product = PRODUCTS_BY_NAME.get(offer.productName);
   if (!product) return false;
   const spec = knownSpec || vehicleForTruck(truck);
-  return !!spec && productFitsVehicle(product, spec);
+  if (!spec || !productFitsVehicle(product, spec)) return false;
+  return vehicleFitsLoad(spec, offer.weightKg, offer.volumeM3);
 }
 
 function driverForTruck(truck) {
@@ -1069,25 +1092,79 @@ function driverUnavailable(driver) {
   return '';
 }
 
-export function canAcceptOffer(offer) {
-  if (!offer) return { ok: false, reason: 'Offre introuvable.' };
-  const truck = (S.fleet || []).find(item => item.id === offer.truckId);
-  if (!truck) return { ok: false, reason: 'Camion indisponible.' };
-  if (truck.status === 'maintenance') return { ok: false, reason: 'Ce camion est à l’atelier.' };
-  if (truck.status === 'transfer') return { ok: false, reason: 'Ce camion est en convoyage vers un site.' };
-  if (missionForTruck(truck.id)) return { ok: false, reason: 'Ce camion est déjà en mission.' };
-  const spec = vehicleForTruck(truck);
-  if (!spec) return { ok: false, reason: 'Remorque requise pour ce tracteur.' };
-  const driver = driverForTruck(truck);
-  if (!driver) {
-    return { ok: false, reason: 'Assignez un chauffeur à ce camion avant d’accepter un contrat.' };
+/* Vérifie le type de produit et la capacité, sans regarder la
+   disponibilité du camion. */
+function truckCapacityCheck(offer, truck) {
+  const spec = truck ? vehicleForTruck(truck) : null;
+  if (!spec) return { ok: false, spec: null, reason: 'Remorque requise ou véhicule introuvable.' };
+  const product = PRODUCTS_BY_NAME.get(offer.productName);
+  if (!product) return { ok: false, spec, reason: 'Marchandise inconnue.' };
+  if (!productFitsVehicle(product, spec)) {
+    return { ok: false, spec, reason: 'Type de véhicule incompatible avec ce produit.' };
   }
-  const unavailable = driverUnavailable(driver);
-  if (unavailable) return { ok: false, reason: unavailable };
-  return { ok: true, truck, driver, spec };
+  const weightKg = Number(offer.weightKg) || 0;
+  const volumeM3 = Number(offer.volumeM3) || 0;
+  if (!vehicleFitsLoad(spec, weightKg, volumeM3)) {
+    if ((Number(spec.payloadKg) || 0) < weightKg) {
+      return { ok: false, spec, reason: `Charge utile insuffisante (${formatTonnes(weightKg)} demandés).` };
+    }
+    return { ok: false, spec, reason: 'Volume de chargement insuffisant.' };
+  }
+  return { ok: true, spec, reason: '' };
 }
 
-export async function acceptOffer(offerId) {
+/* Vérifie qu'un camion précis peut prendre l'offre maintenant. */
+export function offerTruckCheck(offer, truck) {
+  if (!offer) return { ok: false, reason: 'Offre introuvable.' };
+  if (!truck) return { ok: false, reason: 'Camion indisponible.' };
+  const capacity = truckCapacityCheck(offer, truck);
+  if (!capacity.ok) return { ...capacity, truck };
+  if (truck.status === 'maintenance') {
+    return { ok: false, truck, spec: capacity.spec, reason: 'Ce camion est à l’atelier.' };
+  }
+  if (truck.status === 'transfer') {
+    return { ok: false, truck, spec: capacity.spec, reason: 'Ce camion est en convoyage vers un site.' };
+  }
+  if (missionForTruck(truck.id)) {
+    return { ok: false, truck, spec: capacity.spec, reason: 'Ce camion est déjà en mission.' };
+  }
+  const driver = driverForTruck(truck);
+  if (!driver) {
+    return { ok: false, truck, spec: capacity.spec, reason: 'Assignez un chauffeur à ce camion.' };
+  }
+  const unavailable = driverUnavailable(driver);
+  if (unavailable) return { ok: false, truck, spec: capacity.spec, reason: unavailable };
+  return { ok: true, truck, spec: capacity.spec, driver };
+}
+
+/* Tous les camions dont le type et la capacité conviennent, avec leur
+   disponibilité. Le joueur peut ainsi choisir un véhicule plus grand. */
+export function compatibleTrucksForOffer(offer) {
+  if (!offer) return [];
+  return (S.fleet || [])
+    .map(truck => {
+      const capacity = truckCapacityCheck(offer, truck);
+      return { truck, capacity, check: capacity.ok ? offerTruckCheck(offer, truck) : capacity };
+    })
+    .filter(item => item.capacity.ok)
+    .sort((a, b) => {
+      if (a.check.ok !== b.check.ok) return a.check.ok ? -1 : 1;
+      return (Number(a.capacity.spec.payloadKg) || 0) - (Number(b.capacity.spec.payloadKg) || 0);
+    });
+}
+
+export function canAcceptOffer(offer, truckId = null) {
+  if (!offer) return { ok: false, reason: 'Offre introuvable.' };
+  if (Number(offer.deadlineAt) <= S.gameMinutes) {
+    return { ok: false, reason: 'Cette offre est expirée.' };
+  }
+  const id = truckId || offer.truckId;
+  const truck = (S.fleet || []).find(item => item.id === id);
+  if (!truck) return { ok: false, reason: 'Camion indisponible.' };
+  return offerTruckCheck(offer, truck);
+}
+
+export async function acceptOffer(offerId, truckId = null) {
   const offer = (S.offers || []).find(item => item.id === offerId);
   if (!offer) return false;
   if (offer.deadlineAt <= S.gameMinutes) {
@@ -1095,43 +1172,14 @@ export async function acceptOffer(offerId) {
     tickMarket();
     return false;
   }
-  const truck = (S.fleet || []).find(item => item.id === offer.truckId);
-  if (!truck) {
-    S.offers = S.offers.filter(item => item.id !== offerId);
-    toast('Le camion de cette offre n’est plus disponible.', { icon: 'alert-triangle', tone: 'amber' });
+  const check = canAcceptOffer(offer, truckId);
+  if (!check.ok) {
+    toast(check.reason || 'Mission indisponible.', { icon: 'alert-triangle', tone: 'amber' });
     return false;
   }
-  if (truck.status === 'maintenance') {
-    toast('Ce camion est à l’atelier.', { icon: 'wrench', tone: 'amber' });
-    return false;
-  }
-  if (truck.status === 'transfer') {
-    toast('Ce camion est en convoyage vers un site.', { icon: 'route', tone: 'amber' });
-    return false;
-  }
-  if (missionForTruck(truck.id)) {
-    toast('Ce camion est déjà en mission.', { icon: 'alert-triangle', tone: 'amber' });
-    return false;
-  }
-  const spec = vehicleForTruck(truck);
-  if (!spec) {
-    toast('Attachez une remorque à ce tracteur avant d’accepter un fret.', {
-      icon: 'truck', tone: 'amber'
-    });
-    return false;
-  }
-  const driver = driverForTruck(truck);
-  if (!driver) {
-    toast('Assignez un chauffeur à ce camion avant d’accepter un contrat.', {
-      icon: 'user-round', tone: 'amber'
-    });
-    return false;
-  }
-  const unavailable = driverUnavailable(driver);
-  if (unavailable) {
-    toast(unavailable, { icon: 'clock', tone: 'amber' });
-    return false;
-  }
+  const truck = check.truck;
+  const spec = check.spec;
+  const driver = check.driver;
 
   const from = cityByName(offer.fromName);
   const to = cityByName(offer.toName);
@@ -1175,10 +1223,11 @@ export async function acceptOffer(offerId) {
     notify('Incident de route', `${driver.name} est retardé de ${incidentDelay} min sur ${realOffer.fromName} → ${realOffer.toName}.`, 'fleet');
   }
 
+  const chosenTrailer = trailerForTruck(truck);
   const mission = {
     id: uid('mission'),
     truckId: truck.id,
-    trailerId: offer.trailerId || trailerForTruck(truck)?.id || null,
+    trailerId: chosenTrailer ? chosenTrailer.id : null,
     driverId: driver.id,
     offer: realOffer,
     route,
@@ -1208,8 +1257,17 @@ export async function acceptOffer(offerId) {
   const trailer = (S.trailers || []).find(item => item.id === mission.trailerId);
   if (trailer) trailer.status = 'loading';
 
-  S.offers = S.offers.filter(item => item.truckId !== truck.id);
+  /* Retire l'offre acceptée et les offres du camion choisi. Le camion
+     d'origine garde ses autres contrats et en reçoit un nouveau. */
+  const sponsor = (S.fleet || []).find(item => item.id === offer.truckId);
+  S.offers = S.offers.filter(item => item.id !== offer.id && item.truckId !== truck.id);
   S.selectedOfferId = null;
+  if (sponsor && sponsor.id !== truck.id
+    && sponsor.status !== 'maintenance'
+    && sponsor.status !== 'transfer'
+    && !missionForTruck(sponsor.id)) {
+    generateOffersForTruck(sponsor, OFFERS_PER_TRUCK);
+  }
   drawMissionRoute();
   refreshTruckMarker();
   notify(
