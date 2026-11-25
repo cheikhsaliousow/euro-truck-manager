@@ -292,6 +292,11 @@ python -m http.server 8080
   anciennes sauvegardes : `node --test tests/network.test.mjs`.
 - **Sauvegarde locale** automatique toutes les 10 s, avec rattrapage du temps
   écoulé hors ligne (plafonné à 7 jours).
+- **Progression hors ligne** : quand le joueur ferme le jeu, les camions
+  continuent leurs missions. Les arrivées, livraisons, pleins, arrêts,
+  convoyages, révisions et systèmes quotidiens sont simulés par tranches de
+  15 minutes. Au retour, un résumé indique la durée écoulée, les livraisons
+  terminées, le net et les pièces gagnées.
 - **Historique** des livraisons et **journal des notifications**.
 - **Packs Flotte** : quatre offres premium dans la Boutique, en **achat
   répétable**. Chaque achat ajoute à nouveau tous les véhicules du pack.
@@ -382,6 +387,7 @@ js/
   pages.js            Mail, Banque, Statistiques, Objectifs, Compte,
                       Classement, Réseau, Guide, Paramètres
   persistence.js      sauvegarde / chargement / rattrapage
+  offline.js          progression des camions pendant l'absence
   start.js            création de l'entreprise (3 étapes, sans véhicule offert)
   ui.js               rendu des écrans et navigation
   feedback.js         toast, notifications, modales

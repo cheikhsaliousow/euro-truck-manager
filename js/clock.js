@@ -71,6 +71,11 @@ export function catchUpOffline(realDeltaMs) {
   return advanceRealTime(realDeltaMs);
 }
 
+/* Minutes de jeu à rattraper, sans modifier l'horloge. */
+export function offlineMinutes(realDeltaMs) {
+  return clamp((Number(realDeltaMs) || 0) / REAL_MS_PER_GAME_MINUTE, 0, 7 * MINUTES_PER_DAY);
+}
+
 export function updateClockUI() {
   const dateLong = document.getElementById('gameDate');
   const dateShort = document.getElementById('gameDateNumeric');

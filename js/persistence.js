@@ -7,8 +7,9 @@ import { S } from './store.js';
 import { settings } from './settings.js';
 import { citiesOf, continentById } from './continents.js';
 import { PERMIT_CLASS_BY_FAMILY } from './data.js';
-import { catchUpOffline, formatGameTime } from './clock.js';
-import { ensureRequests, tickMissions } from './missions.js';
+import { offlineMinutes, formatGameTime } from './clock.js';
+import { ensureRequests } from './missions.js';
+import { simulateOffline } from './offline.js';
 import { toast } from './feedback.js';
 import {
   classLevel, derivePermit, driverPermit, ensureCandidateFlow, requiredPermit, DRIVER_CONTRACT_DAYS
@@ -18,7 +19,7 @@ import { normalizeMarket } from './market.js';
 import { normalizeClients } from './clients.js';
 import { applyShipperRoster, migrateShipperNames } from './shippers.js';
 import { ensureSites } from './sites.js';
-import { formatMoney } from './utils.js';
+import { formatCoins, formatDuration, formatMoney, formatSignedMoney } from './utils.js';
 
 const SAVE_PREFIX = 'etm.save.v1.slot';
 const LEGACY_SAVE_KEY = 'etm.save.v1';
@@ -392,23 +393,37 @@ export function loadGame(slot = S.activeSaveSlot) {
   const last = Number(saved.lastRealMs) || Date.now();
   const delta = Math.max(0, Date.now() - last);
   if (delta > 15000) {
-    const added = catchUpOffline(delta);
+    const added = offlineMinutes(delta);
     if (added >= 1) {
-      const hours = Math.round((added / 60) * 10) / 10;
-      S.notifications.unshift({
-        id: `offline_${Date.now()}`,
-        title: 'Temps écoulé',
-        body: `${hours} heure(s) de jeu se sont écoulées pendant votre absence.`,
-        type: 'info',
-        at: S.gameMinutes,
-        read: true
-      });
+      const report = simulateOffline(added);
+      if (report) {
+        const parts = [`${formatDuration(report.minutes)} hors ligne`];
+        if (report.deliveries > 0) {
+          parts.push(`${report.deliveries} livraison${report.deliveries > 1 ? 's' : ''}`);
+          parts.push(`trésorerie ${formatSignedMoney(report.moneyDelta)}`);
+        } else if (report.movingTrucks > 0) {
+          parts.push(`${report.movingTrucks} camion${report.movingTrucks > 1 ? 's' : ''} encore en route`);
+          if (report.moneyDelta) parts.push(`trésorerie ${formatSignedMoney(report.moneyDelta)}`);
+        } else {
+          parts.push('aucune livraison terminée');
+          if (report.moneyDelta) parts.push(`trésorerie ${formatSignedMoney(report.moneyDelta)}`);
+        }
+        if (report.coins > 0) parts.push(`+${formatCoins(report.coins)}`);
+        S.notifications.unshift({
+          id: `offline_${Date.now()}`,
+          title: 'Progression hors ligne',
+          body: `${parts.join(' · ')}.`,
+          type: 'mission',
+          at: S.gameMinutes,
+          read: false
+        });
+        S.unread = (Number(S.unread) || 0) + 1;
+      }
     }
   }
   S.lastRealMs = Date.now();
   S.lastSaveMs = Date.now();
 
-  if (S.missions.length) tickMissions(true);
   ensureRequests();
 
   return true;
