@@ -418,6 +418,8 @@ export function initMap() {
     zoomSnap: 0.5
   });
   element.style.backgroundColor = '#aad3df';
+  S.truckRenderer = null;
+  S.vehicleMarkerMode = false;
 
   const loading = document.createElement('div');
   loading.className = 'map-loading';
@@ -555,6 +557,7 @@ export function initMap() {
     if (withSecondary && !S.map.hasLayer(S.layers.citiesSecondary)) S.layers.citiesSecondary.addTo(S.map);
     if (!withSecondary && S.map.hasLayer(S.layers.citiesSecondary)) S.map.removeLayer(S.layers.citiesSecondary);
     syncSiteLayers();
+    if ((S.fleet || []).length > 40) renderTruckClusters();
   };
   S.map.on('zoomend', syncCityLayers);
   syncCityLayers();
@@ -620,12 +623,41 @@ export function drawOfferRoutes() {
 export function refreshTruckMarker() {
   if (!S.map) return;
   const fleet = S.fleet || [];
+
+  /* Grosse flotte : on regroupe les camions par zone à l'écran au lieu de
+     créer des centaines de marqueurs individuels. */
+  if (fleet.length > 40) {
+    S.vehicleMarkers.forEach(marker => {
+      if (S.map.hasLayer(marker)) S.map.removeLayer(marker);
+    });
+    S.vehicleMarkers.clear();
+    S.truckMarker = null;
+    renderTruckClusters();
+    syncHangarMarker();
+    return;
+  }
+
+  if (S.truckClusterLayer) {
+    if (S.map.hasLayer(S.truckClusterLayer)) S.map.removeLayer(S.truckClusterLayer);
+    S.truckClusterLayer = null;
+  }
+
   const alive = new Set(fleet.map(truck => truck.id));
   S.vehicleMarkers.forEach((marker, id) => {
     if (alive.has(id)) return;
     if (S.map.hasLayer(marker)) S.map.removeLayer(marker);
     S.vehicleMarkers.delete(id);
   });
+  const tooltipText = truck => {
+    if (truck.transfer) return `${truck.plate || ''} · convoyage vers ${truck.transfer.toCity}`;
+    const current = missionOfTruck(truck);
+    if (current && current.stop) {
+      return `${truck.plate || ''} · arrêt ${current.stop.siteName}`;
+    }
+    return current
+      ? `${truck.plate || ''} · vers ${current.offer.toName}`
+      : `${truck.plate || ''} · ${truck.city || '—'}`;
+  };
 
   for (const truck of fleet) {
     /* Les véhicules garés au dépôt sont regroupés sous l'icône Hangar. */
@@ -641,7 +673,7 @@ export function refreshTruckMarker() {
     const mission = missionOfTruck(truck);
     const transferring = !!truck.transfer && S.gameMinutes < Number(truck.transfer.arriveAt);
     const servicing = !!(mission && mission.stop && mission.stop.state === 'service');
-    const moving = !!((mission && mission.phase === 'driving' && !servicing) || transferring);
+    const moving = !!truck.stressRoute || !!((mission && mission.phase === 'driving' && !servicing) || transferring);
     const active = truck.id === S.activeVehicleId;
     let marker = S.vehicleMarkers.get(truck.id);
     if (!marker) {
@@ -653,16 +685,7 @@ export function refreshTruckMarker() {
       }).addTo(S.map);
       marker.bindPopup(() => truckPopup(truck));
       marker.bindTooltip(
-        () => {
-          if (truck.transfer) return `${truck.plate || ''} · convoyage vers ${truck.transfer.toCity}`;
-          const current = missionOfTruck(truck);
-          if (current && current.stop) {
-            return `${truck.plate || ''} · arrêt ${current.stop.siteName}`;
-          }
-          return current
-            ? `${truck.plate || ''} · vers ${current.offer.toName}`
-            : `${truck.plate || ''} · ${truck.city || '—'}`;
-        },
+        () => tooltipText(truck),
         { direction: 'top', offset: [0, -22], className: 'truck-marker-tooltip', opacity: 1 }
       );
       marker._moving = moving;
@@ -671,8 +694,8 @@ export function refreshTruckMarker() {
       marker.setLatLng(vehiclePosition(truck));
       if (marker._moving !== moving) {
         marker.setIcon(truckIcon(moving));
-        marker._moving = moving;
       }
+      marker._moving = moving;
       marker.setZIndexOffset(active ? 2200 : 1800);
     }
     if (active) S.truckMarker = marker;
@@ -681,11 +704,72 @@ export function refreshTruckMarker() {
   syncHangarMarker();
 }
 
+function renderTruckClusters() {
+  if (!S.map) return;
+  if (!S.truckClusterLayer) S.truckClusterLayer = L.layerGroup().addTo(S.map);
+  if (!S.truckRenderer) S.truckRenderer = L.canvas({ padding: 0.5 });
+  S.truckClusterLayer.clearLayers();
+  const zoom = S.map.getZoom();
+  const cell = 52;
+  const groups = new Map();
+  for (const truck of S.fleet || []) {
+    if (isAtHomeBase(truck)) continue;
+    const point = S.map.project(vehiclePosition(truck), zoom);
+    const key = `${Math.floor(point.x / cell)}:${Math.floor(point.y / cell)}`;
+    const group = groups.get(key) || { point: [0, 0], count: 0, active: false, moving: false };
+    group.point[0] += point.x;
+    group.point[1] += point.y;
+    group.count += 1;
+    group.active = group.active || truck.id === S.activeVehicleId;
+    group.moving = group.moving || !!truck.stressRoute || !!truck.transfer
+      || (missionOfTruck(truck) && missionOfTruck(truck).phase === 'driving');
+    groups.set(key, group);
+  }
+  for (const group of groups.values()) {
+    const center = S.map.unproject(
+      L.point(group.point[0] / group.count, group.point[1] / group.count),
+      zoom
+    );
+    const radius = group.count > 1
+      ? Math.min(20, 7 + Math.sqrt(group.count) * 2.2)
+      : 5;
+    L.circleMarker(center, {
+      renderer: S.truckRenderer,
+      radius,
+      color: group.active ? '#f59e0b' : (group.moving ? '#1d4ed8' : '#64748b'),
+      weight: group.active ? 2 : 1,
+      fillColor: group.moving ? '#2563eb' : '#94a3b8',
+      fillOpacity: 0.9
+    })
+      .bindTooltip(
+        group.count > 1 ? `${group.count} camions` : '1 camion',
+        { direction: 'top', offset: [0, -12], className: 'truck-marker-tooltip', opacity: 1 }
+      )
+      .addTo(S.truckClusterLayer);
+  }
+}
+
 export function updateTruckPosition() {
   if (!S.map) return;
   for (const truck of S.fleet || []) {
+    if (truck.stressRoute) {
+      const [from, to] = truck.stressRoute;
+      const phase = ((Date.now() / 30000 + (Number(truck.stressOffset) || 0)) % 1);
+      const t = phase < 0.5 ? phase * 2 : (1 - phase) * 2;
+      truck.stressPosition = [
+        from[0] + (to[0] - from[0]) * t,
+        from[1] + (to[1] - from[1]) * t
+      ];
+    }
     const marker = S.vehicleMarkers.get(truck.id);
     if (marker) marker.setLatLng(vehiclePosition(truck));
+  }
+  if ((S.fleet || []).length > 40) {
+    const now = Date.now();
+    if (now - (S._clusterRenderedAt || 0) > 350) {
+      S._clusterRenderedAt = now;
+      renderTruckClusters();
+    }
   }
 }
 
@@ -728,6 +812,7 @@ function missionPosition(mission) {
 }
 
 function vehiclePosition(truck) {
+  if (truck && truck.stressPosition) return truck.stressPosition;
   const transfer = truck.transfer;
   if (transfer) {
     const from = S.continent && S.continent.cities.find(item => item.name === transfer.fromCity);

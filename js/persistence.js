@@ -123,6 +123,7 @@ function snapshot() {
 
 export function saveGame(slot = S.activeSaveSlot) {
   if (!S.started) return false;
+  if (S.stressMode) return false;
   const target = normalizeSaveSlot(slot);
   try {
     localStorage.setItem(saveSlotKey(target), JSON.stringify(snapshot()));

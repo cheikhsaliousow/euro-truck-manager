@@ -61,6 +61,19 @@ function boot() {
 
   /* Accès de debug dans la console du navigateur. */
   window.ETM = { S };
+
+  /* Test de charge interne : ouvrir le jeu avec ?stress=200. */
+  const stressCount = Number(new URLSearchParams(window.location.search).get('stress') || 0);
+  if (stressCount > 0) {
+    const stressTimer = setInterval(() => {
+      if (!S.started || !S.map) return;
+      clearInterval(stressTimer);
+      import('./stress.js').then(module => {
+        module.startFleetStress(stressCount);
+        window.ETM.stress = module.startFleetStress;
+      }).catch(() => {});
+    }, 500);
+  }
 }
 
 boot();
