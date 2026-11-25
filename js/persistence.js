@@ -103,6 +103,9 @@ function snapshot() {
     missions: S.missions,
     offers: S.offers,
     history: S.history,
+    deliveredCities: S.deliveredCities,
+    objectivesClaimed: S.objectivesClaimed,
+    career: S.career,
     notifications: S.notifications,
     unread: S.unread,
     missionTab: S.missionTab,
@@ -268,6 +271,16 @@ export function loadGame(slot = S.activeSaveSlot) {
   S.offers = Array.isArray(saved.offers) ? saved.offers : [];
   migrateShipperNames(S.company, S.offers);
   S.history = Array.isArray(saved.history) ? saved.history : [];
+  S.deliveredCities = Array.isArray(saved.deliveredCities)
+    ? [...new Set(saved.deliveredCities.filter(Boolean))]
+    : [...new Set(S.history.map(entry => entry && entry.toName).filter(Boolean))];
+  S.objectivesClaimed = saved.objectivesClaimed && typeof saved.objectivesClaimed === 'object'
+    && !Array.isArray(saved.objectivesClaimed)
+    ? { ...saved.objectivesClaimed }
+    : {};
+  S.career = saved.career && typeof saved.career === 'object' && !Array.isArray(saved.career)
+    ? { ...saved.career }
+    : {};
   S.notifications = Array.isArray(saved.notifications) ? saved.notifications : [];
   S.unread = Number(saved.unread) || 0;
   S.missionTab = saved.missionTab === 'history' ? 'history' : 'active';

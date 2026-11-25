@@ -56,6 +56,14 @@ const ADR_PACKAGED_PRODUCTS = new Set([
 
 const ADR_BULK_PRODUCTS = new Set(['Engrais']);
 
+/* Petits colis à forte valeur ou à délai critique : ils peuvent
+   emprunter la voie express en plus de leur catégorie d'origine. */
+const EXPRESS_PRODUCTS = new Set([
+  'Médicaments', 'Pansements', 'Masques', 'Smartphones',
+  'Ordinateurs portables', 'Tablettes', 'Composants électroniques',
+  'Appareils photo'
+]);
+
 function categoryClasses(product) {
   const category = String(product && product.category || 'general');
   if (category === 'frais') return ['fresh'];
@@ -88,6 +96,7 @@ export function productTransportClasses(product) {
     classes.delete('adr');
     classes.add('adr_bulk');
   }
+  if (EXPRESS_PRODUCTS.has(name)) classes.add('express');
   return Array.from(classes);
 }
 

@@ -134,7 +134,7 @@ export function buyVehicle(modelId) {
   return vehicle;
 }
 
-export function grantVehicles(modelIds, city) {
+export function grantVehicles(modelIds, city, options = {}) {
   const place = city
     || (S.company && S.company.homeCity)
     || (S.truck && S.truck.city)
@@ -160,11 +160,13 @@ export function grantVehicles(modelIds, city) {
   }
   if (created.length) {
     refreshTruckMarker();
-    notify(
-      'Pack Flotte Premium',
-      `${created.length} véhicules ajoutés à votre flotte à ${place}.`,
-      'fleet'
-    );
+    if (!options.silent) {
+      notify(
+        'Pack Flotte Premium',
+        `${created.length} véhicules ajoutés à votre flotte à ${place}.`,
+        'fleet'
+      );
+    }
     if (typeof S.onChange === 'function') S.onChange();
   }
   return created;

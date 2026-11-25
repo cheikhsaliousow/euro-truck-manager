@@ -29,6 +29,7 @@ import { productImage } from './product-images.js';
 import { drawMissionRoute, refreshTruckMarker, updateTruckPosition } from './map.js';
 import { instantFinishCoinCost } from './trip-cost.js';
 import { ferryQuote } from './ferry.js';
+import { trackDelivery, trackNegotiation } from './career.js';
 
 /* Demandes de fret reçues par mail : quelques offres par camion. */
 export const REQUEST_CAP = 120;
@@ -1156,6 +1157,7 @@ export function negotiateOffer(offerId, percent = 4) {
   }
 
   const price = applyNegotiatedPrice(offer, percent);
+  trackNegotiation();
   toast(`Prix renégocié : ${formatMoney(price)}`, { icon: 'handshake', tone: 'green' });
   return {
     ok: true,
@@ -1172,6 +1174,7 @@ export function acceptCounterOffer(offerId) {
     return { ok: false, reason: 'Aucune contre-proposition.' };
   }
   const price = applyNegotiatedPrice(offer, Number(offer.counterPercent) || 0);
+  trackNegotiation();
   toast(`Contre-proposition acceptée : ${formatMoney(price)}`, { icon: 'handshake', tone: 'green' });
   return { ok: true, price };
 }
@@ -1617,6 +1620,11 @@ export function completeMission(missionId = null, showSummary = true) {
   };
   S.history.unshift(record);
   if (S.history.length > 80) S.history.length = 80;
+  if (!Array.isArray(S.deliveredCities)) S.deliveredCities = [];
+  if (record.toName && !S.deliveredCities.includes(record.toName)) {
+    S.deliveredCities.push(record.toName);
+  }
+  trackDelivery(record, offer);
 
   S.missions = S.missions.filter(item => item.id !== mission.id);
   if (S.missionSelectedId === mission.id) S.missionSelectedId = S.missions[0] ? S.missions[0].id : null;

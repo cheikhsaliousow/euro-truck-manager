@@ -131,6 +131,18 @@ compte.
   Le menu **Missions** sert au suivi : **En cours** (liste des camions en
   mission, journal du camion sélectionné) et **Historique** (filtrable par
   période et statut).
+- **Objectifs récompensés** : **57 objectifs** répartis entre Transport,
+  Spécialités, International, Flotte, Équipe, Finance et Excellence, à réclamer
+  depuis **Plus → Objectifs**. Chaque palier verse de l'**argent**, des
+  **pièces** et parfois un **véhicule**. Le grand finale « **Le convoi
+  d’exception** » demande **1 000 000 € de chiffre d'affaires** et offre le
+  **Stetson King** avec sa remorque **AeroTrail A-EV**. Les bonus sont ajoutés
+  directement à la trésorerie, **sans gonfler le chiffre d'affaires ni
+  l'impôt**, et ne peuvent être réclamés qu'une fois. Le parcours complet
+  représente environ **363 250 € et 323 pièces** : environ 13 000 € et 18 pièces
+  sur les premiers paliers, puis 5 000 à 30 000 € pour les objectifs de flotte,
+  de spécialité et de bénéfice. Les pièces restent un complément aux publicités
+  et aux livraisons.
 - **Chauffeurs et ensembles** comme dans Euro Coach : les candidatures
   arrivent dans le Mail (dossier **Candidatures**), avec expérience, note,
   compétence et salaire journalier. **Au moins 6 candidatures** restent
@@ -401,6 +413,7 @@ js/
   bank.js             banques, prêts et échéances quotidiennes
   drivers.js          candidatures, embauche, affectation et salaires
   objectives.js       objectifs calculés depuis la progression
+  career.js           compteurs durables (spécialités, ponctualité, prêts)
   settings.js         réglages généraux (sauvegarde auto, qualité, mails)
   pages.js            Mail, Banque, Statistiques, Objectifs, Compte,
                       Classement, Réseau, Guide, Paramètres

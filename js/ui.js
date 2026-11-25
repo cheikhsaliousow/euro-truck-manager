@@ -29,7 +29,7 @@ import { saveNow, resetGame, loadGame } from './persistence.js';
 import { settings, setSetting, resetSettings } from './settings.js';
 import { BANKS, takeLoan, repayLoan, quote } from './bank.js';
 import { hireCandidate, refuseCandidate, fireDriver, assignEnsemble, unassignEnsemble, driverPermit, driverEnsemble, ensembleCompatible, freeVehicles, freeTrailers, trailerInUse, restDriver, trainDriver, renewDriverContract, allowedCategories, PERMIT_LABELS, requiredPermit } from './drivers.js';
-import { objectivesSummary } from './objectives.js';
+import { claimAllObjectives, claimObjective, objectivesSummary } from './objectives.js';
 import { NATIONAL_ZONE, ZONES, canOpenHub, canUnlockZone, reputationOf, zoneById } from './network.js';
 import {
   renderMail, renderBank, renderBankSimulator, renderStats, renderObjectivesPage,
@@ -1575,8 +1575,10 @@ export function renderPlus() {
   if (count) count.textContent = `${summary.done}/${summary.total}`;
   const next = document.getElementById('plus-objectives-next');
   if (next) {
-    next.textContent = summary.next ? summary.next.label : 'Tous les objectifs atteints';
-    next.classList.toggle('hidden', !summary.next);
+    next.textContent = summary.claimable
+      ? `${summary.claimable} récompense${summary.claimable > 1 ? 's' : ''} à réclamer`
+      : summary.next ? summary.next.label : 'Tous les objectifs atteints';
+    next.classList.toggle('hidden', !summary.claimable && !summary.next);
   }
 
   const zones = (S.company && S.company.zones) || [NATIONAL_ZONE];
@@ -2347,6 +2349,36 @@ const ACTIONS = {
     ]
   }),
   'save-now': () => saveNow(),
+  'objective-claim': (el) => {
+    const result = claimObjective(el.dataset.id);
+    if (!result.ok) {
+      toast(result.reason || 'Récompense indisponible.', { icon: 'alert-triangle', tone: 'amber' });
+      return;
+    }
+    if (result.vehicles && result.vehicles.length) {
+      grantVehicles(result.vehicles, undefined, { silent: true });
+      toast('Véhicule ajouté au dépôt · consultez Flotte.', { icon: 'truck', tone: 'green' });
+    }
+    renderHeader();
+    renderPlus();
+    renderIcons();
+    saveNow();
+  },
+  'objective-claim-all': () => {
+    const result = claimAllObjectives();
+    if (!result.ok) {
+      toast(result.reason || 'Aucune récompense à réclamer.', { icon: 'gift', tone: 'amber' });
+      return;
+    }
+    if (result.vehicles && result.vehicles.length) {
+      grantVehicles(result.vehicles, undefined, { silent: true });
+      toast(`${result.vehicles.length} véhicule${result.vehicles.length > 1 ? 's ajoutés' : ' ajouté'} au dépôt.`, { icon: 'truck', tone: 'green' });
+    }
+    renderHeader();
+    renderPlus();
+    renderIcons();
+    saveNow();
+  },
   'network-unlock': (el) => {
     const zone = zoneById(el.dataset.zone);
     if (!zone) return;

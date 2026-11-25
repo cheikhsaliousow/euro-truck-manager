@@ -50,6 +50,26 @@ export function grantShopCash(amount, label = 'Achat boutique') {
   return value;
 }
 
+/* Argent reçu hors exploitation (objectifs, bonus) : il augmente la
+   trésorerie sans gonfler le chiffre d'affaires ni l'impôt. */
+export function grantBonusCash(amount, label = 'Bonus') {
+  const value = Math.round(Number(amount) || 0);
+  if (value <= 0) return 0;
+  S.money += value;
+  const tx = {
+    id: uid('tx'),
+    label,
+    amount: value,
+    at: S.gameMinutes,
+    icon: 'award',
+    kind: 'bonus'
+  };
+  S.transactions.unshift(tx);
+  if (S.transactions.length > 80) S.transactions.length = 80;
+  if (typeof S.onChange === 'function') S.onChange();
+  return value;
+}
+
 export function estimateMissionCost(offer, selectedVehicle = null, includeDriver = true) {
   const distance = Number(offer.distanceKm) || 0;
   const vehicle = selectedVehicle || S.truck || TRUCK_MODEL;

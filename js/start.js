@@ -478,6 +478,9 @@ function createCompany() {
   S.mailCategory = 'all';
   S.mailTruckChoice = null;
   S.publicMarketSeq = 0;
+  S.objectivesClaimed = {};
+  S.deliveredCities = [];
+  S.career = null;
   S.mailSelectedId = null;
 
   saveGame(target);

@@ -8,6 +8,7 @@ import { addTransaction } from './finance.js';
 import { notify, toast } from './feedback.js';
 import { clamp, formatMoney } from './utils.js';
 import { MINUTES_PER_DAY } from './clock.js';
+import { trackLoanRepaid } from './career.js';
 
 export const BANKS = [
   {
@@ -112,6 +113,7 @@ export function repayLoan() {
     return false;
   }
   addTransaction('Remboursement anticipé', -loan.remaining, { icon: 'landmark' });
+  trackLoanRepaid();
   notify('Prêt soldé', `Votre prêt ${loan.bankName} est entièrement remboursé.`, 'finance');
   toast('Prêt soldé.', { icon: 'check', tone: 'green' });
   S.loan = null;
@@ -133,6 +135,7 @@ export function tickLoan() {
     loan.lastPaymentAt += MINUTES_PER_DAY;
   }
   if (loan.remaining <= 0) {
+    trackLoanRepaid();
     notify('Prêt remboursé', `Le prêt ${loan.bankName} est terminé. Bravo !`, 'finance');
     S.loan = null;
   }

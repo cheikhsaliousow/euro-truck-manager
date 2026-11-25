@@ -898,6 +898,8 @@ function dailySeries(days = 7) {
     let revenue = 0;
     let cost = 0;
     (S.transactions || []).forEach(tx => {
+      /* Les crédits boutique et les bonus d'objectifs ne sont pas du fret. */
+      if (tx.kind === 'shop' || tx.kind === 'bonus') return;
       if (tx.at >= from && tx.at < to) {
         if (tx.amount > 0) revenue += tx.amount;
         else cost -= tx.amount;
@@ -1001,13 +1003,21 @@ export function renderObjectivesPage() {
   const summary = objectivesSummary();
   const head = document.getElementById('objectives-summary');
   if (head) {
+    const rewardLine = summary.claimable
+      ? `${summary.claimable} récompense${summary.claimable > 1 ? 's' : ''} à réclamer · ${formatMoney(summary.moneyAvailable)}${summary.coinsAvailable > 0 ? ` + ${formatCoins(summary.coinsAvailable)}` : ''}`
+      : summary.next
+        ? `Prochain : ${esc(summary.next.label)}`
+        : 'Tous les objectifs sont atteints.';
     head.innerHTML = `
       <div class="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <p class="text-[13px] font-semibold text-slate-900">${summary.done} objectif${summary.done > 1 ? 's' : ''} sur ${summary.total}</p>
-          <p class="text-[11px] text-slate-500 mt-0.5">${summary.next ? `Prochain : ${esc(summary.next.label)}` : 'Tous les objectifs sont atteints.'}</p>
+          <p class="text-[13px] font-semibold text-slate-900">${summary.done} objectif${summary.done > 1 ? 's' : ''} atteint${summary.done > 1 ? 's' : ''} sur ${summary.total}</p>
+          <p class="text-[11px] ${summary.claimable ? 'text-emerald-700 font-semibold' : 'text-slate-500'} mt-0.5">${rewardLine}</p>
         </div>
-        <span class="chip chip--green">${summary.percent} %</span>
+        <div class="flex items-center gap-2">
+          ${summary.claimable > 1 ? `<button type="button" class="objective-claim objective-claim--all" data-action="objective-claim-all">${icon('gift', 'w-3 h-3')} Tout réclamer</button>` : ''}
+          <span class="chip chip--green">${summary.percent} %</span>
+        </div>
       </div>
       <div class="gauge gauge--green mt-3"><span style="width:${summary.percent}%"></span></div>`;
   }
@@ -1024,8 +1034,8 @@ export function renderObjectivesPage() {
       <div class="panel-head"><p class="panel-title">${section}</p><p class="panel-sub">${items.filter(i => i.done).length}/${items.length}</p></div>
       <div class="p-4 space-y-2">
         ${items.map(item => `
-          <div class="objective-row ${item.done ? 'is-done' : ''}">
-            <span class="objective-ico tone-${item.tone}">${icon(item.done ? 'check' : item.icon, 'w-4 h-4')}</span>
+          <div class="objective-row ${item.done ? 'is-done' : ''} ${item.claimed ? 'is-claimed' : ''}">
+            <span class="objective-ico tone-${item.tone}">${icon(item.claimed ? 'check' : item.icon, 'w-4 h-4')}</span>
             <div class="min-w-0 flex-1">
               <div class="flex items-baseline justify-between gap-2">
                 <p class="text-[11.5px] font-semibold text-slate-900 truncate">${esc(item.label)}</p>
@@ -1033,6 +1043,22 @@ export function renderObjectivesPage() {
               </div>
               <p class="text-[10px] text-slate-500">${esc(item.desc)}</p>
               <div class="gauge mt-1.5"><span style="width:${item.percent}%"></span></div>
+              <div class="objective-rewards">
+                ${item.reward.money > 0 ? `<span class="objective-reward">${formatMoney(item.reward.money)}</span>` : ''}
+                ${item.reward.coins > 0 ? `<span class="objective-reward objective-reward--coins">${formatCoins(item.reward.coins)}</span>` : ''}
+                ${(item.rewardVehicles || []).map(vehicle => `
+                  <span class="objective-vehicle">
+                    ${photoOf({ modelId: vehicle.id })
+                      ? `<img src="${photoOf({ modelId: vehicle.id })}" alt="" width="52" height="34" loading="lazy" decoding="async">`
+                      : icon('truck', 'w-4 h-4')}
+                    <span class="objective-vehicle__text"><b>${esc(vehicle.label)}</b><small>${vehicle.kind === 'trailer' ? 'Remorque gagnée' : 'Camion gagné'}</small></span>
+                  </span>`).join('')}
+                ${item.claimable
+                  ? `<button type="button" class="objective-claim" data-action="objective-claim" data-id="${item.id}">${icon('gift', 'w-3 h-3')} Réclamer</button>`
+                  : item.claimed
+                    ? `<span class="objective-claimed">${icon('check', 'w-3 h-3')} Réclamé</span>`
+                    : ''}
+              </div>
             </div>
           </div>`).join('')}
       </div>

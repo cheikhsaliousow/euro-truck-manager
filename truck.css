@@ -728,6 +728,79 @@ body[data-background="missions"] .mission-row.is-active { background: rgba(241, 
   background: #fff;
 }
 .objective-row.is-done { background: #f6fdf9; border-color: #bbf7d0; }
+.objective-row.is-claimed { opacity: .72; }
+.objective-rewards {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin-top: 6px;
+}
+.objective-reward {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border: 1px solid #d1fae5;
+  border-radius: 999px;
+  background: #ecfdf5;
+  color: #047857;
+  font-size: 8px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.objective-reward--coins {
+  border-color: #fde68a;
+  background: #fffbeb;
+  color: #a16207;
+}
+.objective-vehicle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 7px 2px 2px;
+  border: 1px solid #bfdbfe;
+  border-radius: 9px;
+  background: #eff6ff;
+}
+.objective-vehicle img {
+  width: 52px;
+  height: 34px;
+  object-fit: cover;
+  border-radius: 6px;
+  display: block;
+}
+.objective-vehicle__text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+}
+.objective-vehicle__text b { font-size: 8.5px; color: #1e3a8a; }
+.objective-vehicle__text small { font-size: 7px; color: #64748b; }
+.objective-claim {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+  padding: 4px 10px;
+  border: 0;
+  border-radius: 999px;
+  background: #0f172a;
+  color: #fff;
+  font-size: 8.5px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.objective-claim:hover { background: #1e293b; }
+.objective-claim--all { margin-left: 0; padding: 5px 10px; }
+.objective-claimed {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-left: auto;
+  color: #047857;
+  font-size: 8px;
+  font-weight: 700;
+}
 .objective-ico {
   width: 32px; height: 32px; border-radius: 10px;
   display: grid; place-items: center; flex: none;
