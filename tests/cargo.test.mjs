@@ -36,11 +36,32 @@ test('chaque produit possède au moins un véhicule compatible', () => {
   }
 });
 
-test('le sable et les matériaux en vrac exigent une benne', () => {
-  for (const name of ['Sable', 'Graviers', 'Briques', 'Sacs de ciment', 'Tuiles']) {
+test('seuls le sable, les graviers et l’engrais en vrac exigent une benne', () => {
+  for (const name of ['Sable', 'Graviers', 'Engrais']) {
     assert.deepEqual(allowed(name), ['benne'], name);
-    assert.ok(productTransportClasses(name).includes('bulk'), name);
+    assert.ok(
+      productTransportClasses(name).includes('bulk')
+      || productTransportClasses(name).includes('adr_bulk'),
+      name
+    );
   }
+});
+
+test('les produits conditionnés ne sont jamais envoyés en benne', () => {
+  for (const name of [
+    'Briques', 'Tuiles', 'Sacs de ciment', 'Sanitaires', 'Planches de bois',
+    'Piscines hors-sol', 'Fenêtres', 'Machines-outils', 'Poutres métalliques'
+  ]) {
+    const vehicles = allowed(name);
+    assert.ok(!vehicles.includes('benne'), `${name} ne doit pas partir en benne`);
+    assert.ok(vehicles.length >= 1, `${name} doit rester transportable`);
+  }
+});
+
+test('une piscine hors-sol reste une marchandise conditionnée, pas du vrac', () => {
+  assert.ok(!productTransportClasses('Piscines hors-sol').includes('bulk'));
+  assert.ok(!productTransportClasses('Piscines hors-sol').includes('oversize'));
+  assert.doesNotMatch(vehicleRequirementLabelForProduct('Piscines hors-sol'), /Benne/);
 });
 
 test('les produits frais et surgelés restent dans la chaîne du froid', () => {
@@ -89,7 +110,8 @@ test('les classes de véhicules suivent les catégories de permis', () => {
 
 test('les capacités des véhicules sont cohérentes', () => {
   assert.ok(vehicleCapabilities(VEHICLES.benne).includes('bulk'));
-  assert.ok(vehicleCapabilities(VEHICLES.benne).includes('oversize'));
+  assert.ok(vehicleCapabilities(VEHICLES.benne).includes('adr_bulk'));
+  assert.ok(!vehicleCapabilities(VEHICLES.benne).includes('general'));
   assert.ok(vehicleCapabilities(VEHICLES.citerne).includes('liquid'));
   assert.ok(vehicleCapabilities(VEHICLES.betaillere).includes('animal'));
   assert.ok(vehicleCapabilities(VEHICLES.camionnette).includes('express'));

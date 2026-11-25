@@ -119,7 +119,9 @@ compte.
   sont signalés. **197 produits** répartis en 6 catégories, chacun avec sa
   vignette, son poids, son volume, son prix, son délai et sa pénalité. Les
   produits frais restent dans la chaîne du froid, les animaux en bétaillère,
-  les liquides en citerne et le vrac en benne. Chaque offre affiche l'**icône
+  les liquides en citerne et le vrai vrac (sable, graviers, engrais) en benne.
+  Les produits conditionnés, dont les piscines hors-sol, restent dans les
+  véhicules fermés. Chaque offre affiche l'**icône
   réelle du produit**. La fiche affiche aussi le **revenu net sur une ligne
   discrète** : montant, marge et détail des coûts au survol.
   Le **Mail** ne contient que les échanges utiles : **Marché du fret**,
@@ -207,13 +209,14 @@ compte.
   donne **+5 de conduite** et fait monter le permis d’un grade. La conduite
   augmente la vitesse réelle et réduit les incidents.
 - **Marchandises et véhicules adaptés** : chaque produit est filtré selon le
-  véhicule réellement attelé. Le sable, les graviers, les briques et les
-  matériaux en vrac exigent une **benne** ; le frais et le surgelé un
+  véhicule réellement attelé. **La benne est réservée au vrai vrac** : sable,
+  graviers et engrais en vrac. Le frais et le surgelé exigent un
   **frigorifique** ; les animaux une **bétaillère** ; les liquides en vrac une
-  **citerne** ; les grands éléments et le hors-gabarit une benne ou un convoi
-  exceptionnel. Les camionnettes et fourgons ne reçoivent que les colis et
-  marchandises conditionnées compatibles. Les offres incompatibles sont
-  retirées automatiquement après un changement de remorque ou de véhicule.
+  **citerne**. Les produits **conditionnés** — briques, tuiles, sacs de ciment,
+  sanitaires, planches, piscines hors-sol, fenêtres, machines-outils… — voyagent
+  dans une camionnette, un fourgon ou une semi-remorque selon leur poids et leur
+  volume, jamais en benne. Les offres incompatibles sont retirées
+  automatiquement après un changement de remorque ou de véhicule.
   Règles contrôlées par `node --test tests/cargo.test.mjs`.
 - **Carburant façon Euro Coach** : le ravitaillement est **automatique**,
   les chauffeurs s’en occupent seuls. Si le niveau est insuffisant pour la

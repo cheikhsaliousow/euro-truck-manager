@@ -21,7 +21,6 @@ export const TRANSPORT_CLASSES = {
   fresh: 'Produits frais ou surgelés',
   animal: 'Animaux vivants',
   bulk: 'Vrac et matériaux',
-  oversize: 'Hors gabarit / convoi exceptionnel',
   liquid: 'Liquides en vrac',
   adr: 'Produits chimiques (ADR)',
   adr_packaged: 'Produits chimiques conditionnés',
@@ -29,19 +28,16 @@ export const TRANSPORT_CLASSES = {
   adr_liquid: 'Produits chimiques liquides'
 };
 
-/* Matériaux de chantier livrés en vrac : la benne est obligatoire. */
+/* Matériaux réellement en vrac, chargés à la pelle ou au godet :
+   seuls ceux-là exigent une benne. Les produits conditionnés (sacs,
+   palettes, kits, matériel) restent dans les véhicules fermés. */
 const BULK_PRODUCTS = new Set([
-  'Sable', 'Graviers', 'Briques', 'Carrelage', 'Parpaings', 'Tuiles',
-  'Fer à béton', 'Tôles', 'Poutres métalliques', 'Sacs de ciment',
-  'Sacs de plâtre', 'Enduit', 'Clous', 'Sanitaires', 'Planches de bois',
-  'Laine de verre', 'Piscines hors-sol'
+  'Sable', 'Graviers', 'Engrais'
 ]);
 
-/* Grands éléments fragiles : benne ou convoi exceptionnel, jamais une camionnette. */
-const OVERSIZE_PRODUCTS = new Set([
-  'Fenêtres', 'Verre plat', 'Groupes électrogènes', 'Machines-outils',
-  'Moteurs', 'Piscines hors-sol', 'Poutres métalliques'
-]);
+/* Les grands éléments ne sont plus assimilés à du vrac : une piscine,
+   des fenêtres ou une machine-outil voyagent conditionnés, dans un
+   véhicule fermé adapté à leur poids et à leur volume. */
 
 /* Liquides réellement transportables en citerne. Les produits embouteillés
    ou conditionnés restent autorisés dans les véhicules fermés. */
@@ -67,7 +63,6 @@ function categoryClasses(product) {
   if (category === 'fragile') return ['fragile'];
   if (category === 'adr') return ['adr'];
   if (category === 'express') return ['express'];
-  if (category === 'hors_gabarit') return ['oversize'];
   return ['general'];
 }
 
@@ -82,11 +77,6 @@ export function productTransportClasses(product) {
     classes.delete('general');
     classes.delete('fragile');
     classes.add('bulk');
-  }
-  if (OVERSIZE_PRODUCTS.has(name)) {
-    classes.delete('general');
-    classes.delete('fragile');
-    classes.add('oversize');
   }
   if (LIQUID_PRODUCTS.has(name)) classes.add('liquid');
   if (ADR_LIQUID_PRODUCTS.has(name)) {
@@ -116,8 +106,8 @@ export function vehicleCapabilities(spec) {
     if (type.includes('bétaill') || type.includes('betail')) return ['animal'];
     if (type.includes('citerne')) return ['liquid', 'adr_liquid'];
     /* Semi-remorque plateau / tautliner : marchandises générales,
-       palettes, colis fragiles, vrac conditionné et hors gabarit. */
-    return ['general', 'fragile', 'express', 'bulk', 'oversize', 'adr_packaged'];
+       palettes et colis conditionnés. Le vrac reste à la benne. */
+    return ['general', 'fragile', 'express', 'adr_packaged'];
   }
   switch (spec.family) {
     case 'camionnette':
@@ -125,7 +115,7 @@ export function vehicleCapabilities(spec) {
     case 'fourgon':
       return ['general', 'fragile', 'express', 'adr_packaged'];
     case 'benne':
-      return ['bulk', 'oversize', 'adr_bulk'];
+      return ['bulk', 'adr_bulk'];
     case 'frigorifique':
       return ['fresh', 'general', 'fragile'];
     case 'citerne':
@@ -149,8 +139,8 @@ export function vehicleRequirementLabelForProduct(product) {
   if (has('fresh')) labels.push('Frigorifique ou semi frigorifique');
   if (has('animal')) labels.push('Bétaillère ou semi bétaillère');
   if (has('liquid', 'adr_liquid')) labels.push('Citerne ou semi citerne');
-  if (has('bulk', 'adr_bulk')) labels.push('Benne ou semi-remorque adaptée');
-  if (has('oversize')) labels.push('Benne ou convoi exceptionnel');
+  if (has('adr_bulk')) labels.push('Benne ADR');
+  else if (has('bulk')) labels.push('Benne');
   return labels.length ? labels.join(' · ') : 'Véhicule adapté';
 }
 

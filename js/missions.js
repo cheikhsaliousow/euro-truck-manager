@@ -167,7 +167,6 @@ function orderWeightBand(product, cargo) {
   const classes = productTransportClasses(product);
   if (classes.includes('liquid')) return [2000, 24000];
   if (classes.includes('bulk')) return [3000, 24000];
-  if (classes.includes('oversize')) return [1000, 20000];
   return ({
     express: [20, 3000],
     fragile: [100, 8000],
@@ -396,16 +395,21 @@ function buildPublicOffer() {
   S.publicMarketSeq = seq + 1;
   const catalogue = PRODUCTS.filter(product => productFitsVehicle(product, profile));
   if (!catalogue.length) return null;
-  /* Priorité aux catégories encore absentes du marché ouvert, pour que
-     le joueur voie du frais, de l'ADR, des animaux, etc. sans camion. */
+  /* Priorité aux catégories et aux produits encore absents du marché
+     ouvert, pour éviter les doublons et montrer du frais, de l'ADR, etc. */
   const present = new Set((S.offers || [])
     .filter(offer => offer.publicMarket)
     .map(offer => offer.cargoId));
   const missing = CARGO_TYPES.map(type => type.id).filter(id => !present.has(id));
+  const usedProducts = new Set((S.offers || [])
+    .filter(offer => offer.publicMarket)
+    .map(offer => offer.productName));
+  const unique = catalogue.filter(product => !usedProducts.has(product.name));
+  const source = unique.length ? unique : catalogue;
   const preferred = missing.length
-    ? catalogue.filter(product => missing.includes(product.category))
+    ? source.filter(product => missing.includes(product.category))
     : [];
-  const product = pick(preferred.length ? preferred : catalogue);
+  const product = pick(preferred.length ? preferred : source);
   const used = new Set((S.offers || [])
     .filter(offer => offer.publicMarket && offer.fromName === from.name)
     .map(offer => offer.toName));
@@ -982,6 +986,17 @@ function ensureOfferFerry(offer) {
   offer.ferry = ferryQuote({ fromCountry, toCountry, family });
 }
 
+/* Met à jour les offres enregistrées avec les règles actuelles : le type
+   de véhicule affiché ne doit jamais rester celui d'une ancienne version. */
+function normalizeOffer(offer) {
+  ensureOfferFerry(offer);
+  const product = PRODUCTS_BY_NAME.get(offer.productName);
+  if (!product) return;
+  offer.vehicleNeeds = vehicleRequirementLabelForProduct(product);
+  if (!Number(offer.minPayloadKg)) offer.minPayloadKg = Number(offer.weightKg) || 0;
+  if (!Number(offer.minVolumeM3)) offer.minVolumeM3 = Number(offer.volumeM3) || 0;
+}
+
 export function ensureRequests() {
   const now = S.gameMinutes;
   const busy = new Set((S.missions || []).map(mission => mission.truckId));
@@ -1000,7 +1015,7 @@ export function ensureRequests() {
       ))
     )
     : [];
-  S.offers.forEach(ensureOfferFerry);
+  S.offers.forEach(normalizeOffer);
   for (const truck of availableTrucks()) {
     if (offersForTruck(truck.id).length < OFFERS_PER_TRUCK) {
       generateOffersForTruck(truck, OFFERS_PER_TRUCK);
