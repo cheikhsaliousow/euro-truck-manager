@@ -57,12 +57,6 @@ function cityDemand(city) {
   return city.capital ? 92 : 60;
 }
 
-function demandTone(demand) {
-  if (demand <= 44) return { dot: '#e11d48', bg: 'rgba(225,29,72,.12)', text: '#be123c' };
-  if (demand <= 69) return { dot: '#d97706', bg: 'rgba(217,119,6,.14)', text: '#b45309' };
-  return { dot: '#059669', bg: 'rgba(5,150,105,.12)', text: '#047857' };
-}
-
 const icon = (name, cls = 'w-4 h-4') => `<i data-lucide="${name}" class="${cls}"></i>`;
 
 function renderIcons() {
@@ -299,25 +293,14 @@ function renderCities() {
   const countryCities = citiesOf('europe').filter(city => (city.country || 'FR') === form.country);
   list.innerHTML = cities.map(city => {
     const selected = form.homeCity === city.name;
-    const demand = cityDemand(city);
-    const tone = demandTone(demand);
     return `
       <button type="button" data-action="start-city" data-name="${escapeHtml(city.name)}"
         class="start-choice ${selected ? 'start-choice--active' : ''} min-w-0 rounded-lg px-2.5 py-2.5 text-left transition">
-        <span class="flex items-center justify-between gap-1.5 min-w-0">
-          <span class="flex items-center gap-1 min-w-0">
-            ${city.capital ? '<i data-lucide="star" class="w-3 h-3 shrink-0"></i>' : ''}
-            <span class="block truncate text-[11px] font-semibold">${escapeHtml(city.name)}</span>
-          </span>
-          <span class="shrink-0 inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[8px] font-bold" style="background:${selected ? 'rgba(255,255,255,.14)' : tone.bg};color:${selected ? '#ffffff' : tone.text}">
-            <i style="width:5px;height:5px;border-radius:50%;background:${tone.dot};display:inline-block"></i>${demand}
-          </span>
+        <span class="flex items-center gap-1 min-w-0">
+          ${city.capital ? '<i data-lucide="star" class="w-3 h-3 shrink-0"></i>' : ''}
+          <span class="block truncate text-[11px] font-semibold">${escapeHtml(city.name)}</span>
         </span>
         <span class="mt-0.5 block truncate text-[8px] ${selected ? 'text-slate-300' : 'text-slate-600'}">${escapeHtml(city.region || '')}</span>
-        <span class="mt-1 flex items-center justify-between gap-1 text-[8px]">
-          <span class="${selected ? 'text-slate-300' : 'text-slate-500'}">Demandes / jour</span>
-          <span class="font-semibold ${selected ? 'text-white' : 'text-slate-900'}">${Math.round(6 + demand * 0.2)}</span>
-        </span>
       </button>`;
   }).join('') || `<p class="text-[10px] text-slate-500 col-span-3 py-3">Aucune ville ne correspond.</p>`;
 
