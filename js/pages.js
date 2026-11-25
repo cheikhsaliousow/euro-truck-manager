@@ -1185,41 +1185,84 @@ function onlineSetup(url, enabled) {
   </div>`;
 }
 
+function podiumCard(row, online, meId) {
+  const rank = Math.max(1, Math.min(3, Number(row.rank) || 1));
+  const meta = {
+    1: { tone: 'gold', icon: 'crown', label: '1er' },
+    2: { tone: 'silver', icon: 'medal', label: '2e' },
+    3: { tone: 'bronze', icon: 'medal', label: '3e' }
+  }[rank];
+  const isMe = online
+    ? row.playerId && row.playerId === meId
+    : row.mine === true;
+  const name = online ? (row.company || row.name || 'Entreprise') : (row.name || 'Entreprise');
+  const player = online ? (row.name || 'Joueur') : (row.country || 'Classement local');
+  const flag = online ? rankingCountryFlag(row.country, 10) : flagOf(row.country, 10);
+  const points = online ? row.points : row.score;
+  const detail = online
+    ? `${formatNumber(row.deliveries)} livraisons · ${formatKm(row.km)}`
+    : 'Podium local';
+  return `<div class="podium-card podium-card--${meta.tone} ${isMe ? 'is-me' : ''}">
+    <span class="podium-medal">${icon(meta.icon, 'w-4 h-4')}</span>
+    <p class="podium-rank">${meta.label}</p>
+    <p class="podium-company" title="${esc(name)}">${esc(name)}</p>
+    <p class="podium-player">${flag}<span class="truncate">${esc(player)}</span></p>
+    <p class="podium-points">${formatNumber(points)} pts</p>
+    <span class="podium-prize">${online ? 'Camion' : detail}</span>
+  </div>`;
+}
+
+function rankingPodium(rows, online, meId) {
+  const top = (rows || []).slice(0, 3);
+  if (!top.length) return '';
+  const order = top.length >= 3
+    ? [top[1], top[0], top[2]]
+    : top.length === 2 ? [top[1], top[0]] : [top[0]];
+  return `<div class="ranking-podium">${order.map(row => podiumCard(row, online, meId)).join('')}</div>`;
+}
+
+function rankingRow(row, online, meId, myRank = 0) {
+  const isMe = online
+    ? row.playerId && row.playerId === meId
+    : row.mine === true;
+  const name = online ? (row.company || row.name || 'Entreprise') : (row.name || 'Entreprise');
+  const player = online ? (row.name || 'Joueur') : (row.country || 'Classement local');
+  const flag = online ? rankingCountryFlag(row.country, 10) : flagOf(row.country, 10);
+  const points = online ? row.points : row.score;
+  return `<div class="rank-row ${isMe ? 'is-mine' : ''}">
+    <span class="rank-pos">${row.rank}</span>
+    <div class="min-w-0 flex-1">
+      <p class="text-[11.5px] font-semibold text-slate-900 truncate">${esc(name)}</p>
+      <p class="text-[9.5px] text-slate-500 inline-flex items-center gap-1.5">${flag}<span>${esc(player)}</span>${online ? `<span>·</span><span>${formatNumber(row.deliveries)} livraisons</span><span>·</span><span>${formatKm(row.km)}</span>` : ''}</p>
+    </div>
+    <div class="text-right shrink-0">
+      <p class="text-[11px] font-semibold text-slate-700 tabular-nums">${formatNumber(points)} pts</p>
+      <p class="text-[8px] text-slate-400">${online ? (row.rank <= 10 ? 'pièces' : row.rank <= 20 ? 'argent' : 'classé') : (row.rank === myRank ? 'votre rang' : 'classement local')}</p>
+    </div>
+  </div>`;
+}
+
 function renderLocalRanking(rows, myRank) {
   const list = document.getElementById('ranking-list');
   if (!list) return;
-  list.innerHTML = rows.map((row, index) => `
-    <div class="rank-row ${row.mine ? 'is-mine' : ''}">
-      <span class="rank-pos ${index < 3 ? 'is-podium' : ''}">${index + 1}</span>
-      <div class="min-w-0 flex-1">
-        <p class="text-[11.5px] font-semibold text-slate-900 truncate">${esc(row.name)}</p>
-        <p class="text-[9.5px] text-slate-500 inline-flex items-center gap-1.5">${flagOf(row.country, 10)}<span>${esc(row.country)}</span></p>
-      </div>
-      <div class="text-right shrink-0">
-        <p class="text-[11px] font-semibold text-slate-700 tabular-nums">${formatNumber(row.score)} pts</p>
-        <p class="text-[8px] text-slate-400">${index + 1 === myRank ? 'votre rang' : 'classement local'}</p>
-      </div>
-    </div>`).join('');
+  const ranked = rows.map((row, index) => ({ ...row, rank: index + 1 }));
+  const podium = rankingPodium(ranked, false, '');
+  const rest = ranked.slice(3).map(row => rankingRow(row, false, '', myRank)).join('');
+  list.innerHTML = podium + rest;
 }
 
 function renderOnlineRanking(data) {
   const list = document.getElementById('ranking-list');
   if (!list) return;
   const entries = Array.isArray(data.entries) ? data.entries : [];
-  list.innerHTML = entries.length
-    ? entries.map(row => `
-      <div class="rank-row ${data.me && row.playerId === data.me.playerId ? 'is-mine' : ''}">
-        <span class="rank-pos ${row.rank <= 3 ? 'is-podium' : ''}">${row.rank}</span>
-        <div class="min-w-0 flex-1">
-          <p class="text-[11.5px] font-semibold text-slate-900 truncate">${esc(row.company || row.name)}</p>
-          <p class="text-[9.5px] text-slate-500 inline-flex items-center gap-1.5">${rankingCountryFlag(row.country)}<span>${esc(row.name || 'Joueur')}</span><span>·</span><span>${formatNumber(row.deliveries)} livraisons</span><span>·</span><span>${formatKm(row.km)}</span></p>
-        </div>
-        <div class="text-right shrink-0">
-          <p class="text-[11px] font-semibold text-slate-700 tabular-nums">${formatNumber(row.points)} pts</p>
-          <p class="text-[8px] text-slate-400">${row.rank <= 3 ? 'camion' : row.rank <= 10 ? 'pièces' : row.rank <= 20 ? 'argent' : 'classé'}</p>
-        </div>
-      </div>`).join('')
-    : `<div class="empty-state">${icon('trophy', 'w-6 h-6 mx-auto mb-2')}Aucun joueur classé pour cette saison.<br>Soyez le premier à publier vos points.</div>`;
+  if (!entries.length) {
+    list.innerHTML = `<div class="empty-state">${icon('trophy', 'w-6 h-6 mx-auto mb-2')}Aucun joueur classé pour cette saison.<br>Soyez le premier à publier vos points.</div>`;
+    return;
+  }
+  const meId = data.me && data.me.playerId ? data.me.playerId : '';
+  const podium = rankingPodium(entries, true, meId);
+  const rest = entries.slice(3).map(row => rankingRow(row, true, meId)).join('');
+  list.innerHTML = podium + rest;
 }
 
 export function renderRanking() {
