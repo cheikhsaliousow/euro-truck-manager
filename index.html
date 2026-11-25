@@ -5,6 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="screen-orientation" content="landscape">
 <meta name="theme-color" content="#0f172a">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="assets/icons/icon-192.png">
+<link rel="apple-touch-icon" href="assets/icons/icon-192.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <script>if (navigator.maxTouchPoints > 0) document.documentElement.classList.add('touch-device');</script>
 <title>Euro Truck Manager</title>
 
@@ -865,6 +871,12 @@
     <i data-lucide="layout-grid" class="nav-icon w-4 h-4"></i> Plus
   </button>
 </nav>
+
+<!-- ══════════════ INSTALLATION APPLICATION ══════════════ -->
+<button id="install-app" type="button" class="hidden">
+  <i data-lucide="download" class="w-4 h-4"></i>
+  <span>Installer le jeu</span>
+</button>
 
 <!-- ══════════════ TOAST ══════════════ -->
 <div id="toast" class="fixed bottom-24 md:bottom-6 left-1/2 -translate-x-1/2 z-[200] hidden max-w-[92vw]" role="status" aria-live="polite">

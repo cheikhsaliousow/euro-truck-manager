@@ -25,3 +25,35 @@ import './ui.js';
 import './persistence.js';
 import './start.js';
 import './main.js';
+
+/* Application installable sur Android / Chrome. */
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js').catch(() => {});
+  });
+}
+
+let installPrompt = null;
+const installButton = document.getElementById('install-app');
+
+window.addEventListener('beforeinstallprompt', event => {
+  event.preventDefault();
+  installPrompt = event;
+  if (installButton && /Android/i.test(navigator.userAgent)) {
+    installButton.classList.remove('hidden');
+    if (window.lucide) window.lucide.createIcons();
+  }
+});
+
+installButton?.addEventListener('click', async () => {
+  if (!installPrompt) return;
+  installPrompt.prompt();
+  try { await installPrompt.userChoice; } catch (error) { /* ignoré */ }
+  installPrompt = null;
+  installButton.classList.add('hidden');
+});
+
+window.addEventListener('appinstalled', () => {
+  installButton?.classList.add('hidden');
+});
+

@@ -1660,3 +1660,27 @@ body.map-view #networkMapShell {
       font-size: 10px;
     }
   }
+
+  /* Installation PWA sur le téléphone */
+  #install-app {
+    position: fixed;
+    right: calc(12px + env(safe-area-inset-right));
+    bottom: calc(12px + env(safe-area-inset-bottom));
+    z-index: 60;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 9px 13px;
+    border: 1px solid rgba(255, 255, 255, .18);
+    border-radius: 999px;
+    background: #0f172a;
+    color: #fff;
+    font-size: 11px;
+    font-weight: 700;
+    box-shadow: 0 10px 26px -10px rgba(15, 23, 42, .7);
+    cursor: pointer;
+  }
+  #install-app.hidden { display: none; }
+  @media (max-width: 767px) {
+    #install-app { bottom: calc(74px + env(safe-area-inset-bottom)); }
+  }
