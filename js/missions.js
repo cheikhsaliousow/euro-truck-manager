@@ -30,6 +30,7 @@ import { drawMissionRoute, refreshTruckMarker, updateTruckPosition } from './map
 import { instantFinishCoinCost } from './trip-cost.js';
 import { ferryQuote } from './ferry.js';
 import { trackDelivery, trackNegotiation } from './career.js';
+import { recordCoinDelta } from './anti-cheat.js';
 
 /* Demandes de fret reçues par mail : quelques offres par camion. */
 export const REQUEST_CAP = 120;
@@ -1498,6 +1499,7 @@ export function finishMissionInstantly(missionId) {
   if (!truck) return false;
 
   S.coins = coins - cost;
+  recordCoinDelta(-cost, 'Trajet terminé immédiatement');
   mission.stop = null;
   mission.routeKm = mission.route.distanceKm;
   mission.distanceDrivenKm = Math.max(
@@ -1558,6 +1560,7 @@ export function completeMission(missionId = null, showSummary = true) {
   S.totals.km += offer.distanceKm;
   S.coins = (Number(S.coins) || 0) + 1;
   S.coinsEarned = (Number(S.coinsEarned) || 0) + 1;
+  recordCoinDelta(1, 'Livraison terminée');
 
   truck.city = offer.toName;
   truck.odoKm = (Number(truck.odoKm) || 0) + actualKm;

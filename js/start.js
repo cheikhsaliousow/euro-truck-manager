@@ -23,6 +23,7 @@ import { ensureRequests } from './missions.js';
 import { NATIONAL_ZONE, normalizeCompanyNetwork } from './network.js';
 import { createMarket } from './market.js';
 import { normalizeClients } from './clients.js';
+import { initEconomyWatch } from './anti-cheat.js';
 import { applyShipperRoster, generateShipperRoster } from './shippers.js';
 import { ensureSites } from './sites.js';
 
@@ -130,7 +131,7 @@ export function renderStartSlots() {
   const container = document.getElementById('start-slots');
   if (!container) return;
   const slots = listSaveSlots();
-  container.innerHTML = slots.map(({ slot, data, empty }) => {
+  container.innerHTML = slots.map(({ slot, data, empty, tampered }) => {
     if (empty) {
       return `
         <div class="start-subpanel rounded-2xl p-4 flex flex-col shrink-0 w-[240px] aspect-square sm:w-auto">
@@ -156,7 +157,7 @@ export function renderStartSlots() {
         <div class="flex items-start justify-between gap-2">
           <p class="text-[9px] font-bold uppercase tracking-[.12em] text-slate-900 whitespace-nowrap">Partie ${slot}</p>
           <div class="flex items-center gap-1.5">
-            <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700">Partie enregistrée</span>
+            <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full ${tampered ? 'bg-rose-50 text-rose-700' : 'bg-emerald-50 text-emerald-700'}">${tampered ? 'Sauvegarde suspecte' : 'Partie enregistrée'}</span>
             <button type="button" data-action="start-delete-slot" data-slot="${slot}" class="w-6 h-6 rounded-md border border-rose-100 bg-white text-rose-500 hover:bg-rose-50 transition grid place-items-center" aria-label="Supprimer la partie ${slot}">
               <i data-lucide="trash-2" class="w-3 h-3"></i>
             </button>
@@ -473,6 +474,7 @@ function createCompany() {
   S.driverPayrollAt = 0;
   ensureCandidateFlow(true);
   ensureRequests();
+  initEconomyWatch();
   S.mailFolder = 'demandes';
   S.mailCountry = null;
   S.mailCategory = 'all';
@@ -481,6 +483,8 @@ function createCompany() {
   S.objectivesClaimed = {};
   S.deliveredCities = [];
   S.career = null;
+  S.coinLedger = [];
+  S.security = { anomalies: 0, lastAt: 0, lastReason: '', recoveredFromBackup: false };
   S.mailSelectedId = null;
 
   saveGame(target);

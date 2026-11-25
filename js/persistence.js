@@ -10,7 +10,9 @@ import { PERMIT_CLASS_BY_FAMILY } from './data.js';
 import { offlineMinutes, formatGameTime } from './clock.js';
 import { ensureRequests } from './missions.js';
 import { simulateOffline } from './offline.js';
-import { toast } from './feedback.js';
+import { toast, notify } from './feedback.js';
+import { signSnapshot, verifySnapshot } from './save-integrity.js';
+import { initEconomyWatch, sanitizeEconomy, watchEconomy } from './anti-cheat.js';
 import {
   classLevel, derivePermit, driverPermit, ensureCandidateFlow, requiredPermit, DRIVER_CONTRACT_DAYS
 } from './drivers.js';
@@ -23,8 +25,66 @@ import { formatCoins, formatDuration, formatMoney, formatSignedMoney } from './u
 
 const SAVE_PREFIX = 'etm.save.v1.slot';
 const LEGACY_SAVE_KEY = 'etm.save.v1';
+const SECURITY_KEY = 'etm.security.v1';
 const SAVE_VERSION = 1;
 export const SAVE_SLOTS = 3;
+
+function securityEnabled() {
+  try {
+    return localStorage.getItem(SECURITY_KEY) === '1';
+  } catch (error) {
+    return false;
+  }
+}
+
+function enableSecurity() {
+  try { localStorage.setItem(SECURITY_KEY, '1'); } catch (error) { /* ignore */ }
+}
+
+function verifyProtected(data) {
+  const check = verifySnapshot(data);
+  if (check.legacy && securityEnabled()) {
+    return { ok: false, legacy: false, reason: 'Signature de sauvegarde absente.' };
+  }
+  return check;
+}
+
+/* Active la protection et signe une seule fois les anciennes parties.
+   Une sauvegarde non signée après cette migration est considérée comme
+   modifiée. */
+function ensureSaveProtection() {
+  let enabled = securityEnabled();
+  if (enabled) return true;
+  let anySecure = false;
+  const existing = [];
+  for (let slot = 1; slot <= SAVE_SLOTS; slot += 1) {
+    let data = null;
+    try {
+      const raw = localStorage.getItem(saveSlotKey(slot));
+      data = raw ? JSON.parse(raw) : null;
+    } catch (error) {
+      data = null;
+    }
+    if (data && data.secure) anySecure = true;
+    if (data) existing.push({ slot, data });
+  }
+  if (anySecure && !enabled) {
+    enabled = true;
+    enableSecurity();
+  }
+  if (!enabled && !anySecure) {
+    existing.forEach(({ slot, data }) => {
+      const check = verifySnapshot(data);
+      if (!check.ok) return;
+      try {
+        localStorage.setItem(saveSlotKey(slot), JSON.stringify(signSnapshot(data)));
+      } catch (error) { /* stockage plein */ }
+    });
+    enabled = true;
+    enableSecurity();
+  }
+  return enabled;
+}
 
 export function normalizeSaveSlot(value) {
   const n = Math.round(Number(value));
@@ -33,6 +93,19 @@ export function normalizeSaveSlot(value) {
 
 export function saveSlotKey(slot) {
   return `${SAVE_PREFIX}${normalizeSaveSlot(slot)}`;
+}
+
+function backupSlotKey(slot) {
+  return `${saveSlotKey(slot)}.bak`;
+}
+
+function readBackupGame(slot) {
+  try {
+    const raw = localStorage.getItem(backupSlotKey(slot));
+    return raw ? JSON.parse(raw) : null;
+  } catch (error) {
+    return null;
+  }
 }
 
 export function readSavedGame(slot) {
@@ -57,16 +130,21 @@ function migrateLegacySave() {
 
 export function listSaveSlots() {
   migrateLegacySave();
+  ensureSaveProtection();
   return Array.from({ length: SAVE_SLOTS }, (_, index) => {
     const slot = index + 1;
     const data = readSavedGame(slot);
     const valid = !!(data && data.company);
-    return { slot, data: valid ? data : null, empty: !valid };
+    const check = data ? verifyProtected(data) : { ok: false };
+    return { slot, data: valid ? data : null, empty: !valid, tampered: valid && check.ok === false };
   });
 }
 
 export function deleteSavedGame(slot) {
-  try { localStorage.removeItem(saveSlotKey(slot)); } catch (error) { /* ignore */ }
+  try {
+    localStorage.removeItem(saveSlotKey(slot));
+    localStorage.removeItem(backupSlotKey(slot));
+  } catch (error) { /* ignore */ }
 }
 
 export function hasSave() {
@@ -106,6 +184,8 @@ function snapshot() {
     deliveredCities: S.deliveredCities,
     objectivesClaimed: S.objectivesClaimed,
     career: S.career,
+    coinLedger: S.coinLedger,
+    security: S.security,
     notifications: S.notifications,
     unread: S.unread,
     missionTab: S.missionTab,
@@ -127,9 +207,23 @@ function snapshot() {
 export function saveGame(slot = S.activeSaveSlot) {
   if (!S.started) return false;
   if (S.stressMode) return false;
+  /* Annule une éventuelle modification directe de la trésorerie ou des
+     pièces avant de signer la sauvegarde. */
+  watchEconomy({ silent: true });
+  ensureSaveProtection();
   const target = normalizeSaveSlot(slot);
   try {
-    localStorage.setItem(saveSlotKey(target), JSON.stringify(snapshot()));
+    const key = saveSlotKey(target);
+    const previousRaw = localStorage.getItem(key);
+    if (previousRaw) {
+      try {
+        const previous = JSON.parse(previousRaw);
+        if (verifyProtected(previous).ok) {
+          localStorage.setItem(backupSlotKey(target), previousRaw);
+        }
+      } catch (error) { /* ancienne sauvegarde illisible : on ne l'écrase pas */ }
+    }
+    localStorage.setItem(key, JSON.stringify(signSnapshot(snapshot())));
     S.activeSaveSlot = target;
     S.lastSaveMs = Date.now();
     S.lastRealMs = Date.now();
@@ -150,8 +244,24 @@ export function saveNow() {
 
 export function loadGame(slot = S.activeSaveSlot) {
   const target = normalizeSaveSlot(slot);
-  const saved = readSavedGame(target);
-  if (!saved || saved.version !== SAVE_VERSION || !saved.company) return false;
+  let saved = readSavedGame(target);
+  if (!saved) return false;
+  let recoveredFromBackup = false;
+  const integrity = verifyProtected(saved);
+  if (!integrity.ok) {
+    const backup = readBackupGame(target);
+    const backupIntegrity = backup ? verifyProtected(backup) : { ok: false };
+    if (backupIntegrity.ok) {
+      saved = backup;
+      recoveredFromBackup = true;
+    } else {
+      toast('Sauvegarde modifiée détectée : chargement bloqué.', {
+        icon: 'shield-alert', tone: 'red', ms: 6000
+      });
+      return false;
+    }
+  }
+  if (saved.version !== SAVE_VERSION || !saved.company) return false;
   S.activeSaveSlot = target;
 
   S.company = saved.company;
@@ -281,6 +391,10 @@ export function loadGame(slot = S.activeSaveSlot) {
   S.career = saved.career && typeof saved.career === 'object' && !Array.isArray(saved.career)
     ? { ...saved.career }
     : {};
+  S.coinLedger = Array.isArray(saved.coinLedger) ? saved.coinLedger : [];
+  S.security = saved.security && typeof saved.security === 'object' && !Array.isArray(saved.security)
+    ? { ...saved.security }
+    : { anomalies: 0, lastAt: 0, lastReason: '', recoveredFromBackup: false };
   S.notifications = Array.isArray(saved.notifications) ? saved.notifications : [];
   S.unread = Number(saved.unread) || 0;
   S.missionTab = saved.missionTab === 'history' ? 'history' : 'active';
@@ -408,6 +522,7 @@ export function loadGame(slot = S.activeSaveSlot) {
   }
 
   /* Rattrapage du temps écoulé depuis la dernière sauvegarde. */
+  sanitizeEconomy();
   const last = Number(saved.lastRealMs) || Date.now();
   const delta = Math.max(0, Date.now() - last);
   if (delta > 15000) {
@@ -443,6 +558,22 @@ export function loadGame(slot = S.activeSaveSlot) {
   S.lastSaveMs = Date.now();
 
   ensureRequests();
+  initEconomyWatch();
+  if (recoveredFromBackup) {
+    S.security = {
+      ...(S.security || {}),
+      recoveredFromBackup: true,
+      lastReason: 'Sauvegarde restaurée depuis la copie de secours.'
+    };
+    notify(
+      'Sauvegarde restaurée',
+      'La sauvegarde principale avait été modifiée. La dernière copie saine a été chargée.',
+      'finance'
+    );
+    toast('Sauvegarde restaurée depuis la copie de secours.', {
+      icon: 'shield-check', tone: 'green', ms: 5000
+    });
+  }
 
   return true;
 }

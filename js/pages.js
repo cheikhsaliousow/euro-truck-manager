@@ -1829,9 +1829,13 @@ export function renderSettingsPage() {
   if (saveState) saveState.textContent = S.lastSaveMs ? 'Sauvegardée' : 'Aucune sauvegarde';
   const saveLast = document.getElementById('save-last');
   if (saveLast) {
+    const security = S.security || {};
+    const protection = Number(security.anomalies) > 0
+      ? `Protection : ${security.anomalies} anomalie${security.anomalies > 1 ? 's' : ''} annulée${security.anomalies > 1 ? 's' : ''}`
+      : 'Protection anti-triche active';
     saveLast.textContent = S.lastSaveMs
-      ? `Dernière sauvegarde : ${new Date(S.lastSaveMs).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}`
-      : 'Aucune sauvegarde pour le moment';
+      ? `Dernière sauvegarde : ${new Date(S.lastSaveMs).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })} · ${protection}`
+      : `Aucune sauvegarde pour le moment · ${protection}`;
   }
   const saveSlot = document.getElementById('save-slot');
   if (saveSlot) saveSlot.textContent = `Emplacement : Partie ${S.activeSaveSlot || 1}`;

@@ -322,6 +322,14 @@ compte.
   anciennes sauvegardes : `node --test tests/network.test.mjs`.
 - **Sauvegarde locale** automatique toutes les 10 s, avec rattrapage du temps
   écoulé hors ligne (plafonné à 7 jours).
+- **Protection anti-triche locale** : chaque sauvegarde est **signée** et une
+  **copie de secours** est conservée. Une sauvegarde modifiée à la main est
+  refusée ou restaurée depuis la copie saine. En cours de partie, un **chien de
+  garde** vérifie chaque variation de trésorerie et de pièces ; une valeur
+  injectée directement est annulée et signalée. Les joueurs honnêtes ne voient
+  aucune différence. Cette protection bloque les modifications occasionnelles
+  du stockage local ; une sécurité totalement inviolable nécessiterait un
+  serveur de validation.
 - **Progression hors ligne** : quand le joueur ferme le jeu, les camions
   continuent leurs missions. Les arrivées, livraisons, pleins, arrêts,
   convoyages, révisions et systèmes quotidiens sont simulés par tranches de
@@ -418,6 +426,8 @@ js/
   pages.js            Mail, Banque, Statistiques, Objectifs, Compte,
                       Classement, Réseau, Guide, Paramètres
   persistence.js      sauvegarde / chargement / rattrapage
+  save-integrity.js   signature et vérification des sauvegardes
+  anti-cheat.js       chien de garde trésorerie, pièces et bornes
   offline.js          progression des camions pendant l'absence
   start.js            création de l'entreprise (3 étapes, sans véhicule offert)
   ui.js               rendu des écrans et navigation

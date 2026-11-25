@@ -17,6 +17,7 @@ import { citiesOf } from './continents.js';
 import { haversine } from './routing.js';
 import { fuelIndex } from './market.js';
 import { coinPriceOf, coinSaleValue } from './coin-prices.js';
+import { recordCoinDelta } from './anti-cheat.js';
 import { ensureSites, hasGarageIn, siteById, stationFuelPrice } from './sites.js';
 
 export function nextPlate() {
@@ -77,6 +78,7 @@ export function buyVehicle(modelId) {
   const vehicle = createVehicle(spec, city);
   if (coinPrice) {
     S.coins = (Number(S.coins) || 0) - coinPrice;
+    recordCoinDelta(-coinPrice, `Achat ${spec.brand} ${spec.model}`);
     vehicle.paidWith = 'coins';
     vehicle.coinPrice = coinPrice;
   } else {
@@ -604,6 +606,7 @@ export function sellVehicle(id) {
   const wasActive = S.activeVehicleId === id;
   if (paidInCoins) {
     S.coins = (Number(S.coins) || 0) + value;
+    recordCoinDelta(value, `Vente ${vehicle.brand} ${vehicle.model}`);
   } else {
     addTransaction(`Vente · ${vehicle.brand} ${vehicle.model}`, value, { icon: 'banknote' });
   }
@@ -657,6 +660,7 @@ export function sellTrailer(id) {
   const wasActive = S.activeTrailerId === id;
   if (paidInCoins) {
     S.coins = (Number(S.coins) || 0) + value;
+    recordCoinDelta(value, `Vente ${trailer.brand} ${trailer.model}`);
   } else {
     addTransaction(`Vente · ${trailer.brand} ${trailer.model}`, value, { icon: 'banknote' });
   }

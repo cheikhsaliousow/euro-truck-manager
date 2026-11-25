@@ -39,6 +39,7 @@ import {
 import { addTransaction, grantShopCash } from './finance.js';
 import { coinPriceOf, coinSaleValue, isCoinVehicle } from './coin-prices.js';
 import { ADS_PER_DAY, AD_SECONDS, adProgress, claimAdReward } from './ad-rewards.js';
+import { recordCoinDelta } from './anti-cheat.js';
 import { hasGarageIn } from './sites.js';
 
 import { productImage, preloadProductImages } from './product-images.js';
@@ -1851,6 +1852,7 @@ function buyShopOffer(kind, id) {
   }
   if (offer.coins) {
     S.coins = (Number(S.coins) || 0) + offer.coins;
+    recordCoinDelta(offer.coins, `Boutique · ${offer.label}`);
   }
   if (packs.length) {
     const city = (S.company && S.company.homeCity) || 'Lille';
@@ -1963,6 +1965,7 @@ function claimAd() {
   S.coins = (Number(S.coins) || 0) + result.reward;
   S.coinsEarned = (Number(S.coinsEarned) || 0) + result.reward;
   S.adCoinsEarned = (Number(S.adCoinsEarned) || 0) + result.reward;
+  recordCoinDelta(result.reward, 'Récompense publicitaire');
   notify(
     'Récompense pub',
     `+${formatCoins(result.reward)} · ${result.watched}/${ADS_PER_DAY} publicités aujourd’hui.`,

@@ -72,6 +72,8 @@ export const S = {
   objectivesClaimed: {},
   deliveredCities: [],
   career: null,
+  coinLedger: [],
+  security: { anomalies: 0, lastAt: 0, lastReason: '', recoveredFromBackup: false },
   mailSearch: '',
   mailSelectedId: null,
   mailCandidateId: null,

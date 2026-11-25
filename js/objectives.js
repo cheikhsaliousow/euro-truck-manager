@@ -11,6 +11,7 @@ import { formatKm, formatMoney, formatCoins, clamp } from './utils.js';
 import { grantBonusCash } from './finance.js';
 import { notify, toast } from './feedback.js';
 import { careerState } from './career.js';
+import { recordCoinDelta } from './anti-cheat.js';
 
 function deliveredCities() {
   const names = new Set(Array.isArray(S.deliveredCities) ? S.deliveredCities : []);
@@ -247,6 +248,7 @@ export function claimObjective(id) {
   if (coins > 0) {
     S.coins = (Number(S.coins) || 0) + coins;
     S.coinsEarned = (Number(S.coinsEarned) || 0) + coins;
+    recordCoinDelta(coins, `Objectif · ${item.label}`);
   }
   const parts = [];
   if (money > 0) parts.push(formatMoney(money));
@@ -272,6 +274,7 @@ export function claimAllObjectives() {
   if (coins > 0) {
     S.coins = (Number(S.coins) || 0) + coins;
     S.coinsEarned = (Number(S.coinsEarned) || 0) + coins;
+    recordCoinDelta(coins, `Objectifs · ${items.length} récompenses`);
   }
   const parts = [];
   if (money > 0) parts.push(formatMoney(money));
