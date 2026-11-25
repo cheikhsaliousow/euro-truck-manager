@@ -173,7 +173,8 @@ python -m http.server 8080
   dépensez des **pièces** pour arriver immédiatement. Coût : **1 pièce par
   tranche de 25 km restants**, minimum 1, maximum 100 par trajet. Les frais de
   carburant, péages et chauffeur restent facturés, et la livraison rapporte
-  toujours 1 pièce.
+  toujours 1 pièce. Sur la carte, cliquez sur un camion en mission : son popup
+  propose directement **« Terminer le voyage · X pièces »**.
 - **Économie** : prix du fret, carburant, péages, ferry, chauffeur, pénalité de retard.
 - **Marché vivant** (sans menu dédié, intégré aux contrats) : indice carburant
   qui évolue chaque jour, demande par pays, événements (récolte, boom

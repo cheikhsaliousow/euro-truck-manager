@@ -1398,6 +1398,8 @@ body[data-background="mail"] #appBackground::after {
 }
 .site-action:hover { background: #f8fafc; border-color: #cbd5e1; }
 .site-action--local { background: #f0fdf4; border-color: #bbf7d0; }
+.site-action--coin { background: #fffbeb; border-color: #fde68a; }
+.site-action:disabled { opacity: .58; cursor: not-allowed; }
 .site-action__cta {
   flex: none;
   font-size: 8px;
@@ -1408,6 +1410,19 @@ body[data-background="mail"] #appBackground::after {
   color: #ffffff;
 }
 .site-action--local .site-action__cta { background: #047857; }
+.site-action--coin .site-action__cta { background: #b45309; }
+.truck-instant-icon {
+  width: 24px;
+  height: 24px;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  flex: none;
+  color: #b45309;
+  background: #fef3c7;
+  border: 1px solid #fde68a;
+}
+.truck-instant-icon svg { width: 14px; height: 14px; }
 
 /* Arrêts en cours de mission */
 .site-marker-inline {

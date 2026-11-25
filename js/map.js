@@ -13,6 +13,7 @@ import { createCachedTileLayer, prefetchTilesAround, preloadRegionTiles } from '
 import { createVectorMapLayer, createVectorBackgroundLayer } from './map-vector.js';
 import { ensureSites, siteById, stationFuelPrice } from './sites.js';
 import { stopPlanForSite } from './mission-stops.js';
+import { instantFinishCoinCost } from './trip-cost.js';
 import { escapeHtml as esc } from './utils.js';
 
 const TILE_URL = 'https://tile.openstreetmap.de/{z}/{x}/{y}.png';
@@ -68,6 +69,12 @@ const TRAILER_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" 
   <path d="M18 10h3v5h-3"/>
   <circle cx="7" cy="17" r="1.6"/>
   <circle cx="16" cy="17" r="1.6"/>
+</svg>`;
+
+const COIN_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <circle cx="12" cy="12" r="9"/>
+  <path d="M12 7v10"/>
+  <path d="M9.5 9.5h4a1.5 1.5 0 0 1 0 3h-3a1.5 1.5 0 0 0 0 3h4"/>
 </svg>`;
 
 function cityTier(city) {
@@ -740,6 +747,15 @@ function truckPopup(truck) {
     ? (S.drivers || []).find(item => item.id === mission.driverId)
     : null;
   const canSendToGarage = !mission && !truck.transfer && truck.status !== 'maintenance';
+  const canInstant = !!mission && ['loading', 'driving'].includes(mission.phase);
+  const remainingKm = canInstant
+    ? Math.max(1, Math.round(
+      (Number(mission.route && mission.route.distanceKm) || 0) - (Number(mission.routeKm) || 0)
+    ))
+    : 0;
+  const instantCost = canInstant ? instantFinishCoinCost(remainingKm) : 0;
+  const coinBalance = Number(S.coins) || 0;
+  const canPay = coinBalance >= instantCost;
   return `
     <div class="city-popup">
       <div class="city-popup__name">${truck.brand} ${truck.model}</div>
@@ -754,6 +770,15 @@ function truckPopup(truck) {
         <div class="city-popup__row"><span>Progression</span><b>${Math.round(missionRatio(mission) * 100)} %</b></div>
         <div class="city-popup__row"><span>Arrivée estimée</span><b>${formatGameDateTime(mission.arriveAt)}</b></div>
       ` : `<div class="city-popup__row"><span>Statut</span><b>${truck.status === 'maintenance' ? 'À l’atelier' : 'Disponible'}</b></div>`}
+      ${canInstant ? `
+        <button type="button" class="site-action site-action--coin mt-2" data-action="mission-finish-instant" data-id="${mission.id}" ${canPay ? '' : 'disabled'}>
+          <span class="truck-instant-icon">${COIN_SVG}</span>
+          <span class="min-w-0 flex-1 text-left">
+            <b class="block text-[10px] font-semibold text-slate-900">Terminer le voyage</b>
+            <span class="block text-[8.5px] text-slate-500">${remainingKm.toLocaleString('fr-FR')} km · ${instantCost} pièce${instantCost > 1 ? 's' : ''}</span>
+          </span>
+          <span class="site-action__cta">${canPay ? 'Terminer' : `Manque ${instantCost - coinBalance}`}</span>
+        </button>` : ''}
       ${canSendToGarage ? `
         <button type="button" class="site-action site-action--local mt-2" data-action="truck-garage-open" data-truck="${truck.id}">
           <span class="site-marker-inline site-marker-inline--garage">${GARAGE_SVG}</span>

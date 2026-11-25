@@ -2141,14 +2141,16 @@ const ACTIONS = {
   'mission-finish-instant': (el) => {
     const mission = (S.missions || []).find(item => item.id === el.dataset.id);
     if (!mission) return;
+    if (S.map) S.map.closePopup();
     const cost = missionInstantFinishCost(mission);
+    const costLabel = cost > 1 ? 'pièces' : 'pièce';
     const remainingKm = Math.max(1, Math.round(
       (Number(mission.route && mission.route.distanceKm) || 0) - (Number(mission.routeKm) || 0)
     ));
     confirmAction({
       title: 'Terminer le trajet ?',
-      message: `Le camion arrivera immédiatement à ${mission.offer.toName}. Coût : ${cost} pièces pour ${remainingKm} km restants. La livraison rapporte 1 pièce.`,
-      confirmLabel: `Terminer · ${cost} pièces`,
+      message: `Le camion arrivera immédiatement à ${mission.offer.toName}. Coût : ${cost} ${costLabel} pour ${remainingKm} km restants. La livraison rapporte 1 pièce.`,
+      confirmLabel: `Terminer · ${cost} ${costLabel}`,
       onConfirm: () => {
         if (finishMissionInstantly(mission.id)) {
           renderMissions();
