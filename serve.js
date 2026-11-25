@@ -3,6 +3,7 @@
 
 const http = require('http');
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 
 const ROOT = __dirname;
@@ -112,4 +113,11 @@ const server = http.createServer((req, res) => {
 
 server.listen(PORT, () => {
   console.log(`Euro Truck Manager : http://localhost:${PORT}`);
+  const addresses = Object.values(os.networkInterfaces())
+    .flat()
+    .filter(item => item && item.family === 'IPv4' && !item.internal)
+    .map(item => item.address);
+  addresses.forEach(address => {
+    console.log(`Téléphone / tablette : http://${address}:${PORT}`);
+  });
 });

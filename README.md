@@ -23,13 +23,20 @@ node serve.js
 python -m http.server 8080
 ```
 
+### Téléphone / tablette
+Le serveur affiche au démarrage une adresse du type
+**http://192.168.x.x:8080** : ouvrez-la sur le téléphone connecté au même
+réseau Wi-Fi. Le jeu se joue en **mode paysage** : tournez le téléphone.
+Les zones tactiles, les encoches et les barres de navigation sont prises en
+compte.
+
 ## Ce qui est jouable
 
 - **Europe uniquement** : 422 villes réparties dans 38 pays. La création suit
   le modèle d'Euro Coach : on choisit d'abord le **pays** (grille de drapeaux),
   puis la **ville de base** dans ce pays. La sélection reprend les cartes
-  compactes d'Euro Coach : indice de demande coloré, région, **demandes par
-  jour**, recherche et filtres **Toutes / Forte demande / Demande modérée**.
+  compactes d'Euro Coach : région, recherche et filtres
+  **Toutes / Forte demande / Demande modérée**.
   Les îles sans liaison routière (Corse, Malte, Chypre, Crète, Baléares,
   Canaries, Madère) sont exclues du réseau.
 - **Fonds photographiques** : bureau pour la création d'entreprise et les

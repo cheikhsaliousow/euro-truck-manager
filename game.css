@@ -1638,3 +1638,25 @@ body.map-view #networkMapShell {
     .studio-rule { animation: none; width: 78px; }
     .studio-name, .studio-role { animation: none; opacity: 1; transform: none; }
   }
+
+  /* ── Confort tactile mobile ── */
+  html { -webkit-text-size-adjust: 100%; }
+  * { -webkit-tap-highlight-color: transparent; }
+  button, a, input, select, textarea { touch-action: manipulation; }
+  body { overscroll-behavior-y: none; }
+  @media (max-width: 767px) {
+    .fleet-tabs {
+      width: 100%;
+      max-width: 100%;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .fleet-tabs::-webkit-scrollbar { display: none; }
+    .fleet-tabs .fleet-tab {
+      flex: none;
+      white-space: nowrap;
+      padding-left: 10px;
+      padding-right: 10px;
+      font-size: 10px;
+    }
+  }
