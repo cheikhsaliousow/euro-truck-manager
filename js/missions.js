@@ -247,8 +247,13 @@ function buildOffer(from, destination, index, truck, driver = null, trailer = nu
           : family === 'betaillere' ? 320
             : family === 'citerne' ? 350
               : family === 'fourgon' ? 230 : 150;
-  const basePrice = Math.max(minimum, Math.round(rawPrice / 10) * 10);
-
+  /* La traversée est refacturée au client : une mission courte avec ferry
+     ne doit pas devenir déficitaire. */
+  const ferrySurcharge = ferry ? ferry.cost : 0;
+  const basePrice = Math.max(
+    minimum + ferrySurcharge,
+    Math.round((rawPrice + ferrySurcharge) / 10) * 10
+  );
   const travelMin = (distanceKm / spec.speedKmh) * 60;
   const urgent = cargo.id === 'express';
   const buffer = urgent ? 30 + Math.random() * 60 : 90 + Math.random() * 180;
@@ -269,7 +274,7 @@ function buildOffer(from, destination, index, truck, driver = null, trailer = nu
   const shipperName = shipper ? shipper.name : 'Client';
   const shipperSector = shipper ? sectorOf(shipper) : '';
   const fidelity = S.company ? clientFidelity(S.company, shipperName) : 0;
-  const price = Math.max(minimum, Math.round((basePrice * (1 + fidelity)) / 10) * 10);
+  const price = Math.max(minimum + ferrySurcharge, Math.round((basePrice * (1 + fidelity)) / 10) * 10);
   const companyName = (S.company && S.company.name) || 'notre entreprise';
   const weightLabel = weightKg >= 1000
     ? `${(weightKg / 1000).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} t`
@@ -1197,7 +1202,7 @@ export async function acceptOffer(offerId) {
   S.missionTab = 'active';
   S.routeFocused = false;
   truck.status = 'loading';
-  if (driver) driver.status = 'driving';
+  if (driver) driver.status = 'assigned';
   const trailer = (S.trailers || []).find(item => item.id === mission.trailerId);
   if (trailer) trailer.status = 'loading';
 

@@ -748,12 +748,12 @@ function truckPopup(truck) {
     : null;
   const canSendToGarage = !mission && !truck.transfer && truck.status !== 'maintenance';
   const canInstant = !!mission && ['loading', 'driving'].includes(mission.phase);
-  const remainingKm = canInstant
-    ? Math.max(1, Math.round(
-      (Number(mission.route && mission.route.distanceKm) || 0) - (Number(mission.routeKm) || 0)
-    ))
+  const remainingDistance = canInstant
+    ? Math.max(1,
+      (Number(mission.route && mission.route.distanceKm) || 0) - (Number(mission.routeKm) || 0))
     : 0;
-  const instantCost = canInstant ? instantFinishCoinCost(remainingKm) : 0;
+  const remainingKm = Math.max(1, Math.round(remainingDistance));
+  const instantCost = canInstant ? instantFinishCoinCost(remainingDistance) : 0;
   const coinBalance = Number(S.coins) || 0;
   const canPay = coinBalance >= instantCost;
   return `

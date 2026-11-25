@@ -4,7 +4,7 @@
    Toutes les entreprises du jeu sont fictives.
    ============================================================ */
 
-export const BASE_MONEY = 500000;
+export const BASE_MONEY = 150000;
 
 /* ── Marques ── */
 export const BRANDS = {
