@@ -704,13 +704,24 @@ export function refreshTruckMarker() {
   syncHangarMarker();
 }
 
+function truckClusterIcon(count, moving, active) {
+  return L.divIcon({
+    className: 'truck-cluster-wrap',
+    html: `<div class="truck-marker truck-cluster ${moving ? 'truck-marker--moving' : 'truck-marker--idle'}${active ? ' truck-cluster--active' : ''}" title="${count} camion${count > 1 ? 's' : ''}">
+      <span class="truck-marker__disc">${TRUCK_SVG}</span>
+    </div>`,
+    iconSize: [38, 38],
+    iconAnchor: [19, 19],
+    popupAnchor: [0, -19]
+  });
+}
+
 function renderTruckClusters() {
   if (!S.map) return;
   if (!S.truckClusterLayer) S.truckClusterLayer = L.layerGroup().addTo(S.map);
-  if (!S.truckRenderer) S.truckRenderer = L.canvas({ padding: 0.5 });
   S.truckClusterLayer.clearLayers();
   const zoom = S.map.getZoom();
-  const cell = 52;
+  const cell = 70;
   const groups = new Map();
   for (const truck of S.fleet || []) {
     if (isAtHomeBase(truck)) continue;
@@ -730,22 +741,20 @@ function renderTruckClusters() {
       L.point(group.point[0] / group.count, group.point[1] / group.count),
       zoom
     );
-    const radius = group.count > 1
-      ? Math.min(20, 7 + Math.sqrt(group.count) * 2.2)
-      : 5;
-    L.circleMarker(center, {
-      renderer: S.truckRenderer,
-      radius,
-      color: group.active ? '#f59e0b' : (group.moving ? '#1d4ed8' : '#64748b'),
-      weight: group.active ? 2 : 1,
-      fillColor: group.moving ? '#2563eb' : '#94a3b8',
-      fillOpacity: 0.9
-    })
-      .bindTooltip(
-        group.count > 1 ? `${group.count} camions` : '1 camion',
-        { direction: 'top', offset: [0, -12], className: 'truck-marker-tooltip', opacity: 1 }
-      )
-      .addTo(S.truckClusterLayer);
+    const marker = L.marker(center, {
+      icon: truckClusterIcon(group.count, group.moving, group.active),
+      zIndexOffset: group.active ? 2200 : 1800,
+      riseOnHover: true
+    }).addTo(S.truckClusterLayer);
+    marker.bindTooltip(
+      group.count > 1 ? `${group.count} camions` : '1 camion',
+      { direction: 'top', offset: [0, -22], className: 'truck-marker-tooltip', opacity: 1 }
+    );
+    if (group.count > 1) {
+      marker.on('click', () => {
+        S.map.setView(center, Math.min(7, S.map.getZoom() + 1));
+      });
+    }
   }
 }
 
