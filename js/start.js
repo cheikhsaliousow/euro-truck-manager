@@ -475,6 +475,7 @@ function createCompany() {
   ensureRequests();
   S.mailFolder = 'demandes';
   S.mailCountry = null;
+  S.mailCategory = 'all';
   S.mailSelectedId = null;
 
   saveGame(target);

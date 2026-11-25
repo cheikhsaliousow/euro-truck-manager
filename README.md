@@ -98,22 +98,23 @@ compte.
   Chaque véhicule possède une **photo réelle** dans
   `assets/vehicles/`, optimisée en WebP 1280×853 (66 photos, ~6 Mo au total)
   et préchargée à la demande (véhicule affiché et voisins).
-- **Demandes de fret par mail** : les clients écrivent directement à
-  l'entreprise dans **Mail → Demandes de fret** (« Bonjour Transit Company,
-  nous souhaitons expédier 300 kg de bananes de Paris à Madrid… ») avec le
-  poids, le trajet, l'échéance et le **prix proposé**. **8 offres par camion**
-  sont disponibles en permanence, dont un **retour vers un dépôt**. Elles
-  **expirent après 8 à 14 minutes de jeu** et sont complétées en continu. Le
-  joueur compare les mails lui-même, puis **accepte** (la mission démarre) ou
-  **refuse** (le mail est remplacé). Sans camion, les demandes arrivent mais
-  l'acceptation est bloquée. Les offres sont adaptées à la charge, au volume et aux marchandises
+- **Marché du fret** : plateforme unique dans **Mail → Marché du fret**.
+  Toutes les offres de tous les camions sont visibles ensemble ; le joueur
+  filtre par **pays** ou par **type de produit** (général, frais, fragile,
+  ADR, animaux, express, hors gabarit…). Chaque ligne indique le **type de
+  camion requis** et le camion concerné ; un clic ouvre le **message du client**
+  avec le poids, le trajet, l'échéance et le **prix proposé**. **8 offres par
+  camion** sont disponibles en permanence, dont un **retour vers un dépôt**.
+  Elles **expirent après 8 à 14 minutes de jeu** et sont complétées en continu.
+  Le joueur **accepte** (la mission démarre) ou **refuse** (l'offre est
+  remplacée). Sans camion, les offres arrivent mais l'acceptation est bloquée.
+  Les offres sont adaptées à la charge, au volume et aux marchandises
   autorisées du véhicule ; **197 produits** répartis en 6 catégories, chacun
   avec sa vignette, son poids, son volume, son prix, son délai et sa pénalité.
-  Les citernes ne reçoivent que des produits liquides. Chaque demande affiche
-  l'**icône réelle du produit** dès la liste et dans la fiche détaillée. La
-  fiche affiche aussi le **revenu net sur une ligne discrète** : montant, marge
-  et détail des coûts au survol.
-  Le **Mail** ne contient que les échanges utiles : **Demandes de fret**,
+  Les citernes ne reçoivent que des produits liquides. Chaque offre affiche
+  l'**icône réelle du produit**. La fiche affiche aussi le **revenu net sur une
+  ligne discrète** : montant, marge et détail des coûts au survol.
+  Le **Mail** ne contient que les échanges utiles : **Marché du fret**,
   **Candidatures** et **Chauffeurs**, groupés en Clients / Équipe. Les
   événements de partie (achats, prêts, livraisons) restent dans la cloche de
   **notifications** et n'encombrent plus la messagerie.

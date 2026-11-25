@@ -7,7 +7,7 @@
 
 import { S } from './store.js';
 import { citiesOf } from './continents.js';
-import { ECONOMY, photoOf, countryName } from './data.js';
+import { ECONOMY, CARGO_TYPES, photoOf, countryName } from './data.js';
 import {
   formatGameDate, formatGameDateCompact, formatGameDateTime, formatGameTime, MINUTES_PER_DAY
 } from './clock.js';
@@ -65,7 +65,7 @@ function dayLabel(minutes) {
    contrats de fret, candidatures et chauffeurs. Les événements de partie
    restent dans la cloche de notifications, pas ici. */
 const MAIL_FOLDERS = [
-  { id: 'demandes', label: 'Demandes de fret', icon: 'mail-open', group: 'Clients' },
+  { id: 'demandes', label: 'Marché du fret', icon: 'store', group: 'Clients' },
   { id: 'applicants', label: 'Candidatures', icon: 'user-plus', group: 'Équipe' },
   { id: 'drivers', label: 'Chauffeurs', icon: 'users', group: 'Équipe' }
 ];
@@ -222,7 +222,7 @@ function requestRow(offer) {
             <span class="text-[8px] text-slate-500 shrink-0">${formatGameTime(offer.receivedAt || S.gameMinutes)}</span>
           </span>
           <span class="block text-[10px] text-slate-600 truncate mt-0.5 inline-flex items-center gap-1">${cityFlag(offer.fromName)}<span class="truncate">${esc(offer.fromName)}</span><span class="text-slate-400">→</span>${cityFlag(offer.toName)}<span class="truncate">${esc(offer.toName)}</span></span>
-          <span class="block text-[8px] text-sky-700 font-semibold truncate mt-0.5">${icon('truck', 'w-3 h-3 inline-block mr-0.5')} ${esc(truckInfo.label)} · ${esc(truckInfo.driverName)}</span>
+          <span class="block text-[8px] text-sky-700 font-semibold truncate mt-0.5">${icon('truck', 'w-3 h-3 inline-block mr-0.5')} Requis : ${esc(offer.vehicleNeeds || offer.cargoNeeds || 'Véhicule adapté')} · ${esc(truckInfo.label)} · ${esc(truckInfo.driverName)}</span>
           <span class="flex items-center gap-1.5 mt-1 min-w-0">
             ${unread ? '<span class="mail-unread-dot"></span>' : ''}
             ${offer.returnLoad ? '<span class="chip chip--blue chip--date shrink-0">Retour dépôt</span>' : ''}
@@ -276,10 +276,15 @@ function renderRequestCountries(requests) {
     S.mailCountry = null;
     return;
   }
-  if (!S.mailCountry || !groups.some(group => group.code === S.mailCountry)) {
-    S.mailCountry = groups[0].code;
+  if (S.mailCountry && !groups.some(group => group.code === S.mailCountry)) {
+    S.mailCountry = null;
   }
   host.innerHTML = `<div class="mail-country-list">
+    <button type="button" class="mail-country ${!S.mailCountry ? 'is-active' : ''}" data-action="mail-country" data-country="">
+      ${icon('globe-2', 'w-3 h-3')}
+      <span class="truncate">Tous les pays</span>
+      <b>${requests.length}</b>
+    </button>
     ${groups.map(group => `
       <button type="button" class="mail-country ${S.mailCountry === group.code ? 'is-active' : ''}" data-action="mail-country" data-country="${group.code}">
         ${countryFlagSVG(group.code, 11)}
@@ -287,23 +292,51 @@ function renderRequestCountries(requests) {
         <b>${group.offers}</b>
         <small>${group.trucks.size} camion${group.trucks.size > 1 ? 's' : ''}</small>
       </button>`).join('')}
+  </div>
+  <div class="mail-country-list mail-category-list">
+    ${categoryFilters(requests)}
   </div>`;
+}
+
+function categoryFilters(requests) {
+  const category = S.mailCategory && CARGO_TYPES.some(type => type.id === S.mailCategory)
+    ? S.mailCategory
+    : 'all';
+  S.mailCategory = category;
+  const countFor = id => (requests || []).filter(offer => id === 'all' || offer.cargoId === id).length;
+  return [
+    { id: 'all', label: 'Tous produits', count: requests.length },
+    ...CARGO_TYPES.map(type => ({
+      id: type.id,
+      label: type.label,
+      count: countFor(type.id)
+    }))
+  ].map(item => `
+    <button type="button" class="mail-country mail-category ${category === item.id ? 'is-active' : ''}" data-action="mail-category" data-category="${item.id}">
+      <span class="truncate">${esc(item.label)}</span>
+      <b>${item.count}</b>
+    </button>`).join('');
 }
 
 function renderRequestsPane() {
   const list = document.getElementById('mail-list');
   const all = (S.offers || []).slice().sort((a, b) => (Number(b.receivedAt) || 0) - (Number(a.receivedAt) || 0));
   renderRequestCountries(all);
-  const requests = S.mailCountry
-    ? all.filter(offer => offerCountryCode(offer) === S.mailCountry)
-    : all;
+  const category = S.mailCategory && CARGO_TYPES.some(type => type.id === S.mailCategory)
+    ? S.mailCategory
+    : 'all';
+  S.mailCategory = category;
+  const requests = all.filter(offer =>
+    (!S.mailCountry || offerCountryCode(offer) === S.mailCountry)
+    && (category === 'all' || offer.cargoId === category)
+  );
   if (!requests.some(offer => offer.id === S.mailRequestId)) S.mailRequestId = null;
   preloadProductImages(requests.slice(0, 20).map(offer => offer.productName));
-  setMailPaneHeading('Demandes de fret', requests.length, 'demande');
+  setMailPaneHeading('Marché du fret', requests.length, 'offre');
   if (list) {
     list.innerHTML = requests.length
       ? requests.map(requestRow).join('')
-      : `<div class="mail-empty">${icon('mail-open', 'w-6 h-6 mx-auto mb-2')}Aucune demande dans ce pays.<br>Les clients écrivent régulièrement.</div>`;
+      : `<div class="mail-empty">${icon('store', 'w-6 h-6 mx-auto mb-2')}Aucune offre ne correspond à ces filtres.<br>Les clients publient régulièrement de nouveaux contrats.</div>`;
   }
   renderRequestDetail();
   if (window.lucide) window.lucide.createIcons();
@@ -316,7 +349,7 @@ function renderRequestDetail() {
   const offer = (S.offers || []).find(item => item.id === S.mailRequestId);
   if (!offer) {
     if (app) app.classList.remove('mail-reading');
-    detail.innerHTML = `<div class="mail-empty">${icon('mail-open', 'w-6 h-6 mx-auto mb-2')}Sélectionnez une demande pour lire le message.</div>`;
+    detail.innerHTML = `<div class="mail-empty">${icon('store', 'w-6 h-6 mx-auto mb-2')}Sélectionnez une offre pour lire le message du client.</div>`;
     return;
   }
   if (app) app.classList.add('mail-reading');
@@ -331,7 +364,7 @@ function renderRequestDetail() {
   const roundsLeft = Math.max(0, MAX_NEGOTIATION_ROUNDS - (Number(offer.negotiationRounds) || 0));
   const chance = Math.round(negotiationChance(offer, 4) * 100);
   detail.innerHTML = `
-    ${mailBackBar('Demandes')}
+    ${mailBackBar('Marché')}
     <div class="p-4 sm:p-6">
       <div class="flex items-start gap-3">
         ${offerProductIcon(offer, 46, 13)}
@@ -352,6 +385,7 @@ function renderRequestDetail() {
         <span class="chip chip--green shrink-0">${formatMoney(offer.price)}</span>
       </div>
 
+      <p class="mail-message-label">${icon('message-square', 'w-3 h-3')} Message du client</p>
       <p class="mail-email-body">${esc(offer.message || '')}</p>
 
       <div class="offer-product-strip">

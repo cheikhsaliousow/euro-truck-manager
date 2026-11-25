@@ -2109,6 +2109,12 @@ const ACTIONS = {
     renderMail();
     renderIcons();
   },
+  'mail-category': (el) => {
+    S.mailCategory = el.dataset.category || 'all';
+    S.mailRequestId = null;
+    renderMail();
+    renderIcons();
+  },
   'request-map': (el) => {
     const offer = (S.offers || []).find(item => item.id === el.dataset.id);
     if (!offer) return;
