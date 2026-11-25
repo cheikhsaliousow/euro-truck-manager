@@ -259,7 +259,11 @@ function sitePopup(sites) {
 
 export function syncSiteLayers() {
   if (!S.map || !S.layers.sites) return;
-  if (!S.map.hasLayer(S.layers.sites)) S.layers.sites.addTo(S.map);
+  /* Les stations et garages sont nombreux : on ne les affiche qu'en zoom
+     rapproché pour garder une carte fluide au doigt. */
+  const show = S.map.getZoom() >= 7;
+  if (show && !S.map.hasLayer(S.layers.sites)) S.layers.sites.addTo(S.map);
+  if (!show && S.map.hasLayer(S.layers.sites)) S.map.removeLayer(S.layers.sites);
 }
 
 export function renderSiteMarkers() {
@@ -398,10 +402,15 @@ export function initMap() {
   const startCity = continent.cities.find(city => city.name === homeName)
     || { coords: [49.5, 8] };
 
+  const isTouchMap = document.documentElement.classList.contains('touch-device')
+    || (navigator.maxTouchPoints || 0) > 0;
+
   S.map = L.map(element, {
     zoomControl: false,
     scrollWheelZoom: true,
     preferCanvas: true,
+    zoomAnimation: !isTouchMap,
+    markerZoomAnimation: !isTouchMap,
     maxBounds: mapLimit,
     maxBoundsViscosity: 1.0,
     minZoom: 5,
@@ -426,16 +435,16 @@ export function initMap() {
   const addRasterLayers = () => {
     /* Fond grossier : évite les carrés blancs pendant les déplacements. */
     createCachedTileLayer(TILE_URL, {
-      minZoom: 4, maxZoom: MAX_ZOOM, maxNativeZoom: 4,
-      updateWhenIdle: false, updateWhenZooming: false,
-      keepBuffer: 2, fadeAnimation: false, opacity: 1, zIndex: 0
+      minZoom: 3, maxZoom: MAX_ZOOM, maxNativeZoom: isTouchMap ? 3 : 4,
+      updateWhenIdle: isTouchMap, updateWhenZooming: false,
+      keepBuffer: isTouchMap ? 1 : 2, fadeAnimation: false, opacity: 1, zIndex: 0
     }).addTo(S.map);
 
     const detail = createCachedTileLayer(TILE_URL, {
       maxZoom: MAX_ZOOM,
-      updateWhenIdle: false,
-      updateWhenZooming: true,
-      keepBuffer: 8,
+      updateWhenIdle: isTouchMap,
+      updateWhenZooming: !isTouchMap,
+      keepBuffer: isTouchMap ? 3 : 8,
       fadeAnimation: false,
       zIndex: 1,
       attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a>'
@@ -446,7 +455,13 @@ export function initMap() {
     let prefetchTimer = 0;
     S.map.on('moveend', () => {
       clearTimeout(prefetchTimer);
-      prefetchTimer = setTimeout(() => prefetchTilesAround(S.map, TILE_URL, { pad: 0.4, limit: 60 }), 700);
+      prefetchTimer = setTimeout(
+        () => prefetchTilesAround(S.map, TILE_URL, {
+          pad: isTouchMap ? 0.3 : 0.4,
+          limit: isTouchMap ? 24 : 60
+        }),
+        isTouchMap ? 1200 : 700
+      );
     });
   };
 
@@ -533,13 +548,13 @@ export function initMap() {
   const syncCityLayers = () => {
     const zoom = S.map.getZoom();
     const withMid = zoom >= 4.5;
-    const withSecondary = zoom >= 6.5;
+    const withSecondary = zoom >= 7;
 
     if (withMid && !S.map.hasLayer(S.layers.cities)) S.layers.cities.addTo(S.map);
     if (!withMid && S.map.hasLayer(S.layers.cities)) S.map.removeLayer(S.layers.cities);
     if (withSecondary && !S.map.hasLayer(S.layers.citiesSecondary)) S.layers.citiesSecondary.addTo(S.map);
     if (!withSecondary && S.map.hasLayer(S.layers.citiesSecondary)) S.map.removeLayer(S.layers.citiesSecondary);
-    if (S.layers.sites && !S.map.hasLayer(S.layers.sites)) S.layers.sites.addTo(S.map);
+    syncSiteLayers();
   };
   S.map.on('zoomend', syncCityLayers);
   syncCityLayers();
@@ -556,8 +571,10 @@ export function initMap() {
       S.map.setView(startCity.coords, 5.5, { animate: false });
     }
     if (!S.vectorLayer) {
-      prefetchTilesAround(S.map, TILE_URL, { pad: 0.4, limit: 50 });
-      preloadRegionTiles(S.map, TILE_URL, { bounds, minZoom: 3, maxZoom: 4, limit: 120 });
+      prefetchTilesAround(S.map, TILE_URL, { pad: 0.4, limit: isTouchMap ? 20 : 50 });
+      preloadRegionTiles(S.map, TILE_URL, {
+        bounds, minZoom: 3, maxZoom: 4, limit: isTouchMap ? 40 : 120
+      });
     }
   }, 250);
 
