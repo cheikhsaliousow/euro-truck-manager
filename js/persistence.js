@@ -355,8 +355,10 @@ export function loadGame(slot = S.activeSaveSlot) {
   const truckIds = new Set(S.fleet.map(vehicle => vehicle.id));
   S.offers = S.offers
     .filter(offer => validNames.has(offer.fromName) && validNames.has(offer.toName))
-    .map(offer => ({ ...offer, truckId: offer.truckId || (S.truck && S.truck.id) }))
-    .filter(offer => truckIds.has(offer.truckId));
+    .map(offer => offer.publicMarket
+      ? offer
+      : { ...offer, truckId: offer.truckId || (S.truck && S.truck.id) })
+    .filter(offer => offer.publicMarket || truckIds.has(offer.truckId));
   S.missions = S.missions.filter(mission =>
     mission && mission.offer && mission.truckId && truckIds.has(mission.truckId)
     && validNames.has(mission.offer.fromName) && validNames.has(mission.offer.toName)

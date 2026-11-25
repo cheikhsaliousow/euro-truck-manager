@@ -477,6 +477,7 @@ function createCompany() {
   S.mailCountry = null;
   S.mailCategory = 'all';
   S.mailTruckChoice = null;
+  S.publicMarketSeq = 0;
   S.mailSelectedId = null;
 
   saveGame(target);

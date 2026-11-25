@@ -68,6 +68,7 @@ export const S = {
   mailCountry: null,
   mailCategory: 'all',
   mailTruckChoice: null,
+  publicMarketSeq: 0,
   mailSearch: '',
   mailSelectedId: null,
   mailCandidateId: null,

@@ -33,6 +33,7 @@ import { ferryQuote } from './ferry.js';
 /* Demandes de fret reçues par mail : quelques offres par camion. */
 export const REQUEST_CAP = 120;
 export const OFFERS_PER_TRUCK = 8;
+export const PUBLIC_MARKET_TARGET = 12;
 const PRODUCTS_BY_NAME = new Map(PRODUCTS.map(product => [product.name, product]));
 const REQUEST_TTL_MIN = 8;
 const REQUEST_TTL_JITTER = 6;
@@ -178,12 +179,12 @@ function orderWeightBand(product, cargo) {
   })[cargo.id] || [200, 20000];
 }
 
-function buildOffer(from, destination, index, truck, driver = null, trailer = null) {
-  const spec = truck ? vehicleForTruck(truck) : null;
+function buildOffer(from, destination, index, truck, driver = null, trailer = null, options = {}) {
+  const spec = options.spec || (truck ? vehicleForTruck(truck) : null);
   if (!spec) return null;
-  const catalogue = PRODUCTS.filter(product => productFitsVehicle(product, spec));
-  if (!catalogue.length) return null;
-  const product = pick(catalogue);
+  const catalogue = options.product ? [] : PRODUCTS.filter(product => productFitsVehicle(product, spec));
+  if (!options.product && !catalogue.length) return null;
+  const product = options.product || pick(catalogue);
   if (!product) return null;
   const cargo = CARGO_TYPES.find(type => type.id === product.category) || CARGO_TYPES[0];
 
@@ -361,6 +362,92 @@ function buildOffer(from, destination, index, truck, driver = null, trailer = nu
     createdAt: S.gameMinutes,
     expired: false
   };
+}
+
+/* Profils de véhicules utilisés pour le marché ouvert. Ces offres ne
+   dépendent d'aucun camion : elles restent visibles même sans flotte. */
+function publicMarketProfiles() {
+  const base = { energy: 'diesel', combo: false, tankL: 400 };
+  return [
+    { ...base, id: 'marche-camionnette', family: 'camionnette', payloadKg: 800, volumeM3: 6, speedKmh: 100 },
+    { ...base, id: 'marche-fourgon', family: 'fourgon', payloadKg: 2000, volumeM3: 14, speedKmh: 90 },
+    {
+      ...base, id: 'marche-semi', family: 'tracteur',
+      trailerType: 'Semi-remorque tautliner', payloadKg: 24000, volumeM3: 80, speedKmh: 90
+    },
+    { ...base, id: 'marche-frigo', family: 'frigorifique', payloadKg: 18000, volumeM3: 60, speedKmh: 85 },
+    { ...base, id: 'marche-benne', family: 'benne', payloadKg: 20000, volumeM3: 30, speedKmh: 75 },
+    { ...base, id: 'marche-citerne', family: 'citerne', payloadKg: 26000, volumeM3: 26, speedKmh: 80 },
+    {
+      ...base, id: 'marche-betaillere', family: 'tracteur',
+      trailerType: 'Bétaillère classe A', payloadKg: 17500, volumeM3: 30, speedKmh: 90
+    }
+  ];
+}
+
+function buildPublicOffer() {
+  if (!S.company) return null;
+  const continent = S.company.continent || 'europe';
+  const from = cityByName(S.company.homeCity) || citiesOf(continent)[0];
+  if (!from) return null;
+  const profiles = publicMarketProfiles();
+  const seq = Math.max(0, Number(S.publicMarketSeq) || 0);
+  const profile = profiles[seq % profiles.length];
+  S.publicMarketSeq = seq + 1;
+  const catalogue = PRODUCTS.filter(product => productFitsVehicle(product, profile));
+  if (!catalogue.length) return null;
+  /* Priorité aux catégories encore absentes du marché ouvert, pour que
+     le joueur voie du frais, de l'ADR, des animaux, etc. sans camion. */
+  const present = new Set((S.offers || [])
+    .filter(offer => offer.publicMarket)
+    .map(offer => offer.cargoId));
+  const missing = CARGO_TYPES.map(type => type.id).filter(id => !present.has(id));
+  const preferred = missing.length
+    ? catalogue.filter(product => missing.includes(product.category))
+    : [];
+  const product = pick(preferred.length ? preferred : catalogue);
+  const used = new Set((S.offers || [])
+    .filter(offer => offer.publicMarket && offer.fromName === from.name)
+    .map(offer => offer.toName));
+  const destination = chooseDestination(from, profile, used);
+  if (!destination) return null;
+  const pseudoTruck = {
+    id: null, brand: '', model: '', plate: '', city: from.name, family: profile.family
+  };
+  const offer = buildOffer(
+    from, destination, (S.offers || []).length, pseudoTruck, null, null,
+    { spec: profile, product }
+  );
+  if (!offer) return null;
+  offer.publicMarket = true;
+  offer.truckId = null;
+  offer.truckLabel = 'Marché ouvert';
+  offer.truckPlate = '';
+  offer.truckCity = from.name;
+  offer.truckFamily = profile.family;
+  offer.driverId = null;
+  offer.driverName = '';
+  return offer;
+}
+
+/* Maintient un marché ouvert, indépendant des camions possédés. */
+export function ensurePublicMarket() {
+  if (!S.company) return 0;
+  S.offers = Array.isArray(S.offers) ? S.offers : [];
+  let count = S.offers.filter(offer => offer.publicMarket).length;
+  let added = 0;
+  let guard = 0;
+  while (count < PUBLIC_MARKET_TARGET
+    && S.offers.length < REQUEST_CAP
+    && guard < PUBLIC_MARKET_TARGET * 2) {
+    guard += 1;
+    const offer = buildPublicOffer();
+    if (!offer) break;
+    S.offers.push(offer);
+    count += 1;
+    added += 1;
+  }
+  return added;
 }
 
 /* Un contrat est valide tant que le véhicule peut le transporter :
@@ -880,6 +967,7 @@ export function generateOffersForTruck(truck, count = OFFERS_PER_TRUCK) {
 
 export function generateAllOffers(count = OFFERS_PER_TRUCK) {
   availableTrucks().forEach(truck => generateOffersForTruck(truck, count));
+  ensurePublicMarket();
   return S.offers;
 }
 
@@ -904,10 +992,12 @@ export function ensureRequests() {
     ? S.offers.filter(offer =>
       (Number(offer.expiresAt) || now + 1) > now
       && cleanMailText(offer)
-      && offer.truckId
-      && !busy.has(offer.truckId)
-      && offerCompatibleWithTruck(offer,
-        (S.fleet || []).find(truck => truck.id === offer.truckId))
+      && (offer.publicMarket || (
+        offer.truckId
+        && !busy.has(offer.truckId)
+        && offerCompatibleWithTruck(offer,
+          (S.fleet || []).find(truck => truck.id === offer.truckId))
+      ))
     )
     : [];
   S.offers.forEach(ensureOfferFerry);
@@ -916,6 +1006,7 @@ export function ensureRequests() {
       generateOffersForTruck(truck, OFFERS_PER_TRUCK);
     }
   }
+  ensurePublicMarket();
   if (!Number(S.nextRequestAt)) S.nextRequestAt = now + REQUEST_INTERVAL_MIN;
 }
 
@@ -926,6 +1017,7 @@ export function addRequests(count = 1) {
     if (offersForTruck(truck.id).length >= OFFERS_PER_TRUCK) continue;
     generateOffersForTruck(truck, Math.min(OFFERS_PER_TRUCK, offersForTruck(truck.id).length + count));
   }
+  ensurePublicMarket();
   if ((S.offers || []).length !== before) requestsChanged();
   return (S.offers || []).length - before;
 }
@@ -934,9 +1026,13 @@ export function refuseRequest(id) {
   const offer = (S.offers || []).find(item => item.id === id);
   if (!offer) return false;
   S.offers = S.offers.filter(item => item.id !== id);
-  const truck = (S.fleet || []).find(item => item.id === offer.truckId);
-  if (truck) {
-    generateOffersForTruck(truck, Math.min(OFFERS_PER_TRUCK, offersForTruck(truck.id).length + 1));
+  if (offer.publicMarket) {
+    ensurePublicMarket();
+  } else {
+    const truck = (S.fleet || []).find(item => item.id === offer.truckId);
+    if (truck) {
+      generateOffersForTruck(truck, Math.min(OFFERS_PER_TRUCK, offersForTruck(truck.id).length + 1));
+    }
   }
   toast(`Demande de ${offer.shipper} refusée.`, { icon: 'mail-x', tone: 'amber' });
   requestsChanged();
@@ -955,9 +1051,11 @@ export function tickRequests() {
   S.offers = (S.offers || []).filter(offer =>
     (Number(offer.expiresAt) || now + 1) > now
     && cleanMailText(offer)
-    && !busy.has(offer.truckId)
-    && offerCompatibleWithTruck(offer,
-      (S.fleet || []).find(truck => truck.id === offer.truckId))
+    && (offer.publicMarket || (
+      !busy.has(offer.truckId)
+      && offerCompatibleWithTruck(offer,
+        (S.fleet || []).find(truck => truck.id === offer.truckId))
+    ))
   );
   let changed = S.offers.length !== before;
 
@@ -965,8 +1063,8 @@ export function tickRequests() {
   if (now >= S.nextRequestAt) {
     ensureRequests();
     S.nextRequestAt = now + REQUEST_INTERVAL_MIN + Math.random() * REQUEST_INTERVAL_JITTER;
-    changed = false;
   }
+  if (ensurePublicMarket() > 0) changed = true;
   if (changed) requestsChanged();
 }
 
@@ -1071,17 +1169,23 @@ export function refreshOffers() {
 
 /* Retire les offres dont le délai de livraison est dépassé. */
 export function tickMarket() {
-  if (!S.offers.length) return;
   const now = S.gameMinutes;
-  const valid = S.offers.filter(offer => offer.deadlineAt > now + 30);
-  if (valid.length === S.offers.length) return;
-  const affected = new Set(S.offers.filter(offer => !valid.includes(offer)).map(offer => offer.truckId));
+  const offers = S.offers || [];
+  const valid = offers.filter(offer => Number(offer.deadlineAt) > now + 30);
+  const expired = offers.filter(offer => !valid.includes(offer));
+  if (!expired.length) {
+    if (ensurePublicMarket() > 0 && typeof S.onChange === 'function') S.onChange();
+    return;
+  }
+  const affected = new Set(expired.filter(offer => offer.truckId).map(offer => offer.truckId));
   S.offers = valid;
   affected.forEach(id => {
     const truck = (S.fleet || []).find(item => item.id === id);
     if (truck) generateOffersForTruck(truck);
   });
+  const addedPublic = ensurePublicMarket();
   if (!S.offers.some(offer => offer.id === S.selectedOfferId)) S.selectedOfferId = S.offers[0] ? S.offers[0].id : null;
+  if (addedPublic > 0) requestsChanged();
   if (typeof S.onChange === 'function') S.onChange();
 }
 
@@ -1268,6 +1372,8 @@ export async function acceptOffer(offerId, truckId = null) {
     && !missionForTruck(sponsor.id)) {
     generateOffersForTruck(sponsor, OFFERS_PER_TRUCK);
   }
+  /* Le marché ouvert garde toujours ses contrats visibles. */
+  ensurePublicMarket();
   drawMissionRoute();
   refreshTruckMarker();
   notify(

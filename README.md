@@ -99,15 +99,18 @@ compte.
   `assets/vehicles/`, optimisée en WebP 1280×853 (66 photos, ~6 Mo au total)
   et préchargée à la demande (véhicule affiché et voisins).
 - **Marché du fret** : plateforme unique dans **Mail → Marché du fret**.
-  Toutes les offres de tous les camions sont visibles ensemble ; le joueur
-  filtre par **pays** (« Tous les pays » par défaut) ou par **type de produit**
-  (général, frais, fragile, ADR, animaux, express, hors gabarit…). Chaque ligne
-  indique le **type de véhicule demandé**, le **poids** et le **volume** ; un clic
-  ouvre le **message du client** avec le trajet, l'échéance et le **prix proposé**.
-  **8 offres par camion** sont disponibles en permanence, dont un **retour vers
-  un dépôt**. Elles **expirent après 8 à 14 minutes de jeu** et sont complétées
-  en continu. Le joueur **accepte** (la mission démarre) ou **refuse** (l'offre
-  est remplacée). Sans camion, les offres arrivent mais l'acceptation est bloquée.
+  **12 contrats du marché ouvert** restent visibles en permanence, même sans
+  aucun camion ; ils sont renouvelés à l'expiration et couvrent les différentes
+  familles de produits. Toutes les offres de tous les camions s'y ajoutent ;
+  le joueur filtre par **pays** (« Tous les pays » par défaut) ou par **type de
+  produit** (général, frais, fragile, ADR, animaux, express, hors gabarit…).
+  Chaque ligne indique le **type de véhicule demandé**, le **poids** et le
+  **volume** ; un clic ouvre le **message du client** avec le trajet, l'échéance
+  et le **prix proposé**. **8 offres par camion** sont disponibles en
+  permanence, dont un **retour vers un dépôt**. Elles **expirent après 8 à
+  14 minutes de jeu** et sont complétées en continu. Le joueur **accepte** (la
+  mission démarre) ou **refuse** (l'offre est remplacée). Sans camion, le
+  marché reste lisible mais l'acceptation est bloquée avec un message clair.
   Dans la fiche, un **sélecteur de véhicule** propose tous les camions compatibles
   avec la quantité commandée : le joueur peut prendre une **camionnette, un
   fourgon ou un semi-remorque** pour le même contrat, même si son véhicule est
