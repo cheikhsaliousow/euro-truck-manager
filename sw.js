@@ -4,7 +4,7 @@
    démarrage plus rapide après la première visite.
    ============================================================ */
 
-const CACHE = 'etm-shell-v9';
+const CACHE = 'etm-shell-v10';
 const CORE = [
   '/',
   '/index.html',
@@ -37,6 +37,8 @@ self.addEventListener('fetch', event => {
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
+  /* Le classement en ligne doit toujours être frais : jamais de cache. */
+  if (url.pathname.startsWith('/api/')) return;
 
   if (request.mode === 'navigate') {
     event.respondWith(

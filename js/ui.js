@@ -34,12 +34,13 @@ import { NATIONAL_ZONE, ZONES, canOpenHub, canUnlockZone, reputationOf, zoneById
 import {
   renderMail, renderBank, renderBankSimulator, renderStats, renderObjectivesPage,
   renderAccount, renderRanking, renderSettingsPage, renderShop, renderOperations,
-  renderNetwork, SHOP_PACKS, packModalBody, findShopOffer
+  renderNetwork, refreshRankingOnline, SHOP_PACKS, packModalBody, findShopOffer
 } from './pages.js';
 import { addTransaction, grantShopCash } from './finance.js';
 import { coinPriceOf, coinSaleValue, isCoinVehicle } from './coin-prices.js';
 import { ADS_PER_DAY, AD_SECONDS, adProgress, claimAdReward } from './ad-rewards.js';
 import { recordCoinDelta } from './anti-cheat.js';
+import { leaveOnlineRanking, setOnlineEnabled, setServerUrl } from './online-ranking.js';
 import { hasGarageIn } from './sites.js';
 
 import { productImage, preloadProductImages } from './product-images.js';
@@ -2352,6 +2353,50 @@ const ACTIONS = {
     ]
   }),
   'save-now': () => saveNow(),
+  'ranking-tab': (el) => {
+    S.rankingTab = el.dataset.tab === 'local' ? 'local' : 'online';
+    renderRanking();
+    renderIcons();
+    if (S.rankingTab === 'online') refreshRankingOnline(false);
+  },
+  'ranking-save-server': () => {
+    const input = document.getElementById('ranking-server-url');
+    const url = setServerUrl(input ? input.value : '');
+    S.rankingOnlineData = null;
+    S.rankingOnlineError = '';
+    S.rankingOnlineFetchedAt = 0;
+    toast(url ? 'Serveur de classement enregistré.' : 'Serveur de classement retiré.', {
+      icon: url ? 'server' : 'trash-2', tone: url ? 'green' : 'amber'
+    });
+    renderRanking();
+    renderIcons();
+    if (url) refreshRankingOnline(true);
+  },
+  'ranking-join': () => {
+    setOnlineEnabled(true);
+    S.rankingOnlineData = null;
+    S.rankingOnlineError = '';
+    S.rankingOnlineFetchedAt = 0;
+    toast('Participation au classement mondial activée.', { icon: 'globe-2', tone: 'green' });
+    renderRanking();
+    renderIcons();
+    refreshRankingOnline(true);
+  },
+  'ranking-leave': () => {
+    S.rankingOnlineData = null;
+    S.rankingOnlineError = '';
+    toast('Vous ne participez plus au classement mondial.', { icon: 'lock', tone: 'amber' });
+    leaveOnlineRanking().then(result => {
+      if (!result.ok && result.reason) {
+        toast('Le serveur n’a pas pu supprimer votre entrée.', { icon: 'alert-triangle', tone: 'amber' });
+      }
+    });
+    renderRanking();
+    renderIcons();
+  },
+  'ranking-refresh': () => {
+    refreshRankingOnline(true);
+  },
   'objective-claim': (el) => {
     const result = claimObjective(el.dataset.id);
     if (!result.ok) {

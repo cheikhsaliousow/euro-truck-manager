@@ -143,6 +143,18 @@ compte.
   sur les premiers paliers, puis 5 000 à 30 000 € pour les objectifs de flotte,
   de spécialité et de bénéfice. Les pièces restent un complément aux publicités
   et aux livraisons.
+- **Classement mondial en ligne** : les joueurs gagnent **3 points par livraison
+  terminée** et accumulent ces points au fil de leur carrière. Les saisons durent
+  **15 jours réels**. Récompenses de fin de saison : **top 1–3 = camion**
+  (Stetson King, Titan, Ranger), **top 4–10 = pièces**, **top 11–20 = argent**.
+  La participation est **volontaire** : le joueur colle l'adresse de son serveur
+  dans **Plus → Classement**, puis active « Participer ». Sans serveur, un
+  classement local reste disponible. Les noms, entreprises, pays et points
+  publiés sont visibles par les autres joueurs.
+  Le serveur est fourni dans `server/` : `node server/leaderboard-server.js`
+  pour un serveur dédié, ou directement `node serve.js` en local
+  (`/api/leaderboard`). En production, utilisez un serveur avec disque
+  persistant, HTTPS et sauvegarde du fichier `leaderboard.json`.
 - **Chauffeurs et ensembles** comme dans Euro Coach : les candidatures
   arrivent dans le Mail (dossier **Candidatures**), avec expérience, note,
   compétence et salaire journalier. **Au moins 6 candidatures** restent
@@ -428,6 +440,8 @@ js/
   persistence.js      sauvegarde / chargement / rattrapage
   save-integrity.js   signature et vérification des sauvegardes
   anti-cheat.js       chien de garde trésorerie, pièces et bornes
+  online-ranking.js   envoi des points et récupération du classement
+  server/             serveur de classement mondial et validation
   offline.js          progression des camions pendant l'absence
   start.js            création de l'entreprise (3 étapes, sans véhicule offert)
   ui.js               rendu des écrans et navigation

@@ -5,9 +5,11 @@ const http = require('http');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const { createLeaderboard } = require('./server/leaderboard-server.js');
 
 const ROOT = __dirname;
 const PORT = Number(process.env.PORT) || 8080;
+const leaderboard = createLeaderboard();
 const MIME = {
   '.html': 'text/html; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
@@ -36,6 +38,14 @@ const server = http.createServer((req, res) => {
     res.writeHead(400); res.end('Bad request'); return;
   }
   if (urlPath === '/') urlPath = '/index.html';
+
+  if (urlPath.startsWith('/api/leaderboard')) {
+    leaderboard.handle(req, res, urlPath).catch(error => {
+      res.writeHead(500, { 'Content-Type': 'application/json; charset=utf-8' });
+      res.end(JSON.stringify({ error: 'Erreur serveur classement.' }));
+    });
+    return;
+  }
 
   const filePath = path.join(ROOT, path.normalize(urlPath).replace(/^([/\\])+/, ''));
   if (!filePath.startsWith(ROOT)) {

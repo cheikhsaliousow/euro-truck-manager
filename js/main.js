@@ -16,6 +16,7 @@ import { notify } from './feedback.js';
 import { invalidateMap, updateTruckPosition } from './map.js';
 import { tickFleetMaintenance, tickTransfers, tickDriverFuel } from './fleet.js';
 import { watchEconomy } from './anti-cheat.js';
+import { syncOnlineRanking } from './online-ranking.js';
 
 function boot() {
   initUI();
@@ -50,6 +51,7 @@ function boot() {
     tickTransfers();
     tickDriverFuel();
     watchEconomy();
+    syncOnlineRanking();
     updateLiveUI();
     if ((S.missions || []).some(mission => mission.phase === 'driving')) updateTruckPosition();
     autosave();

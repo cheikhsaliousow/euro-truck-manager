@@ -13,7 +13,8 @@ const DEFAULTS = {
   notifFinance: true,
   notifFleet: true,
   notifTransport: true,
-  notifAlerts: true
+  notifAlerts: true,
+  onlineRanking: false
 };
 
 export const settings = { ...DEFAULTS };

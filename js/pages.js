@@ -12,7 +12,8 @@ import {
   formatGameDate, formatGameDateCompact, formatGameDateTime, formatGameTime, MINUTES_PER_DAY
 } from './clock.js';
 import {
-  formatDuration, formatKm, formatMoney, formatSignedMoney, formatTonnes, formatCoins, escapeHtml as esc, clamp
+  formatDuration, formatKm, formatMoney, formatSignedMoney, formatTonnes, formatCoins, formatNumber,
+  escapeHtml as esc, clamp
 } from './utils.js';
 import { BANKS, currentLoan, loanProgress, quote } from './bank.js';
 import { objectives, objectivesSummary } from './objectives.js';
@@ -32,6 +33,9 @@ import {
 } from './drivers.js';
 import { incomeTaxSummary } from './tax.js';
 import { ADS_PER_DAY, AD_SECONDS, adProgress } from './ad-rewards.js';
+import {
+  onlineEnabled, rankingPoints, refreshOnlineRanking, serverUrl, setOnlineEnabled, setServerUrl
+} from './online-ranking.js';
 
 const icon = (name, cls = 'w-4 h-4') => `<i data-lucide="${name}" class="${cls}"></i>`;
 
@@ -1090,7 +1094,7 @@ export function renderAccount() {
         <div class="kv"><dt>Mode</dt><dd>Réaliste · 1 h = 1 h</dd></div>
         <div class="kv"><dt>Entreprise fondée le</dt><dd>${formatGameDate(info.foundedAt || 0)}</dd></div>
       </dl>
-      <p class="text-[9px] text-slate-400 mt-3 leading-relaxed">Les comptes en ligne arriveront avec la version Play Store. En attendant, votre progression reste sur cet appareil.</p>`;
+      <p class="text-[9px] text-slate-400 mt-3 leading-relaxed">Le classement mondial se trouve dans « Plus → Classement ». Votre progression reste enregistrée sur cet appareil.</p>`;
   }
 
   const stats = document.getElementById('account-stats');
@@ -1122,42 +1126,68 @@ export function renderAccount() {
 /* ────────────────────────── Classement ────────────────────────── */
 
 const RIVALS = [
-  { name: 'Transports Marne', country: 'France', base: 268000 },
-  { name: 'Rhein Cargo', country: 'Allemagne', base: 214000 },
-  { name: 'Iberia Logística', country: 'Espagne', base: 176000 },
-  { name: 'NordFret', country: 'Belgique', base: 141000 },
-  { name: 'Alpen Transport', country: 'Autriche', base: 118000 },
-  { name: 'Adriatic Haul', country: 'Italie', base: 92000 },
-  { name: 'Baltic Road', country: 'Pologne', base: 74000 },
-  { name: 'Atlântico Cargas', country: 'Portugal', base: 58000 },
-  { name: 'Delta Trans', country: 'Pays-Bas', base: 41000 },
-  { name: 'Carpathia Freight', country: 'Roumanie', base: 26000 }
+  { name: 'Transports Marne', country: 'France', base: 4500 },
+  { name: 'Rhein Cargo', country: 'Allemagne', base: 3200 },
+  { name: 'Iberia Logística', country: 'Espagne', base: 2400 },
+  { name: 'NordFret', country: 'Belgique', base: 1800 },
+  { name: 'Alpen Transport', country: 'Autriche', base: 1300 },
+  { name: 'Adriatic Haul', country: 'Italie', base: 900 },
+  { name: 'Baltic Road', country: 'Pologne', base: 650 },
+  { name: 'Atlântico Cargas', country: 'Portugal', base: 450 },
+  { name: 'Delta Trans', country: 'Pays-Bas', base: 250 },
+  { name: 'Carpathia Freight', country: 'Roumanie', base: 120 }
 ];
 
 export function companyScore() {
-  const totals = S.totals || {};
-  return Math.round((totals.revenue || 0) + (totals.missions || 0) * 2500 + (totals.km || 0) * 8 + (S.fleet || []).length * 12000);
+  return rankingPoints(S);
 }
 
-export function renderRanking() {
+function seasonRemaining(ms) {
+  const minutes = Math.max(0, Math.ceil(Number(ms) / 60000));
+  const days = Math.floor(minutes / 1440);
+  const hours = Math.floor((minutes % 1440) / 60);
+  if (days > 0) return `${days} j ${hours} h`;
+  if (hours > 0) return `${hours} h`;
+  return `${Math.max(1, minutes)} min`;
+}
+
+function rankingCountryFlag(country, height = 10) {
+  const value = String(country || '').trim();
+  const code = /^[a-z]{2}$/i.test(value) ? value.toUpperCase() : countryCodeFromName(value);
+  return code ? countryFlagSVG(code, height) : '';
+}
+
+function rankingTabs(active) {
+  return `<div class="ranking-tabs">
+    <button type="button" class="ranking-tab ${active === 'online' ? 'is-active' : ''}" data-action="ranking-tab" data-tab="online">${icon('globe-2', 'w-3.5 h-3.5')} Mondial</button>
+    <button type="button" class="ranking-tab ${active === 'local' ? 'is-active' : ''}" data-action="ranking-tab" data-tab="local">${icon('building-2', 'w-3.5 h-3.5')} Local</button>
+  </div>`;
+}
+
+function onlineSetup(url, enabled) {
+  return `<div class="ranking-setup">
+    <p class="ranking-setup__title">${icon('server', 'w-3.5 h-3.5')} Serveur du classement</p>
+    <p class="ranking-setup__hint">Collez l’adresse du serveur pour voir les autres joueurs. Sans serveur, le classement local reste disponible.</p>
+    <div class="ranking-setup__row">
+      <input id="ranking-server-url" class="ranking-input" type="url" inputmode="url" value="${esc(url)}" placeholder="https://mon-serveur/api/leaderboard" autocomplete="off" spellcheck="false">
+      <button type="button" class="ranking-save" data-action="ranking-save-server">Enregistrer</button>
+    </div>
+    ${url ? (enabled
+      ? `<div class="ranking-setup__row ranking-setup__row--status">
+          <p class="ranking-status">${icon('wifi', 'w-3.5 h-3.5')} En ligne · vos points sont publiés</p>
+          <button type="button" class="ranking-leave" data-action="ranking-leave">Ne plus participer</button>
+        </div>`
+      : `<div class="ranking-setup__row ranking-setup__row--status">
+          <p class="ranking-status">${icon('lock', 'w-3.5 h-3.5')} Participation désactivée</p>
+          <button type="button" class="ranking-join" data-action="ranking-join">Participer</button>
+        </div>`) : ''}
+    <p class="ranking-privacy">En participant, votre nom de joueur, votre entreprise, votre pays et vos points sont visibles par les autres joueurs.</p>
+  </div>`;
+}
+
+function renderLocalRanking(rows, myRank) {
   const list = document.getElementById('ranking-list');
   if (!list) return;
-  const score = companyScore();
-  const rows = RIVALS.map(rival => ({ ...rival, mine: false, score: rival.base }))
-    .concat([{ name: S.company ? S.company.name : 'Votre entreprise', country: 'Votre compagnie', mine: true, score }])
-    .sort((a, b) => b.score - a.score);
-  const myRank = rows.findIndex(row => row.mine) + 1;
-  const head = document.getElementById('ranking-summary');
-  if (head) {
-    head.innerHTML = `
-      <div class="flex items-center justify-between gap-3">
-        <div>
-          <p class="text-[13px] font-semibold text-slate-900">Vous êtes ${myRank}<sup>e</sup> sur ${rows.length}</p>
-          <p class="text-[11px] text-slate-500 mt-0.5">Saison 1 · score de fret cumulé</p>
-        </div>
-        <span class="chip chip--amber">${formatMoney(score)} pts</span>
-      </div>`;
-  }
   list.innerHTML = rows.map((row, index) => `
     <div class="rank-row ${row.mine ? 'is-mine' : ''}">
       <span class="rank-pos ${index < 3 ? 'is-podium' : ''}">${index + 1}</span>
@@ -1165,8 +1195,148 @@ export function renderRanking() {
         <p class="text-[11.5px] font-semibold text-slate-900 truncate">${esc(row.name)}</p>
         <p class="text-[9.5px] text-slate-500 inline-flex items-center gap-1.5">${flagOf(row.country, 10)}<span>${esc(row.country)}</span></p>
       </div>
-      <span class="text-[11px] font-semibold text-slate-700 tabular-nums">${formatMoney(row.score)}</span>
+      <div class="text-right shrink-0">
+        <p class="text-[11px] font-semibold text-slate-700 tabular-nums">${formatNumber(row.score)} pts</p>
+        <p class="text-[8px] text-slate-400">${index + 1 === myRank ? 'votre rang' : 'classement local'}</p>
+      </div>
     </div>`).join('');
+}
+
+function renderOnlineRanking(data) {
+  const list = document.getElementById('ranking-list');
+  if (!list) return;
+  const entries = Array.isArray(data.entries) ? data.entries : [];
+  list.innerHTML = entries.length
+    ? entries.map(row => `
+      <div class="rank-row ${data.me && row.playerId === data.me.playerId ? 'is-mine' : ''}">
+        <span class="rank-pos ${row.rank <= 3 ? 'is-podium' : ''}">${row.rank}</span>
+        <div class="min-w-0 flex-1">
+          <p class="text-[11.5px] font-semibold text-slate-900 truncate">${esc(row.company || row.name)}</p>
+          <p class="text-[9.5px] text-slate-500 inline-flex items-center gap-1.5">${rankingCountryFlag(row.country)}<span>${esc(row.name || 'Joueur')}</span><span>·</span><span>${formatNumber(row.deliveries)} livraisons</span><span>·</span><span>${formatKm(row.km)}</span></p>
+        </div>
+        <div class="text-right shrink-0">
+          <p class="text-[11px] font-semibold text-slate-700 tabular-nums">${formatNumber(row.points)} pts</p>
+          <p class="text-[8px] text-slate-400">${row.rank <= 3 ? 'camion' : row.rank <= 10 ? 'pièces' : row.rank <= 20 ? 'argent' : 'classé'}</p>
+        </div>
+      </div>`).join('')
+    : `<div class="empty-state">${icon('trophy', 'w-6 h-6 mx-auto mb-2')}Aucun joueur classé pour cette saison.<br>Soyez le premier à publier vos points.</div>`;
+}
+
+export function renderRanking() {
+  const list = document.getElementById('ranking-list');
+  if (!list) return;
+  const tab = S.rankingTab === 'local' ? 'local' : 'online';
+  S.rankingTab = tab;
+  const points = rankingPoints(S);
+  const url = serverUrl();
+  const enabled = onlineEnabled();
+  const data = S.rankingOnlineData || null;
+  const loading = S.rankingOnlineLoading === true;
+  const error = S.rankingOnlineError || '';
+  const online = tab === 'online';
+
+  const localRows = RIVALS.map(rival => ({ ...rival, mine: false, score: rival.base }))
+    .concat([{ name: S.company ? S.company.name : 'Votre entreprise', country: 'Votre compagnie', mine: true, score: points }])
+    .sort((a, b) => b.score - a.score);
+  const myLocalRank = localRows.findIndex(row => row.mine) + 1;
+  const me = data && data.me ? data.me : null;
+  const season = data && data.season ? data.season : null;
+
+  const head = document.getElementById('ranking-summary');
+  if (head) {
+    const title = online
+      ? (me ? `Vous êtes ${me.rank}<sup>e</sup> sur ${data.total}` : loading ? 'Connexion au classement…' : 'Classement mondial')
+      : `Vous êtes ${myLocalRank}<sup>e</sup> sur ${localRows.length}`;
+    const subtitle = online
+      ? (season ? `Saison ${season.id} · ${formatSeasonRemaining(season)}` : 'Points gagnés en accumulant les trajets')
+      : 'Classement local · points de carrière';
+    head.innerHTML = `
+      <div class="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <p class="text-[13px] font-semibold text-slate-900">${title}</p>
+          <p class="text-[11px] text-slate-500 mt-0.5">${subtitle}</p>
+        </div>
+        <span class="chip chip--amber">${formatNumber(points)} pts</span>
+      </div>
+      <div class="ranking-points-note">${icon('route', 'w-3.5 h-3.5')} 3 points par livraison terminée</div>
+      ${rankingTabs(tab)}
+      ${online ? onlineSetup(url, enabled) : ''}
+      ${online && season ? `<div class="ranking-season">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <p class="ranking-season__title">${icon('trophy', 'w-3.5 h-3.5')} Saison ${season.id} · ${season.days} jours</p>
+          <p class="ranking-season__time">${icon('clock', 'w-3 h-3')} fin dans ${seasonRemaining(season.endsInMs)} · ${formatNumber(season.participants)} participants</p>
+        </div>
+        <p class="ranking-season__rewards">Top 1–3 : <b>camion</b> · Top 4–10 : <b>pièces</b> · Top 11–20 : <b>argent</b></p>
+        <p class="ranking-season__rewards">1er : Stetson King · 2e : Stetson Titan · 3e : Stetson Ranger · 4e–10e : 32 à 14 pièces · 11e–20e : 20 000 à 2 000 €</p>
+        ${data.lastSeason ? `<p class="ranking-season__last">Dernière saison : ${esc(data.lastSeason.top && data.lastSeason.top[0] ? (data.lastSeason.top[0].company || data.lastSeason.top[0].name) : '—')} champion${data.lastSeason.top && data.lastSeason.top[0] && data.lastSeason.top[0].points ? ` · ${formatNumber(data.lastSeason.top[0].points)} pts` : ''}</p>` : ''}
+      </div>` : ''}`;
+  }
+
+  if (!online) {
+    renderLocalRanking(localRows, myLocalRank);
+    return;
+  }
+  if (!url) {
+    list.innerHTML = `<div class="empty-state">${icon('server', 'w-6 h-6 mx-auto mb-2')}Configurez un serveur pour afficher le classement mondial.<br>Le classement local reste disponible dans l’onglet Local.</div>`;
+    return;
+  }
+  if (!enabled) {
+    list.innerHTML = `<div class="empty-state">${icon('lock', 'w-6 h-6 mx-auto mb-2')}Activez « Participer » pour voir et publier votre classement mondial.</div>`;
+    return;
+  }
+  if (loading) {
+    list.innerHTML = `<div class="empty-state">${icon('refresh-cw', 'w-5 h-5 mx-auto mb-2 animate-spin')}Connexion au classement mondial…</div>`;
+    return;
+  }
+  if (error) {
+    list.innerHTML = `<div class="empty-state">${icon('wifi-off', 'w-6 h-6 mx-auto mb-2')}${esc(error)}<br><button type="button" class="ranking-retry" data-action="ranking-refresh">Réessayer</button></div>`;
+    return;
+  }
+  if (data) {
+    renderOnlineRanking(data);
+    if (!S.rankingOnlineFetchedAt || Date.now() - S.rankingOnlineFetchedAt > 60000) {
+      refreshRankingOnline(false);
+    }
+    return;
+  }
+  list.innerHTML = `<div class="empty-state">${icon('refresh-cw', 'w-5 h-5 mx-auto mb-2 animate-spin')}Préparation du classement…</div>`;
+  if (!S.rankingOnlineLoading) refreshRankingOnline(false);
+}
+
+/* Rafraîchit le classement sans bloquer l'interface. */
+export function refreshRankingOnline(force = false) {
+  if (!serverUrl() || !onlineEnabled()) return Promise.resolve({ ok: false });
+  if (S.rankingOnlineLoading) return Promise.resolve({ ok: false });
+  const identity = S.playerId || '';
+  S.rankingOnlineLoading = true;
+  S.rankingOnlineError = '';
+  renderRanking();
+  return refreshOnlineRanking(force).then(result => {
+    S.rankingOnlineLoading = false;
+    if ((S.playerId || '') !== identity) {
+      /* La partie a changé pendant la requête : on ignore cette réponse. */
+      S.rankingOnlineFetchedAt = 0;
+      renderRanking();
+      return result;
+    }
+    if (result.ok) {
+      S.rankingOnlineData = result.data;
+      S.rankingOnlineFetchedAt = Date.now();
+    } else {
+      S.rankingOnlineError = result.reason || 'Classement indisponible.';
+    }
+    renderRanking();
+    return result;
+  }).catch(() => {
+    S.rankingOnlineLoading = false;
+    S.rankingOnlineError = 'Classement indisponible.';
+    renderRanking();
+    return { ok: false };
+  });
+}
+
+function formatSeasonRemaining(season) {
+  return seasonRemaining(season && season.endsInMs);
 }
 
 /* ────────────────────────── Boutique ────────────────────────── */

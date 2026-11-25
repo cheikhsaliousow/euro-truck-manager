@@ -186,6 +186,9 @@ function snapshot() {
     career: S.career,
     coinLedger: S.coinLedger,
     security: S.security,
+    playerId: S.playerId,
+    playerSecret: S.playerSecret,
+    rankingClaimedSeasons: S.rankingClaimedSeasons,
     notifications: S.notifications,
     unread: S.unread,
     missionTab: S.missionTab,
@@ -395,6 +398,11 @@ export function loadGame(slot = S.activeSaveSlot) {
   S.security = saved.security && typeof saved.security === 'object' && !Array.isArray(saved.security)
     ? { ...saved.security }
     : { anomalies: 0, lastAt: 0, lastReason: '', recoveredFromBackup: false };
+  S.playerId = typeof saved.playerId === 'string' && saved.playerId ? saved.playerId : null;
+  S.playerSecret = typeof saved.playerSecret === 'string' && saved.playerSecret ? saved.playerSecret : null;
+  S.rankingClaimedSeasons = Array.isArray(saved.rankingClaimedSeasons)
+    ? saved.rankingClaimedSeasons.map(Number).filter(Number.isFinite)
+    : [];
   S.notifications = Array.isArray(saved.notifications) ? saved.notifications : [];
   S.unread = Number(saved.unread) || 0;
   S.missionTab = saved.missionTab === 'history' ? 'history' : 'active';

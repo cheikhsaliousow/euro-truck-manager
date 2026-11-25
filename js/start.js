@@ -485,6 +485,9 @@ function createCompany() {
   S.career = null;
   S.coinLedger = [];
   S.security = { anomalies: 0, lastAt: 0, lastReason: '', recoveredFromBackup: false };
+  S.playerId = null;
+  S.playerSecret = null;
+  S.rankingClaimedSeasons = [];
   S.mailSelectedId = null;
 
   saveGame(target);
