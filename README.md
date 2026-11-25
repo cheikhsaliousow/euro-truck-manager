@@ -82,7 +82,8 @@ python -m http.server 8080
   Quatre catégories de permis (D, C, B, A) et trois énergies : diesel,
   essence, électrique.
   La partie commence sans véhicule : le premier camion s'achète dans Flotte,
-  avec les 150 000 € de capital de départ.
+  avec les 24 000 € de capital de départ : le camion le moins cher
+  (22 000 €) et 2 000 € de réserve.
   **13 modèles Premium** (9 véhicules et 4 remorques) s'achètent uniquement en
   **pièces** chez le concessionnaire. Leur revente rend des pièces, jamais de
   la trésorerie, pour éviter toute conversion indirecte.
@@ -406,6 +407,7 @@ tests/
   coin-prices.test.mjs  véhicules premium en pièces et revente (node --test)
   ferry.test.mjs      traversée de la Manche et coût du ferry (node --test)
   ad-rewards.test.mjs récompenses pub quotidiennes (node --test)
+  balance.test.mjs    capital de départ et premier camion (node --test)
 ```
 
 ## Règles et données

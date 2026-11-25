@@ -4,7 +4,8 @@
    Toutes les entreprises du jeu sont fictives.
    ============================================================ */
 
-export const BASE_MONEY = 150000;
+/* Capital de départ : le camion le moins cher (22 000 €) + 2 000 € de réserve. */
+export const BASE_MONEY = 24000;
 
 /* ── Marques ── */
 export const BRANDS = {
