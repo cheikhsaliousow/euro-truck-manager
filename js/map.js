@@ -1201,6 +1201,39 @@ export function invalidateMap() {
   if (S.map) setTimeout(() => S.map.invalidateSize(), 80);
 }
 
+/* Reconstruit complètement la carte, par exemple après le chargement d'une
+   sauvegarde d'un autre continent ou si la carte n'a jamais été créée. */
+export function resetMap() {
+  if (S.mapResizeObserver && typeof S.mapResizeObserver.disconnect === 'function') {
+    S.mapResizeObserver.disconnect();
+  }
+  S.mapResizeObserver = null;
+  if (S.map) {
+    try { S.map.remove(); } catch (error) { /* carte déjà détruite */ }
+  }
+  S.map = null;
+  S.mapReady = false;
+  S.mapTileLoaded = false;
+  S.mapTileLayers = [];
+  S.mapError = null;
+  S.mapShowError = null;
+  S.mapHideError = null;
+  S.vectorLayer = null;
+  S.vectorBackgroundLayer = null;
+  S.truckMarker = null;
+  S.truckClusterLayer = null;
+  S.truckRenderer = null;
+  S.layers = {};
+  S.cityMarkers = new Map();
+  S.vehicleMarkers = new Map();
+  const element = document.getElementById('france-map');
+  if (element) element.innerHTML = '';
+  document.querySelectorAll('.map-loading, .map-error').forEach(node => node.remove());
+  initMap();
+  renderSiteMarkers();
+  return S.map;
+}
+
 /* Relance le chargement des tuiles après une erreur réseau. */
 export function retryMap() {
   if (!S.map) return false;

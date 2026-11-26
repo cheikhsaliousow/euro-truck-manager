@@ -21,7 +21,7 @@ import {
   formatDuration, formatKm, formatMoney, formatSignedMoney, formatTonnes, formatVolume, formatCoins,
   round, escapeHtml as esc
 } from './utils.js';
-import { focusCity, focusMission, invalidateMap, openHangar, renderSiteMarkers, retryMap, updateTruckPosition } from './map.js';
+import { focusCity, focusMission, initMap, invalidateMap, openHangar, renderSiteMarkers, resetMap, retryMap, updateTruckPosition } from './map.js';
 import { loadRoute } from './routing.js';
 import { markNotificationsRead, closeModal, openModal, confirmAction, notify, toast } from './feedback.js';
 import { buyVehicle, selectVehicle, sellVehicle, saleValue, maintenanceCost, maintenanceDueKm, serviceVehicle, sendTruckToSite, useSite, garageChoicesForTruck, grantVehicles, attachTrailer, detachTrailer, sellTrailer } from './fleet.js';
@@ -430,6 +430,11 @@ export function showView(name) {
   if (pageDate) pageDate.classList.toggle('hidden', noDate.includes(name));
 
   if (name === 'carte') {
+    /* La carte peut ne pas avoir été initialisée si la partie a été chargée
+       depuis les réglages ou si l'écran a été reconstruit. On la crée dès
+       l'ouverture de l'onglet, puis on recalcule sa taille après affichage. */
+    initMap();
+    renderSiteMarkers();
     setTimeout(() => {
       invalidateMap();
       updateTruckPosition();
@@ -2984,6 +2989,8 @@ const ACTIONS = {
   },
   'game-load': () => {
     if (loadGame(S.activeSaveSlot)) {
+      resetMap();
+      invalidateMap();
       renderAll();
       renderIcons();
       toast('Sauvegarde chargée.', { icon: 'rotate-ccw', tone: 'green' });
