@@ -930,7 +930,7 @@ function dailySeries(days = 7) {
     let revenue = 0;
     let cost = 0;
     (S.transactions || []).forEach(tx => {
-      /* Les crédits boutique et les bonus d'objectifs ne sont pas du fret. */
+      /* Les bonus d'objectifs ne sont pas du fret. */
       if (tx.kind === 'shop' || tx.kind === 'bonus') return;
       if (tx.at >= from && tx.at < to) {
         if (tx.amount > 0) revenue += tx.amount;
@@ -1420,351 +1420,10 @@ function formatSeasonRemaining(season) {
   return seasonRemaining(season && season.endsInMs);
 }
 
-/* ────────────────────────── Boutique ────────────────────────── */
-
-/* Boutique : offres premium. */
-
-/* Deux packs premium. Les modèles correspondent aux visuels fournis par
-   le propriétaire du projet. */
-export const URBAN_PACK = {
-  id: 'fleet-urban',
-  label: 'Pack Flotte Urbaine',
-  kicker: 'Pack d’entrée',
-  subtitle: '9 utilitaires pour les tournées et la livraison urbaine.',
-  price: 5.99,
-  priceLabel: '5,99 €',
-  flag: 'urbanPackPurchased',
-  flagAt: 'urbanPackPurchasedAt',
-  vehicles: [
-    { modelId: 'auvray-c35', name: 'Auvray C35', label: 'Camionnette', price: 42000, image: 'assets/packs/auvray-c35.png' },
-    { modelId: 'steinbach-sbase', name: 'Steinbach S-Base', label: 'Fourgon', price: 36000, image: 'assets/packs/steinbach-sbase.png' },
-    { modelId: 'steinbach-svolt', name: 'Steinbach S-Volt', label: 'Fourgon électrique', price: 68000, image: 'assets/packs/steinbach-svolt.png' },
-    { modelId: 'colossus-c250', name: 'Colossus C-250', label: 'Fourgon', price: 40000, image: 'assets/packs/colossus-c250.png' },
-    { modelId: 'baxter-volt', name: 'Baxter Volt', label: 'Camionnette électrique', price: 55000, image: 'assets/packs/baxter-volt.png' },
-    { modelId: 'colossus-c400', name: 'Colossus C-400', label: 'Fourgon', price: 60000, image: 'assets/packs/colossus-c400.png' },
-    { modelId: 'auvray-e10', name: 'Auvray E-10', label: 'Camionnette électrique', price: 45000, image: 'assets/packs/auvray-e10.png' },
-    { modelId: 'lyonel-l3', name: 'Lyonel L3', label: 'Fourgon', price: 46000, image: 'assets/packs/lyonel-l3.png' },
-    { modelId: 'steinbach-spro', name: 'Steinbach S-Pro', label: 'Fourgon', price: 54000, image: 'assets/packs/steinbach-spro.png' }
-  ]
-};
-
-export const ESSENTIAL_PACK = {
-  id: 'fleet-essential',
-  label: 'Pack Flotte Essentiel',
-  kicker: 'Nouveau pack',
-  subtitle: '8 véhicules modernes pour lancer votre flotte.',
-  price: 11.99,
-  priceLabel: '11,99 €',
-  flag: 'essentialPackPurchased',
-  flagAt: 'essentialPackPurchasedAt',
-  vehicles: [
-    { modelId: 'baxter-volt', name: 'Baxter Volt', label: 'Camionnette électrique', price: 55000, image: 'assets/packs/baxter-volt.png' },
-    { modelId: 'colossus-c400', name: 'Colossus C-400', label: 'Fourgon', price: 60000, image: 'assets/packs/colossus-c400.png' },
-    { modelId: 'nordvik-emax', name: 'Nordvik E-Max', label: 'Tracteur routier électrique', price: 180000, image: 'assets/packs/nordvik-emax.png' },
-    { modelId: 'berg-glacier', name: 'Berg Glacier', label: 'Benne', price: 168000, image: 'assets/packs/berg-glacier.png' },
-    { modelId: 'pampa-b30', name: 'Pampa B-30', label: 'Bétaillère', price: 145000, image: 'assets/packs/pampa-b30.png' },
-    { modelId: 'pampa-c25', name: 'Pampa C-25', label: 'Citerne', price: 135000, image: 'assets/packs/pampa-c25.png' },
-    { modelId: 'aerotrail-aev', name: 'AeroTrail A-EV', label: 'Remorque frigorifique électrique', price: 35000, image: 'assets/packs/aerotrail-aev.png' },
-    { modelId: 'tropic-t18', name: 'Tropic T-18', label: 'Camion frigorifique', price: 125000, image: 'assets/packs/tropic-t18.png' }
-  ]
-};
-
-export const HEAVY_PACK = {
-  id: 'fleet-heavy',
-  label: 'Pack Flotte Chantier & Froid',
-  kicker: 'Nouveau pack',
-  subtitle: '3 bennes et 4 frigorifiques pour les chantiers et la chaîne du froid.',
-  price: 12.99,
-  priceLabel: '12,99 €',
-  flag: 'heavyPackPurchased',
-  flagAt: 'heavyPackPurchasedAt',
-  vehicles: [
-    { modelId: 'kruger-k35', name: 'Kruger K35', label: 'Benne', price: 118000, image: 'assets/packs/kruger-k35.png' },
-    { modelId: 'titano-t30', name: 'Titano T30', label: 'Benne', price: 155000, image: 'assets/packs/titano-t30.png' },
-    { modelId: 'andes-a20', name: 'Andes A-20', label: 'Camion frigorifique', price: 140000, image: 'assets/packs/andes-a20.png' },
-    { modelId: 'frigor-f25', name: 'Frigor F-25', label: 'Camion frigorifique', price: 130000, image: 'assets/packs/frigor-f25.png' },
-    { modelId: 'nordfrost-nfvolt', name: 'Nordfrost NF-Volt', label: 'Camion frigorifique électrique', price: 250000, image: 'assets/packs/nordfrost-nfvolt.png' },
-    { modelId: 'berg-glacier', name: 'Berg Glacier', label: 'Benne', price: 168000, image: 'assets/packs/berg-glacier.png' },
-    { modelId: 'tropic-t18', name: 'Tropic T-18', label: 'Camion frigorifique', price: 125000, image: 'assets/packs/tropic-t18.png' }
-  ]
-};
-
-export const PREMIUM_PACK = {
-  id: 'fleet-premium',
-  label: 'Pack Flotte Premium',
-  kicker: 'Meilleur rapport',
-  subtitle: '10 véhicules pour lancer ou compléter votre flotte.',
-  price: 13.49,
-  priceLabel: '13,49 €',
-  flag: 'premiumPackPurchased',
-  flagAt: 'premiumPackPurchasedAt',
-  vehicles: [
-    { modelId: 'meseta-b20', name: 'Meseta B-20', label: 'Bétaillère', price: 110000, image: 'assets/packs/meseta-b20.png' },
-    { modelId: 'berg-glacier', name: 'Berg Glacier', label: 'Benne', price: 168000, image: 'assets/packs/berg-glacier.png' },
-    { modelId: 'ironhaul-i30', name: 'IronHaul I-30', label: 'Remorque frigorifique', price: 28000, image: 'assets/packs/ironhaul-i30.png' },
-    { modelId: 'kruger-k50', name: 'Kruger K50', label: 'Benne', price: 175000, image: 'assets/packs/kruger-k50.png' },
-    { modelId: 'auvray-e10', name: 'Auvray E-10', label: 'Camionnette électrique', price: 45000, image: 'assets/packs/auvray-e10.png' },
-    { modelId: 'lyonel-l3', name: 'Lyonel L3', label: 'Fourgon', price: 46000, image: 'assets/packs/lyonel-l3.png' },
-    { modelId: 'stetson-king', name: 'Stetson King', label: 'Tracteur routier', price: 175000, image: 'assets/packs/stetson-king.png' },
-    { modelId: 'steinbach-spro', name: 'Steinbach S-Pro', label: 'Fourgon', price: 54000, image: 'assets/packs/steinbach-spro.png' },
-    { modelId: 'stetson-ranger', name: 'Stetson Ranger', label: 'Tracteur routier', price: 120000, image: 'assets/packs/stetson-ranger.png' },
-    { modelId: 'tropic-tev', name: 'Tropic T-EV', label: 'Camion frigorifique électrique', price: 220000, image: 'assets/packs/tropic-tev.png' }
-  ]
-};
-
-for (const pack of [URBAN_PACK, ESSENTIAL_PACK, HEAVY_PACK, PREMIUM_PACK]) {
-  pack.totalValue = pack.vehicles.reduce((sum, item) => sum + (Number(item.price) || 0), 0);
-  for (const vehicle of pack.vehicles) {
-    vehicle.thumb = vehicle.image.replace('assets/packs/', 'assets/packs/thumbs/');
-  }
-}
-
-export const SHOP_PACKS = [URBAN_PACK, ESSENTIAL_PACK, HEAVY_PACK, PREMIUM_PACK];
-
-export const SHOP_TABS = [
-  { id: 'packs', label: 'Packs Flotte' },
-  { id: 'cash', label: 'Trésorerie' },
-  { id: 'coins', label: 'Pièces' },
-  { id: 'bundles', label: 'Bundles' },
-  { id: 'ultimate', label: 'Ultimes' }
-];
-
-/* 1 € réel = 50 000 € de base. Les offres plus grosses ont un bonus
-   de volume, mais restent sous la valeur des packs Flotte. */
-export const CASH_OFFERS = [
-  { id: 'cash-1', price: 0.99, cash: 50000, label: 'Caisse de dépannage', bonus: '' },
-  { id: 'cash-2', price: 1.99, cash: 105000, label: 'Coup de pouce', bonus: '+5 %' },
-  { id: 'cash-3', price: 2.99, cash: 160000, label: 'Trésorerie solide', bonus: '+6 %' },
-  { id: 'cash-4', price: 4.99, cash: 275000, label: 'Budget de flotte', bonus: '+9 %' },
-  { id: 'cash-5', price: 9.99, cash: 575000, label: 'Capital de croissance', bonus: '+14 %' },
-  { id: 'cash-6', price: 19.99, cash: 1200000, label: 'Trésorerie d’entreprise', bonus: '+19 %' },
-  { id: 'cash-7', price: 49.99, cash: 3250000, label: 'Méga trésorerie', bonus: '+29 %' }
-];
-
-/* Les pièces servent à terminer un trajet instantanément :
-   1 pièce par tranche de 25 km restants, maximum 100 par trajet. */
-export const COIN_OFFERS = [
-  { id: 'coin-1', price: 0.99, coins: 25, label: 'Poignée de pièces', bonus: '' },
-  { id: 'coin-2', price: 1.99, coins: 52, label: 'Petit sac de pièces', bonus: '+5 %' },
-  { id: 'coin-3', price: 2.99, coins: 80, label: 'Sac de pièces', bonus: '+6 %' },
-  { id: 'coin-4', price: 4.99, coins: 137, label: 'Coffre de pièces', bonus: '+9 %' },
-  { id: 'coin-5', price: 6.99, coins: 196, label: 'Réserve de pièces', bonus: '+11 %' },
-  { id: 'coin-6', price: 9.99, coins: 285, label: 'Banque de pièces', bonus: '+13 %' },
-  { id: 'coin-7', price: 14.99, coins: 435, label: 'Grande réserve', bonus: '+15 %' },
-  { id: 'coin-8', price: 19.99, coins: 590, label: 'Coffre-fort', bonus: '+17 %' },
-  { id: 'coin-9', price: 29.99, coins: 900, label: 'Trésor de flotte', bonus: '+19 %' },
-  { id: 'coin-10', price: 49.99, coins: 1530, label: 'Trésor impérial', bonus: '+21 %' }
-];
-
-/* Bundles trésorerie + pièces : environ 55 à 72 k€ de valeur par euro. */
-export const COMBO_OFFERS = [
-  { id: 'bundle-1', price: 1.99, cash: 85000, coins: 15, label: 'Duo découverte', bonus: '' },
-  { id: 'bundle-2', price: 2.99, cash: 120000, coins: 25, label: 'Duo starter', bonus: '+5 %' },
-  { id: 'bundle-3', price: 4.99, cash: 220000, coins: 45, label: 'Duo équilibre', bonus: '+10 %' },
-  { id: 'bundle-4', price: 6.99, cash: 320000, coins: 70, label: 'Duo croissance', bonus: '+15 %' },
-  { id: 'bundle-5', price: 9.99, cash: 480000, coins: 105, label: 'Duo flotte', bonus: '+20 %' },
-  { id: 'bundle-6', price: 14.99, cash: 800000, coins: 125, label: 'Duo entreprise', bonus: '+22 %' },
-  { id: 'bundle-7', price: 19.99, cash: 1120000, coins: 150, label: 'Duo expansion', bonus: '+24 %' },
-  { id: 'bundle-8', price: 29.99, cash: 1750000, coins: 200, label: 'Duo réseau', bonus: '+26 %' },
-  { id: 'bundle-9', price: 49.99, cash: 3000000, coins: 300, label: 'Duo industriel', bonus: '+28 %' },
-  { id: 'bundle-10', price: 99.99, cash: 6000000, coins: 600, label: 'Duo empire', bonus: '+30 %' }
-];
-
-/* Offres répétables : pack Flotte + trésorerie + pièces. */
-export const ULTIMATE_OFFERS = [
-  { id: 'ultimate-urban', price: 7.99, packIds: ['fleet-urban'], cash: 150000, coins: 30, label: 'Urbaine Ultime' },
-  { id: 'ultimate-essential', price: 14.99, packIds: ['fleet-essential'], cash: 300000, coins: 60, label: 'Essentiel Ultime' },
-  { id: 'ultimate-heavy', price: 16.99, packIds: ['fleet-heavy'], cash: 350000, coins: 80, label: 'Chantier Ultime' },
-  { id: 'ultimate-premium', price: 18.99, packIds: ['fleet-premium'], cash: 500000, coins: 100, label: 'Premium Ultime' },
-  { id: 'ultimate-mega', price: 49.99, packIds: ['fleet-urban', 'fleet-essential', 'fleet-heavy', 'fleet-premium'], cash: 1000000, coins: 250, label: 'Méga Flotte Ultime' }
-];
-
-function shopPrice(value) {
-  return `${(Number(value) || 0).toFixed(2).replace('.', ',')} €`;
-}
-
-export function findShopOffer(kind, id) {
-  const lists = {
-    cash: CASH_OFFERS,
-    coins: COIN_OFFERS,
-    bundles: COMBO_OFFERS,
-    ultimate: ULTIMATE_OFFERS
-  };
-  return (lists[kind] || []).find(offer => offer.id === id) || null;
-}
-
-function packHero(pack) {
-  return `
-    <div class="shop-premium-hero">
-      <div class="shop-premium-copy">
-        <span class="shop-premium-kicker">${esc(pack.kicker)}</span>
-        <h2 class="shop-premium-title">${esc(pack.label)}</h2>
-        <p class="shop-premium-sub">${esc(pack.subtitle)}</p>
-        <div class="shop-premium-badges">
-          <span class="shop-premium-badge">${pack.vehicles.length} véhicules</span>
-          <span class="shop-premium-badge">Valeur ${formatMoney(pack.totalValue)}</span>
-          <span class="shop-premium-badge">Achat répétable</span>
-        </div>
-        <div class="shop-premium-price-row">
-          <div>
-            <p class="shop-premium-price">${pack.priceLabel}</p>
-          </div>
-          <button type="button" class="shop-premium-cta" data-action="shop-pack-open" data-pack="${pack.id}">Voir le pack</button>
-        </div>
-      </div>
-      <div class="shop-premium-gallery shop-premium-gallery--${pack.vehicles.length}">
-        ${pack.vehicles.map(vehicle => `
-          <div class="shop-premium-thumb" title="${esc(vehicle.name)} · ${esc(vehicle.label)}">
-            <img src="${vehicle.thumb}" alt="" decoding="async">
-            <span>${esc(vehicle.name)}</span>
-          </div>`).join('')}
-      </div>
-    </div>`;
-}
-
-export function packModalBody(pack) {
-  const city = (S.company && S.company.homeCity) || 'votre dépôt';
-  const count = pack.vehicles.length;
-  return `
-    <div class="premium-pack-summary">
-      <div class="min-w-0">
-        <p class="premium-pack-kicker">${esc(pack.label)}</p>
-        <p class="premium-pack-lead">${count} véhicules · valeur en jeu ${formatMoney(pack.totalValue)}</p>
-      </div>
-      <p class="premium-pack-price">${pack.priceLabel}</p>
-    </div>
-    <div class="premium-pack-grid">
-      ${pack.vehicles.map(vehicle => `
-        <div class="premium-pack-item">
-          <span class="premium-pack-thumb"><img src="${vehicle.image}" alt="" decoding="async"></span>
-          <span class="premium-pack-info">
-            <b>${esc(vehicle.name)}</b>
-            <span>${esc(vehicle.label)}</span>
-            <em>${formatMoney(vehicle.price)}</em>
-          </span>
-        </div>`).join('')}
-    </div>
-    <p class="premium-pack-note">Les ${count} véhicules sont ajoutés à <b>${esc(city)}</b>. Les chauffeurs ne sont pas inclus : recrutez-les dans <b>Mail → Candidatures</b>.</p>
-    <p class="premium-pack-note">Achat répétable · aucun abonnement.</p>
-    <p class="premium-pack-note">Les modèles Premium en pièces du concessionnaire sont vendus séparément.</p>
-  `;
-}
+/* ────────────────────────── Récompenses publicitaires ────────────────────────── */
 
 function coinIcon(size = 12) {
   return `<svg class="b-coin-icon" width="${size}" height="${size}" viewBox="0 0 32 32" aria-hidden="true"><use href="#b-coin-symbol"></use></svg>`;
-}
-
-function renderShopTabs() {
-  const active = SHOP_TABS.some(tab => tab.id === S.shopTab) ? S.shopTab : 'packs';
-  return SHOP_TABS.map(tab => `
-    <button type="button" class="shop-tab-btn ${tab.id === active ? 'is-active' : ''}" data-action="shop-tab" data-tab="${tab.id}">${tab.label}</button>`).join('');
-}
-
-function cashOfferCard(offer) {
-  return `
-    <div class="shop-offer-card">
-      <div class="shop-offer-top">
-        <span class="shop-offer-icon shop-offer-icon--cash">${icon('wallet', 'w-4 h-4')}</span>
-        <span class="shop-offer-price">${shopPrice(offer.price)}</span>
-      </div>
-      <p class="shop-offer-title">${esc(offer.label)}</p>
-      <p class="shop-offer-amount shop-offer-amount--cash">${formatMoney(offer.cash)}</p>
-      <div class="shop-offer-foot">
-        <span class="shop-offer-bonus">${offer.bonus ? esc(offer.bonus) : '&nbsp;'}</span>
-        <button type="button" class="shop-offer-buy" data-action="shop-buy-offer" data-kind="cash" data-id="${offer.id}">Acheter</button>
-      </div>
-    </div>`;
-}
-
-function coinOfferCard(offer) {
-  return `
-    <div class="shop-offer-card">
-      <div class="shop-offer-top">
-        <span class="shop-offer-icon shop-offer-icon--coin">${coinIcon(16)}</span>
-        <span class="shop-offer-price">${shopPrice(offer.price)}</span>
-      </div>
-      <p class="shop-offer-title">${esc(offer.label)}</p>
-      <p class="shop-offer-amount shop-offer-amount--coin">${offer.coins.toLocaleString('fr-FR')} pièces</p>
-      <div class="shop-offer-foot">
-        <span class="shop-offer-bonus">${offer.bonus ? esc(offer.bonus) : '&nbsp;'}</span>
-        <button type="button" class="shop-offer-buy" data-action="shop-buy-offer" data-kind="coins" data-id="${offer.id}">Acheter</button>
-      </div>
-    </div>`;
-}
-
-function comboOfferCard(offer) {
-  return `
-    <div class="shop-offer-card">
-      <div class="shop-offer-top">
-        <span class="shop-offer-icon shop-offer-icon--combo">${icon('layers', 'w-4 h-4')}</span>
-        <span class="shop-offer-price">${shopPrice(offer.price)}</span>
-      </div>
-      <p class="shop-offer-title">${esc(offer.label)}</p>
-      <div class="shop-offer-duo">
-        <span>${icon('wallet', 'w-3.5 h-3.5')} ${formatMoney(offer.cash)}</span>
-        <span>${coinIcon(14)} ${offer.coins.toLocaleString('fr-FR')} pièces</span>
-      </div>
-      <div class="shop-offer-foot">
-        <span class="shop-offer-bonus">${offer.bonus ? esc(offer.bonus) : '&nbsp;'}</span>
-        <button type="button" class="shop-offer-buy" data-action="shop-buy-offer" data-kind="bundles" data-id="${offer.id}">Acheter</button>
-      </div>
-    </div>`;
-}
-
-function ultimateOfferCard(offer) {
-  const packs = (offer.packIds || [])
-    .map(packId => SHOP_PACKS.find(pack => pack.id === packId))
-    .filter(Boolean);
-  const thumb = packs[0] && packs[0].vehicles[0] ? packs[0].vehicles[0].thumb : '';
-  const vehicleCount = packs.reduce((sum, pack) => sum + pack.vehicles.length, 0);
-  const packNames = packs.length > 1
-    ? `${packs.length} packs Flotte`
-    : (packs[0] ? packs[0].label : 'Pack Flotte');
-  return `
-    <div class="shop-offer-card shop-offer-card--ultimate">
-      <div class="shop-offer-top">
-        <span class="shop-offer-icon shop-offer-icon--ultimate">${icon('sparkles', 'w-4 h-4')}</span>
-        <span class="shop-offer-price">${shopPrice(offer.price)}</span>
-      </div>
-      <div class="shop-offer-ultimate-head">
-        <span class="shop-offer-ultimate-thumb"><img src="${thumb}" alt="" decoding="async"></span>
-        <div class="min-w-0">
-          <p class="shop-offer-title">${esc(offer.label)}</p>
-          <p class="shop-offer-sub">${esc(packNames)}</p>
-        </div>
-      </div>
-      <p class="shop-offer-fleet">
-        ${icon('truck', 'w-3.5 h-3.5')}
-        <b>${vehicleCount} véhicules</b>
-        <span>ajoutés à votre flotte</span>
-      </p>
-      <div class="shop-offer-duo">
-        <span>${icon('wallet', 'w-3.5 h-3.5')} ${formatMoney(offer.cash)}</span>
-        <span>${coinIcon(14)} ${offer.coins.toLocaleString('fr-FR')} pièces</span>
-      </div>
-      <div class="shop-offer-foot">
-        <span class="shop-offer-bonus">Achat répétable</span>
-        <button type="button" class="shop-offer-buy" data-action="shop-buy-offer" data-kind="ultimate" data-id="${offer.id}">Acheter</button>
-      </div>
-    </div>`;
-}
-
-function offerGrid(kind, offers) {
-  const renderer = kind === 'cash' ? cashOfferCard
-    : kind === 'coins' ? coinOfferCard
-      : kind === 'bundles' ? comboOfferCard : ultimateOfferCard;
-  return `<div class="shop-offer-grid">${offers.map(renderer).join('')}</div>`;
-}
-
-function shopSectionHead(title, subtitle, note) {
-  return `
-    <div class="shop-section-head">
-      <div>
-        <p class="shop-section-title">${esc(title)}</p>
-        <p class="shop-section-sub">${esc(subtitle)}</p>
-      </div>
-      <span class="shop-section-note">${esc(note)}</span>
-    </div>`;
 }
 
 function adRewardsCard() {
@@ -1798,33 +1457,52 @@ function adRewardsCard() {
     </div>`;
 }
 
-export function renderShop() {
-  const tabs = document.getElementById('shop-tabs');
-  if (tabs) tabs.innerHTML = renderShopTabs();
-  const list = document.getElementById('shop-list');
-  if (!list) return;
-  const tab = SHOP_TABS.some(item => item.id === S.shopTab) ? S.shopTab : 'packs';
-  S.shopTab = tab;
-  if (tab === 'packs') {
-    list.innerHTML = SHOP_PACKS.map(packHero).join('');
-    return;
+export function renderRewards() {
+  const progress = adProgress(S.gameMinutes, S.adDay, S.adsWatched);
+  const earned = Number(S.adCoinsEarned) || 0;
+  const summary = document.getElementById('rewards-summary');
+  if (summary) {
+    summary.innerHTML = `
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <p class="text-[9px] font-bold uppercase tracking-wider text-amber-700">Pièces disponibles</p>
+          <p class="text-[24px] font-extrabold text-slate-900 tabular-nums leading-none mt-1">${formatCoins(S.coins || 0)}</p>
+          <p class="text-[10px] text-slate-500 mt-1">Gagnées aujourd’hui : ${formatCoins(earned)} · pubs restantes : ${progress.remaining}/${ADS_PER_DAY}</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <span class="chip chip--amber">${progress.watched}/${ADS_PER_DAY} pubs</span>
+          <span class="chip chip--green">Total : ${formatCoins(S.coinsEarned || 0)}</span>
+        </div>
+      </div>`;
   }
-  let body = '';
-  if (tab === 'cash') {
-    body = shopSectionHead('Trésorerie', 'Crédits immédiats sur le compte de l’entreprise.', 'Base : 50 000 € pour 1 €')
-      + offerGrid('cash', CASH_OFFERS);
-  } else if (tab === 'coins') {
-    body = shopSectionHead('Pièces', 'Terminez un trajet instantanément ou achetez un véhicule Premium au concessionnaire.', '1 pièce = 25 km · max 100 / trajet')
-      + adRewardsCard()
-      + offerGrid('coins', COIN_OFFERS);
-  } else if (tab === 'bundles') {
-    body = shopSectionHead('Bundles Trésorerie + Pièces', 'Deux ressources dans une seule offre, avec bonus de volume.', 'Trésorerie + pièces')
-      + offerGrid('bundles', COMBO_OFFERS);
-  } else {
-    body = shopSectionHead('Offres ultimes', 'Un pack Flotte, de la trésorerie et des pièces. Achat répétable.', 'Meilleure valeur')
-      + offerGrid('ultimate', ULTIMATE_OFFERS);
+  const list = document.getElementById('rewards-list');
+  if (list) {
+    list.innerHTML = `
+      ${adRewardsCard()}
+      <div class="panel p-5 mt-3">
+        <div class="flex items-start gap-3">
+          <span class="w-10 h-10 rounded-xl bg-amber-50 text-amber-700 grid place-items-center shrink-0">${icon('sparkles', 'w-5 h-5')}</span>
+          <div>
+            <h3 class="text-[13px] font-semibold text-slate-900">Utilisez vos pièces</h3>
+            <p class="text-[10px] text-slate-500 mt-0.5">Les pièces se gagnent uniquement avec les publicités et les livraisons. Aucun argent réel n’est demandé.</p>
+          </div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 mt-3">
+          <div class="rounded-xl border border-slate-200 p-3">
+            <p class="text-[10px] font-semibold text-slate-900">Terminer un trajet</p>
+            <p class="text-[9px] text-slate-500 mt-1">1 pièce par 25 km restants, plafonné à 100 pièces.</p>
+          </div>
+          <div class="rounded-xl border border-slate-200 p-3">
+            <p class="text-[10px] font-semibold text-slate-900">Véhicules Premium</p>
+            <p class="text-[9px] text-slate-500 mt-1">Les modèles en pièces restent disponibles au concessionnaire.</p>
+          </div>
+          <div class="rounded-xl border border-slate-200 p-3">
+            <p class="text-[10px] font-semibold text-slate-900">Sans achat intégré</p>
+            <p class="text-[9px] text-slate-500 mt-1">Aucun pack, bonus ou trésorerie ne s’achète avec de l’argent réel.</p>
+          </div>
+        </div>
+      </div>`;
   }
-  list.innerHTML = `<div class="shop-tab-panel">${body}</div>`;
 }
 
 /* ────────────────────────── Exploitation ────────────────────────── */

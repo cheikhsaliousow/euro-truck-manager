@@ -33,10 +33,10 @@ import { claimAllObjectives, claimObjective, objectivesSummary } from './objecti
 import { NATIONAL_ZONE, ZONES, canOpenHub, canUnlockZone, reputationOf, reputationTier, zoneById } from './network.js';
 import {
   renderMail, renderBank, renderBankSimulator, renderStats, renderObjectivesPage,
-  renderAccount, renderRanking, renderSettingsPage, renderShop, renderOperations,
-  renderNetwork, refreshRankingOnline, SHOP_PACKS, packModalBody, findShopOffer
+  renderAccount, renderRanking, renderSettingsPage, renderRewards, renderOperations,
+  renderNetwork, refreshRankingOnline
 } from './pages.js';
-import { addTransaction, grantShopCash } from './finance.js';
+import { addTransaction } from './finance.js';
 import { coinPriceOf, coinSaleValue, isCoinVehicle } from './coin-prices.js';
 import { ADS_PER_DAY, AD_SECONDS, adProgress, claimAdReward } from './ad-rewards.js';
 import { recordCoinDelta } from './anti-cheat.js';
@@ -288,7 +288,7 @@ function setFleetPhoto(visual, photo, alt, fallbackHtml) {
   }
 }
 
-/* Boutique : tous les véhicules (hors remorques) mélangés, du moins cher au plus cher. */
+/* Concessionnaire : tous les véhicules (hors remorques) mélangés, du moins cher au plus cher. */
 export function shopList() {
   return VEHICLES.filter(vehicle => vehicle.kind !== 'trailer')
     .sort((a, b) => (Number(a.price) || 0) - (Number(b.price) || 0));
@@ -314,12 +314,12 @@ const VIEW_META = {
   exploitation: ['Exploitation', 'Chauffeurs, tracteurs et remorques'],
   reseau: ['Réseau', 'Autorisations, réputation et agences'],
   guide: ['Guide', 'Boucle de jeu, règles et conseils'],
-  boutique: ['Boutique', 'Échangez vos pièces'],
+  recompenses: ['Récompenses', 'Pièces gagnées avec les publicités'],
   parametres: ['Paramètres', 'Sauvegarde, affichage et préférences']
 };
 
 /* Les écrans accessibles depuis le hub « Plus » gardent son onglet actif. */
-const PLUS_SPACE = ['plus', 'banque', 'statistiques', 'objectifs', 'exploitation', 'reseau', 'guide', 'compte', 'classement', 'boutique', 'parametres'];
+const PLUS_SPACE = ['plus', 'banque', 'statistiques', 'objectifs', 'exploitation', 'reseau', 'guide', 'compte', 'classement', 'recompenses', 'parametres'];
 
 const icon = (name, cls = 'w-4 h-4') => `<i data-lucide="${name}" class="${cls}"></i>`;
 
@@ -420,7 +420,7 @@ export function showView(name) {
   const heading = document.getElementById('pageHeading');
   if (heading) heading.classList.toggle('hidden', name === 'flotte');
   const pageDate = document.getElementById('pageDate');
-  const noDate = ['mail', 'plus', 'banque', 'statistiques', 'objectifs', 'reseau', 'guide', 'compte', 'classement', 'boutique', 'parametres'];
+  const noDate = ['mail', 'plus', 'banque', 'statistiques', 'objectifs', 'reseau', 'guide', 'compte', 'classement', 'recompenses', 'parametres'];
   if (pageDate) pageDate.classList.toggle('hidden', noDate.includes(name));
 
   if (name === 'carte') {
@@ -1629,7 +1629,7 @@ export function renderPlus() {
   if (S.view === 'reseau') renderNetwork();
   if (S.view === 'compte') renderAccount();
   if (S.view === 'classement') renderRanking();
-  if (S.view === 'boutique') renderShop();
+  if (S.view === 'recompenses') renderRewards();
   if (S.view === 'parametres') renderSettingsPage();
   renderIcons();
 }
@@ -1841,68 +1841,6 @@ function openGarageChooser(truckId) {
   });
 }
 
-function buyPack(pack) {
-  if (!pack) return;
-  const city = (S.company && S.company.homeCity) || 'Lille';
-  const created = grantVehicles(pack.vehicles.map(vehicle => vehicle.modelId), city);
-  if (!created.length) {
-    toast('Le pack n’a pas pu être ajouté.', { icon: 'alert-triangle', tone: 'red' });
-    return;
-  }
-  /* Brancher ici la validation du reçu App Store / Google Play / Stripe
-     avant d'appeler grantVehicles. */
-  S[pack.flag] = true;
-  S[pack.flagAt] = S.gameMinutes;
-  closeModal();
-  notify(
-    pack.label,
-    `${created.length} véhicules ajoutés à votre flotte à ${city}.`,
-    'fleet'
-  );
-  toast(`${created.length} véhicules ajoutés à votre flotte.`, { icon: 'package', tone: 'green' });
-  renderShop();
-  renderFleet();
-  renderIcons();
-}
-
-function buyShopOffer(kind, id) {
-  const offer = findShopOffer(kind, id);
-  if (!offer) return;
-  /* Brancher ici la validation du reçu App Store / Google Play / Stripe
-     avant de créditer l'offre. */
-  let packs = [];
-  if (kind === 'ultimate') {
-    packs = (offer.packIds || [])
-      .map(packId => SHOP_PACKS.find(pack => pack.id === packId))
-      .filter(Boolean);
-  }
-  if (offer.cash) {
-    grantShopCash(offer.cash, `Boutique · ${offer.label}`);
-  }
-  if (offer.coins) {
-    S.coins = (Number(S.coins) || 0) + offer.coins;
-    recordCoinDelta(offer.coins, `Boutique · ${offer.label}`);
-  }
-  if (packs.length) {
-    const city = (S.company && S.company.homeCity) || 'Lille';
-    for (const pack of packs) {
-      grantVehicles(pack.vehicles.map(vehicle => vehicle.modelId), city);
-      S[pack.flag] = true;
-      S[pack.flagAt] = S.gameMinutes;
-    }
-  }
-  const parts = [];
-  if (offer.cash) parts.push(formatMoney(offer.cash));
-  if (offer.coins) parts.push(`${offer.coins} pièces`);
-  if (packs.length) parts.push(packs.length > 1 ? `${packs.length} packs Flotte` : packs[0].label);
-  notify('Achat boutique', `${offer.label} : ${parts.join(' + ')}.`, 'finance');
-  toast(`${offer.label} ajouté.`, { icon: 'shopping-bag', tone: 'green' });
-  renderShop();
-  renderFleet();
-  renderHeader();
-  renderIcons();
-}
-
 let adTimer = 0;
 let adTimeout = 0;
 
@@ -2001,7 +1939,7 @@ function claimAd() {
     'finance'
   );
   toast(`+${formatCoins(result.reward)}`, { icon: 'coins', tone: 'green' });
-  renderShop();
+  renderRewards();
   renderHeader();
   renderIcons();
   openModal({
@@ -2757,27 +2695,8 @@ const ACTIONS = {
   },
   'loan-preview': () => previewLoan(),
   'bank-sim': () => renderBankSimulator(),
-  'shop-tab': (el) => {
-    S.shopTab = el.dataset.tab;
-    renderShop();
-    renderIcons();
-  },
   'ad-watch': () => watchAd(),
   'ad-claim': () => claimAd(),
-  'shop-buy-offer': (el) => buyShopOffer(el.dataset.kind, el.dataset.id),
-  'shop-pack-open': (el) => {
-    const pack = SHOP_PACKS.find(item => item.id === el.dataset.pack) || SHOP_PACKS[0];
-    if (!pack) return;
-    openModal({
-      title: pack.label,
-      sub: `${pack.vehicles.length} véhicules premium · ${pack.priceLabel}`,
-      body: packModalBody(pack),
-      actions: [
-        { label: 'Annuler', className: 'btn-light' },
-        { label: `Acheter pour ${pack.priceLabel}`, className: 'btn-dark', onClick: () => buyPack(pack) }
-      ]
-    });
-  },
   'bank-repay': () => confirmAction({
     title: 'Solder votre prêt ?',
     message: 'Le montant restant sera débité de votre trésorerie immédiatement.',

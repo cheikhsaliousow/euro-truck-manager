@@ -162,14 +162,6 @@ function snapshot() {
     adDay: S.adDay,
     adsWatched: S.adsWatched,
     adCoinsEarned: S.adCoinsEarned,
-    premiumPackPurchased: S.premiumPackPurchased,
-    premiumPackPurchasedAt: S.premiumPackPurchasedAt,
-    essentialPackPurchased: S.essentialPackPurchased,
-    essentialPackPurchasedAt: S.essentialPackPurchasedAt,
-    heavyPackPurchased: S.heavyPackPurchased,
-    heavyPackPurchasedAt: S.heavyPackPurchasedAt,
-    urbanPackPurchased: S.urbanPackPurchased,
-    urbanPackPurchasedAt: S.urbanPackPurchasedAt,
     transactions: S.transactions,
     totals: S.totals,
     tax: S.tax,
@@ -283,14 +275,6 @@ export function loadGame(slot = S.activeSaveSlot) {
   S.adDay = Number.isFinite(Number(saved.adDay)) ? Number(saved.adDay) : Math.floor(S.gameMinutes / 1440);
   S.adsWatched = Number(saved.adsWatched) || 0;
   S.adCoinsEarned = Number(saved.adCoinsEarned) || 0;
-  S.premiumPackPurchased = !!saved.premiumPackPurchased;
-  S.premiumPackPurchasedAt = Number(saved.premiumPackPurchasedAt) || 0;
-  S.essentialPackPurchased = !!saved.essentialPackPurchased;
-  S.essentialPackPurchasedAt = Number(saved.essentialPackPurchasedAt) || 0;
-  S.heavyPackPurchased = !!saved.heavyPackPurchased;
-  S.heavyPackPurchasedAt = Number(saved.heavyPackPurchasedAt) || 0;
-  S.urbanPackPurchased = !!saved.urbanPackPurchased;
-  S.urbanPackPurchasedAt = Number(saved.urbanPackPurchasedAt) || 0;
   S.transactions = Array.isArray(saved.transactions) ? saved.transactions : [];
   S.totals = saved.totals || { revenue: 0, cost: 0, missions: 0, km: 0 };
   S.tax = saved.tax && typeof saved.tax === 'object'

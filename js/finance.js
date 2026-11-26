@@ -29,27 +29,6 @@ export function addTransaction(label, amount, options = {}) {
   return tx;
 }
 
-/* Crédit issu d'un achat boutique en argent réel. Il augmente la
-   trésorerie mais pas les revenus d'exploitation : l'impôt sur le revenu
-   ne doit pas taxer un achat boutique. */
-export function grantShopCash(amount, label = 'Achat boutique') {
-  const value = Math.round(Number(amount) || 0);
-  if (value <= 0) return 0;
-  S.money += value;
-  const tx = {
-    id: uid('tx'),
-    label,
-    amount: value,
-    at: S.gameMinutes,
-    icon: 'wallet',
-    kind: 'shop'
-  };
-  S.transactions.unshift(tx);
-  if (S.transactions.length > 80) S.transactions.length = 80;
-  if (typeof S.onChange === 'function') S.onChange();
-  return value;
-}
-
 /* Argent reçu hors exploitation (objectifs, bonus) : il augmente la
    trésorerie sans gonfler le chiffre d'affaires ni l'impôt. */
 export function grantBonusCash(amount, label = 'Bonus') {

@@ -449,7 +449,6 @@ function createCompany() {
   S.activeSaveSlot = target;
   S.selectedOfferId = null;
   S.missionTab = 'active';
-  S.shopTab = 'packs';
   S.loan = null;
   S.market = createMarket();
   S.sites = [];
@@ -461,14 +460,6 @@ function createCompany() {
   S.adDay = 0;
   S.adsWatched = 0;
   S.adCoinsEarned = 0;
-  S.premiumPackPurchased = false;
-  S.premiumPackPurchasedAt = 0;
-  S.essentialPackPurchased = false;
-  S.essentialPackPurchasedAt = 0;
-  S.heavyPackPurchased = false;
-  S.heavyPackPurchasedAt = 0;
-  S.urbanPackPurchased = false;
-  S.urbanPackPurchasedAt = 0;
   S.drivers = [];
   S.candidates = [];
   S.driverPayrollAt = 0;

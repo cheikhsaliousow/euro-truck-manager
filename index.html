@@ -277,7 +277,7 @@
         <span id="walletAmount" class="text-[9px] sm:text-[12px] font-semibold text-emerald-800 tabular-nums">24 000 €</span>
       </button>
 
-      <button type="button" data-view="boutique" class="flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-1.5 py-1 sm:px-2.5 sm:py-1.5 hover:bg-amber-100 transition shrink-0" title="Pièces">
+      <button type="button" data-view="recompenses" class="flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-1.5 py-1 sm:px-2.5 sm:py-1.5 hover:bg-amber-100 transition shrink-0" title="Récompenses publicitaires">
         <svg class="b-coin-icon" width="15" height="15" viewBox="0 0 32 32" aria-hidden="true"><use href="#b-coin-symbol"></use></svg>
         <span id="coinAmount" class="text-[9px] sm:text-[12px] font-semibold text-amber-900 tabular-nums">10</span>
       </button>
@@ -462,13 +462,13 @@
         <p class="text-[11px] text-slate-600 mt-1">Comparez votre entreprise aux autres transporteurs.</p>
         
       </button>
-      <button type="button" data-view="boutique" class="plus-card group">
+      <button type="button" data-view="recompenses" class="plus-card group">
         <div class="flex items-start justify-between gap-3">
           <div class="w-11 h-11 rounded-xl bg-amber-50 grid place-items-center"><svg class="b-coin-icon" width="22" height="22" viewBox="0 0 32 32" aria-hidden="true"><use href="#b-coin-symbol"></use></svg></div>
           <i data-lucide="arrow-up-right" class="w-4 h-4 text-slate-300 group-hover:text-slate-600 transition"></i>
         </div>
-        <h3 class="text-[14px] font-semibold text-slate-900 mt-4">Boutique</h3>
-        <p class="text-[11px] text-slate-600 mt-1">Découvrez les offres premium pour votre flotte.</p>
+        <h3 class="text-[14px] font-semibold text-slate-900 mt-4">Récompenses</h3>
+        <p class="text-[11px] text-slate-600 mt-1">Gagnez des pièces avec les publicités, sans achat intégré.</p>
       </button>
       <button type="button" data-view="parametres" class="plus-card group">
         <div class="flex items-start justify-between gap-3">
@@ -626,7 +626,7 @@
           <li>Un tracteur doit avoir une remorque pour accepter du fret.</li>
           <li>Le salaire est prélevé chaque jour, même sans mission. Un contrat de chauffeur dure <b>15 jours maximum</b> ; renouvelez-le depuis sa fiche avant l’échéance, sinon il termine sa mission en cours puis quitte l’entreprise.</li>
           <li><b>Terminer instantanément</b> : depuis le détail d’une mission, dépensez <b>1 pièce par tranche de 25 km restants</b> (minimum 1, maximum 100). Les frais de carburant, péages et chauffeur restent facturés, et la livraison rapporte 1 pièce. Sur la carte, cliquez sur un camion en mission : son popup propose <b>« Terminer le voyage »</b> avec le coût en pièces.</li>
-          <li><b>Récompenses pub</b> : dans <b>Boutique → Pièces</b>, regardez jusqu’à <b>5 publicités rewarded de 15 s par jour</b> pour gagner <b>2 / 3 / 4 / 5 / 6 pièces</b> (20 pièces maximum). Le compteur repart à zéro chaque jour de jeu.</li>
+          <li><b>Récompenses pub</b> : dans <b>Plus → Récompenses</b>, regardez jusqu'à <b>5 publicités rewarded de 15 s par jour</b> pour gagner <b>2 / 3 / 4 / 5 / 6 pièces</b> (20 pièces maximum). Le compteur repart à zéro chaque jour de jeu. Aucun achat intégré.</li>
           <li><b>Ferry Manche</b> : toute mission entre le Royaume-Uni et le continent comprend une traversée facturée <b>260 à 480 €</b> selon le véhicule, avec <b>2 h</b> ajoutées à l’échéance. Le coût est visible dans le devis, le détail de mission et l’historique.</li>
           <li><b>Progression hors ligne</b> : si vous fermez le jeu, les camions continuent de rouler. Les livraisons, pleins, arrêts, convoyages et révisions avancent jusqu’à <b>7 jours</b> ; au retour, un résumé indique les livraisons terminées, le net et les pièces gagnées.</li>
           <li><b>Véhicules Premium</b> : 9 véhicules et 4 remorques s’achètent <b>uniquement en pièces</b> dans le concessionnaire. Ils ne partent pas en trésorerie : leur revente rend des pièces.</li>
@@ -686,13 +686,14 @@
     <div class="panel overflow-hidden" id="ranking-list"></div>
   </section>
 
-  <!-- BOUTIQUE -->
-  <section class="view hidden" data-view-name="boutique">
+  <!-- RÉCOMPENSES PUBLICITAIRES -->
+  <section class="view hidden" data-view-name="recompenses">
     <div class="page-bar">
       <button type="button" data-view="plus" class="back-link">← Plus</button>
+      <span class="chip chip--amber">Publicités</span>
     </div>
-    <div id="shop-tabs" class="shop-tabs"></div>
-    <div id="shop-list" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3"></div>
+    <div class="panel p-4 mb-4" id="rewards-summary"></div>
+    <div id="rewards-list"></div>
   </section>
 
   <!-- PARAMÈTRES -->

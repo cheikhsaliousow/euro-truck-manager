@@ -23,14 +23,6 @@ export const S = {
   adDay: 0,
   adsWatched: 0,
   adCoinsEarned: 0,
-  premiumPackPurchased: false,
-  premiumPackPurchasedAt: 0,
-  essentialPackPurchased: false,
-  essentialPackPurchasedAt: 0,
-  heavyPackPurchased: false,
-  heavyPackPurchasedAt: 0,
-  urbanPackPurchased: false,
-  urbanPackPurchasedAt: 0,
   transactions: [],
   totals: { revenue: 0, cost: 0, missions: 0, km: 0 },
 
@@ -47,7 +39,6 @@ export const S = {
 
   /* Interface */
   view: 'carte',
-  shopTab: 'packs',
   missionTab: 'active',
   fleetTab: 'mine',
   parkTab: 'trucks',

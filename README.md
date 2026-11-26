@@ -364,39 +364,16 @@ compte.
   15 minutes. Au retour, un résumé indique la durée écoulée, les livraisons
   terminées, le net et les pièces gagnées.
 - **Historique** des livraisons et **journal des notifications**.
-- **Packs Flotte** : quatre offres premium dans la Boutique, en **achat
-  répétable**. Chaque achat ajoute à nouveau tous les véhicules du pack.
-  Le **Pack Flotte Urbaine** propose **9 utilitaires** pour **5,99 €**
-  (camionnettes et fourgons pour les tournées).
-  Le **Pack Flotte Essentiel** propose **8 véhicules** pour **11,99 €**
-  (camionnette électrique, fourgon, tracteur électrique, benne, bétaillère,
-  citerne, remorque frigorifique électrique et camion frigorifique).
-  Le **Pack Flotte Chantier & Froid** propose **7 véhicules** pour **12,99 €**
-  (3 bennes et 4 camions frigorifiques).
-  Le **Pack Flotte Premium** propose **10 véhicules** pour **13,49 €**.
-  Chaque pack a son visuel dédié, ajoute les véhicules au dépôt et ne
-  inclut pas les chauffeurs. La validation de paiement App Store /
-  Google Play / Stripe reste à brancher avant publication.
-- **Boutique en 5 onglets** : **Packs Flotte**, **Trésorerie**, **Pièces**,
-  **Bundles** et **Offres ultimes**.
-  - **Trésorerie** : 7 offres, base **50 000 € pour 1 €**, avec bonus de volume.
-  - **Pièces** : 10 offres. Les pièces servent à **terminer un trajet
-    instantanément** — **1 pièce par tranche de 25 km restants**, minimum 1,
-    maximum 100 par trajet — et à acheter les **modèles Premium** du
-    concessionnaire.
-  - **Récompenses pub** : **5 publicités rewarded de 15 secondes par jour**,
-    avec **2 / 3 / 4 / 5 / 6 pièces** (20 pièces maximum par jour). Le format
-    rewarded est choisi pour son bon rendement publicitaire et son caractère
-    optionnel, moins intrusif qu’un interstitiel ou une bannière. En production,
-    la durée exacte sera imposée par la régie (souvent 15 à 30 s) et le jeu
-    attendra le callback de récompense du SDK. Le compteur repart à zéro chaque
-    jour de jeu. Aucun réseau publicitaire réel n’est branché.
-  - **Bundles** : 10 offres trésorerie + pièces.
-  - **Offres ultimes** : 5 offres pack Flotte + trésorerie + pièces, en achat
-    répétable. Chaque carte affiche le **nombre exact de véhicules** reçus.
-  - Les quatre packs Flotte restent les meilleurs rapports valeur/prix hors
-    offres ultimes. Le paiement réel App Store / Google Play / Stripe reste à
-    brancher avant publication.
+- **Récompenses publicitaires** : dans **Plus → Récompenses**, le joueur
+  regarde jusqu’à **5 publicités rewarded de 15 secondes par jour**, avec
+  **2 / 3 / 4 / 5 / 6 pièces** (20 pièces maximum par jour). Le compteur repart
+  à zéro chaque jour de jeu. Le format rewarded est volontairement optionnel et
+  moins intrusif qu’un interstitiel. En production, la durée exacte sera imposée
+  par la régie et le jeu attendra le callback de récompense du SDK.
+  **Aucun achat intégré, pack, trésorerie ou bonus ne s’achète avec de l’argent
+  réel.** Les pièces servent uniquement à **terminer un trajet instantanément**
+  — **1 pièce par tranche de 25 km restants**, minimum 1, maximum 100 par trajet
+  — et à acheter les **modèles Premium** du concessionnaire.
 - **Drapeaux** des pays : images PNG locales (149 pays, 55 Ko au total),
   affichées dans la création, la Flotte, le Classement et la carte.
 - **Flotte fluide** : seules les photos du véhicule affiché et de ses voisins
@@ -417,7 +394,6 @@ assets/maps/*.pmtiles  packs vectoriels hors ligne des 5 continents + fond mondi
 assets/products/      icônes des produits (originales PNG + vignettes WebP 160 px)
 assets/vehicles/      photos réelles des 66 véhicules
 assets/sites/         visuels des marques de stations et de garages
-assets/packs/         visuels des packs Flotte Urbaine, Essentiel, Chantier & Froid et Premium
 assets/flags/         drapeaux PNG des 149 pays jouables
 assets/routes/        graphe routier OSM embarqué (hors ligne)
 js/
@@ -511,8 +487,6 @@ tests/
 - Visuels des stations et garages (`assets/sites/station-*.jpg` et
   `garage-*.jpg`) : photos fournies par le propriétaire du projet, une par
   marque partenaire.
-- Visuels des packs Flotte (`assets/packs/*.png`) : rendus fournis par
-  le propriétaire du projet, un par véhicule des packs.
 - Visuels de secours (`assets/sites/station.webp` et `garage.webp`) : fonds
   `bg-planification.webp` et `bg-flotte.webp` fournis avec Euro Coach.
 - Icônes des produits : fournies par le propriétaire du projet.
