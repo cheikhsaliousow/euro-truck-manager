@@ -388,7 +388,12 @@ function truckIcon(moving) {
 
 export function initMap() {
   const element = document.getElementById('france-map');
-  if (!element || S.map) return;
+  if (!element || S.map) return S.map || null;
+  /* Ne jamais créer une carte dans un conteneur caché ou sans taille :
+     Leaflet resterait ensuite bloqué sur une surface de 0 × 0. */
+  if (element.offsetParent === null || element.offsetWidth < 2 || element.offsetHeight < 2) {
+    return null;
+  }
 
   const continent = continentById(S.company && S.company.continent);
   S.continent = continent;
@@ -645,6 +650,8 @@ export function initMap() {
   renderHangarMarker();
   refreshTruckMarker();
   S.mapReady = true;
+  mapFailures = 0;
+  hideMapFallback();
 }
 
 function missionOfTruck(truck) {
@@ -1201,6 +1208,68 @@ export function invalidateMap() {
   if (S.map) setTimeout(() => S.map.invalidateSize(), 80);
 }
 
+let mapRepairAt = 0;
+let mapFailures = 0;
+
+export function hideMapFallback() {
+  document.getElementById('map-fallback')?.classList.add('hidden');
+}
+
+export function showMapFallback() {
+  document.getElementById('map-fallback')?.classList.remove('hidden');
+}
+
+/* Chien de garde : si l'onglet Carte est visible mais que la carte a disparu,
+   n'a plus de taille ou n'a plus de calques, on la reconstruit tout seul. */
+export function ensureMap() {
+  if (!S.started || S.view !== 'carte') return false;
+  const element = document.getElementById('france-map');
+  if (!element || element.offsetParent === null
+      || element.offsetWidth < 2 || element.offsetHeight < 2) {
+    return false;
+  }
+  const now = Date.now();
+  if (now - mapRepairAt < 1200) return false;
+
+  let needsRepair = !S.map;
+  if (S.map) {
+    let size = null;
+    try { size = S.map.getSize(); } catch (error) { needsRepair = true; }
+    const pane = element.querySelector('.leaflet-map-pane');
+    if (!pane || !size || size.x < 20 || size.y < 20) needsRepair = true;
+  }
+  if (!needsRepair) {
+    mapFailures = 0;
+    hideMapFallback();
+    return false;
+  }
+
+  mapRepairAt = now;
+  try {
+    if (!S.map) {
+      initMap();
+      renderSiteMarkers();
+    } else {
+      try { S.map.invalidateSize({ pan: false }); } catch (error) { /* carte cassée */ }
+      const size = S.map.getSize();
+      const pane = element.querySelector('.leaflet-map-pane');
+      if (!pane || size.x < 20 || size.y < 20) resetMap();
+    }
+  } catch (error) {
+    /* On garde le jeu utilisable et on retentera au prochain tick. */
+  }
+  const healthy = !!S.map && !!element.querySelector('.leaflet-map-pane');
+  if (healthy) {
+    mapFailures = 0;
+    hideMapFallback();
+  } else {
+    mapFailures += 1;
+    if (mapFailures >= 3) showMapFallback();
+  }
+  setTimeout(invalidateMap, 80);
+  return true;
+}
+
 /* Reconstruit complètement la carte, par exemple après le chargement d'une
    sauvegarde d'un autre continent ou si la carte n'a jamais été créée. */
 export function resetMap() {
@@ -1236,7 +1305,14 @@ export function resetMap() {
 
 /* Relance le chargement des tuiles après une erreur réseau. */
 export function retryMap() {
-  if (!S.map) return false;
+  if (!S.map) {
+    initMap();
+    renderSiteMarkers();
+    invalidateMap();
+    if (!S.map) showMapFallback();
+    return !!S.map;
+  }
+  hideMapFallback();
   S.mapTileLoaded = false;
   const loading = document.querySelector('.map-loading');
   const error = document.querySelector('.map-error');

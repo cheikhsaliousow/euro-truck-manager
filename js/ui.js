@@ -21,7 +21,7 @@ import {
   formatDuration, formatKm, formatMoney, formatSignedMoney, formatTonnes, formatVolume, formatCoins,
   round, escapeHtml as esc
 } from './utils.js';
-import { focusCity, focusMission, initMap, invalidateMap, openHangar, renderSiteMarkers, resetMap, retryMap, updateTruckPosition } from './map.js';
+import { ensureMap, focusCity, focusMission, hideMapFallback, initMap, invalidateMap, openHangar, renderSiteMarkers, resetMap, retryMap, updateTruckPosition } from './map.js';
 import { loadRoute } from './routing.js';
 import { markNotificationsRead, closeModal, openModal, confirmAction, notify, toast } from './feedback.js';
 import { buyVehicle, selectVehicle, sellVehicle, saleValue, maintenanceCost, maintenanceDueKm, serviceVehicle, sendTruckToSite, useSite, garageChoicesForTruck, grantVehicles, attachTrailer, detachTrailer, sellTrailer } from './fleet.js';
@@ -435,6 +435,7 @@ export function showView(name) {
        l'ouverture de l'onglet, puis on recalcule sa taille après affichage. */
     initMap();
     renderSiteMarkers();
+    if (S.map) hideMapFallback();
     setTimeout(() => {
       invalidateMap();
       updateTruckPosition();
@@ -2238,7 +2239,12 @@ const ACTIONS = {
     renderIcons();
   },
   'notifications-open': () => openNotifications(),
-  'map-retry': () => retryMap(),
+  'map-retry': () => {
+    if (!retryMap()) {
+      toast('Nouvel essai de chargement de la carte…', { icon: 'map', tone: 'amber' });
+      setTimeout(() => ensureMap(), 250);
+    }
+  },
   'reputation-info': () => {
     const value = Math.round(reputationOf(S.company));
     const tier = reputationTier(value);

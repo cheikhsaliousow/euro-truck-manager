@@ -53,6 +53,8 @@ compte.
   déplacement borné au continent avec 2° de marge. Trois miroirs de tuiles sont
   essayés automatiquement, la carte se redimensionne quand elle devient visible
   et un bouton **Réessayer** remplace l’écran vide en cas de coupure réseau.
+  Un **chien de garde** recrée aussi la carte automatiquement si elle disparaît,
+  reste vide ou perd sa taille après un chargement de sauvegarde.
   Les packs PMTiles locaux
   restent dans le projet : la constante `USE_VECTOR_MAP` de `map.js` permet de
   rebasculer sur le rendu vectoriel hors ligne. Attribution :
