@@ -167,6 +167,9 @@ function snapshot() {
     adStreakLastDay: S.adStreakLastDay,
     repairAdDay: S.repairAdDay,
     repairAdsWatched: S.repairAdsWatched,
+    adLoyaltyProgress: S.adLoyaltyProgress,
+    adLoyaltyReady: S.adLoyaltyReady,
+    adLoyaltyLastDay: S.adLoyaltyLastDay,
     transactions: S.transactions,
     totals: S.totals,
     tax: S.tax,
@@ -285,6 +288,9 @@ export function loadGame(slot = S.activeSaveSlot) {
   S.adStreakLastDay = Number.isFinite(Number(saved.adStreakLastDay)) ? Number(saved.adStreakLastDay) : -1;
   S.repairAdDay = Number.isFinite(Number(saved.repairAdDay)) ? Number(saved.repairAdDay) : -1;
   S.repairAdsWatched = Math.max(0, Number(saved.repairAdsWatched) || 0);
+  S.adLoyaltyProgress = Math.max(0, Math.min(30, Number(saved.adLoyaltyProgress) || 0));
+  S.adLoyaltyReady = saved.adLoyaltyReady === true;
+  S.adLoyaltyLastDay = Number.isFinite(Number(saved.adLoyaltyLastDay)) ? Number(saved.adLoyaltyLastDay) : -1;
   S.transactions = Array.isArray(saved.transactions) ? saved.transactions : [];
   S.totals = saved.totals || { revenue: 0, cost: 0, missions: 0, km: 0 };
   S.tax = saved.tax && typeof saved.tax === 'object'

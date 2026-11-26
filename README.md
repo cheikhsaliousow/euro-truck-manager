@@ -373,6 +373,10 @@ compte.
   restantes et s’illumine quand le coffre est prêt.
   Trois **publicités de réparation** par jour restaurent **25 % d’usure**
   sur le véhicule choisi, sans passer par un garage.
+  Un **parcours fidélité de 30 jours** avance d’un palier par jour où au moins
+  une publicité est regardée : **jour 15, l’Auvray E-10 offert** ; **jour 30,
+  l’Auvray C35 offert** ; entre les deux, des pièces et de l’argent. Le véhicule
+  est ajouté à la flotte même si le modèle est déjà possédé.
   Le compteur repart à zéro chaque jour de jeu. Le format rewarded est
   volontairement optionnel et moins intrusif qu’un interstitiel. En production,
   la durée exacte sera imposée par la régie et le jeu attendra le callback de
@@ -428,6 +432,7 @@ js/
   finance.js          trésorerie et coûts
   ferry.js            traversée de la Manche et tarifs
   ad-rewards.js       récompenses publicitaires quotidiennes
+  ad-loyalty.js       parcours fidélité 30 jours et véhicules offerts
   coin-prices.js      prix et revente des véhicules premium en pièces
   bank.js             banques, prêts et échéances quotidiennes
   drivers.js          candidatures, embauche, affectation et salaires
@@ -459,6 +464,7 @@ tests/
   coin-prices.test.mjs  véhicules premium en pièces et revente (node --test)
   ferry.test.mjs      traversée de la Manche et coût du ferry (node --test)
   ad-rewards.test.mjs récompenses pub quotidiennes (node --test)
+  ad-loyalty.test.mjs parcours fidélité 30 jours (node --test)
   balance.test.mjs    capital de départ et premier camion (node --test)
 ```
 

@@ -7,7 +7,7 @@
 
 import { S } from './store.js';
 import { citiesOf } from './continents.js';
-import { ECONOMY, CARGO_TYPES, photoOf, countryName } from './data.js';
+import { ECONOMY, CARGO_TYPES, VEHICLES, photoOf, countryName } from './data.js';
 import {
   formatGameDate, formatGameDateCompact, formatGameDateTime, formatGameTime, MINUTES_PER_DAY
 } from './clock.js';
@@ -36,6 +36,9 @@ import {
   ADS_PER_DAY, AD_SECONDS, AD_CHEST_CASH, AD_CHEST_COINS, AD_STREAK_DAYS, AD_STREAK_COINS,
   adChestProgress, adProgress
 } from './ad-rewards.js';
+import {
+  LOYALTY_DAYS, LOYALTY_REWARDS, loyaltyPhoto, loyaltySummary
+} from './ad-loyalty.js';
 import {
   onlineEnabled, rankingPoints, refreshOnlineRanking, serverUrl, setOnlineEnabled, setServerUrl
 } from './online-ranking.js';
@@ -1429,6 +1432,75 @@ function coinIcon(size = 12) {
   return `<svg class="b-coin-icon" width="${size}" height="${size}" viewBox="0 0 32 32" aria-hidden="true"><use href="#b-coin-symbol"></use></svg>`;
 }
 
+function loyaltyVehicleName(modelId) {
+  const vehicle = VEHICLES.find(item => item.id === modelId);
+  return vehicle ? `${vehicle.brand} ${vehicle.model}` : 'Véhicule offert';
+}
+
+function loyaltyTile(reward, progress) {
+  const day = reward.day;
+  const done = day <= progress;
+  const current = day === progress + 1;
+  const vehicleName = reward.vehicle ? loyaltyVehicleName(reward.vehicle) : '';
+  return `
+    <div class="ad-loyalty__tile ${done ? 'is-done' : ''} ${current ? 'is-current' : ''} ${reward.vehicle ? 'is-vehicle' : ''}">
+      <span class="ad-loyalty__day">J${day}</span>
+      ${reward.vehicle
+        ? `<img class="ad-loyalty__photo" src="${loyaltyPhoto(reward.vehicle) || photoOf({ modelId: reward.vehicle })}" alt="${esc(vehicleName)}" loading="lazy">
+           <span class="ad-loyalty__vehicle">${esc(vehicleName)}</span>
+           <span class="ad-loyalty__bonus">${coinIcon(9)} +${reward.coins} · ${formatMoney(reward.money)}</span>`
+        : `<span class="ad-loyalty__coins">${coinIcon(14)}<b>+${reward.coins}</b></span>
+           <span class="ad-loyalty__money">+${formatMoney(reward.money)}</span>`}
+      ${done ? `<i class="ad-loyalty__check">${icon('check', 'w-3 h-3')}</i>` : ''}
+    </div>`;
+}
+
+function loyaltyCard() {
+  const summary = loyaltySummary({ progress: S.adLoyaltyProgress, ready: S.adLoyaltyReady });
+  const next = summary.nextReward;
+  const nextLabel = next
+    ? next.vehicle
+      ? `${loyaltyVehicleName(next.vehicle)} + ${formatMoney(next.money)} + ${formatCoins(next.coins)}`
+      : `${formatMoney(next.money)} + ${formatCoins(next.coins)}`
+    : 'Les 30 jours sont terminés';
+  const stateText = summary.complete
+    ? 'Vous avez reçu les deux véhicules et tous les bonus.'
+    : summary.ready
+      ? 'Récompense débloquée : appuyez sur Récupérer.'
+      : `Regardez une publicité aujourd’hui pour débloquer le jour ${summary.nextDay}.`;
+  return `
+    <div class="ad-loyalty">
+      <div class="ad-loyalty__head">
+        <span class="ad-loyalty__icon">${icon('route', 'w-5 h-5')}</span>
+        <div class="min-w-0 flex-1">
+          <p class="ad-loyalty__title">Parcours fidélité · ${LOYALTY_DAYS} jours</p>
+          <p class="ad-loyalty__sub">1 pub par jour · Jour 15 : Auvray E-10 · Jour 30 : Auvray C35</p>
+        </div>
+        <span class="ad-loyalty__badge">${summary.progress}/${LOYALTY_DAYS}</span>
+      </div>
+      <div class="ad-loyalty__progress"><span style="width:${summary.percent}%"></span></div>
+      <div class="ad-loyalty__nav">
+        <button type="button" class="ad-loyalty__arrow" data-action="ad-loyalty-scroll" data-dir="-1" aria-label="Jours précédents">${icon('chevron-left', 'w-4 h-4')}</button>
+        <div class="ad-loyalty__scroll" id="ad-loyalty-track">
+          <div class="ad-loyalty__track">
+            ${LOYALTY_REWARDS.map(reward => loyaltyTile(reward, summary.progress)).join('')}
+          </div>
+        </div>
+        <button type="button" class="ad-loyalty__arrow" data-action="ad-loyalty-scroll" data-dir="1" aria-label="Jours suivants">${icon('chevron-right', 'w-4 h-4')}</button>
+      </div>
+      <div class="ad-loyalty__foot">
+        <div class="ad-loyalty__next">
+          <span>${summary.complete ? 'Parcours terminé' : `Prochain palier · Jour ${summary.nextDay}`}</span>
+          <b>${nextLabel}</b>
+          <small>${stateText}</small>
+        </div>
+        <button type="button" class="ad-loyalty__button" data-action="ad-loyalty-claim" ${summary.ready ? '' : 'disabled'}>
+          ${summary.complete ? 'Terminé' : summary.ready ? `${icon('gift', 'w-4 h-4')} Récupérer` : 'Pub requise'}
+        </button>
+      </div>
+    </div>`;
+}
+
 function adRewardsCard() {
   const progress = adProgress(S.gameMinutes, S.adDay, S.adsWatched);
   const earned = Number(S.adCoinsEarned) || 0;
@@ -1541,6 +1613,7 @@ export function renderRewards() {
   const list = document.getElementById('rewards-list');
   if (list) {
     list.innerHTML = `
+      ${loyaltyCard()}
       ${adRewardsCard()}
       ${adChestCard(progress, chest, streak)}
       <div class="panel p-5 mt-3">
@@ -1567,6 +1640,18 @@ export function renderRewards() {
         </div>
       </div>`;
   }
+  requestAnimationFrame(() => {
+    const track = document.getElementById('ad-loyalty-track');
+    if (!track) return;
+    const current = track.querySelector('.ad-loyalty__tile.is-current')
+      || track.querySelector('.ad-loyalty__tile:last-child');
+    if (!current) return;
+    const trackRect = track.getBoundingClientRect();
+    const tileRect = current.getBoundingClientRect();
+    const left = tileRect.left - trackRect.left + track.scrollLeft
+      - (track.clientWidth - tileRect.width) / 2;
+    track.scrollLeft = Math.max(0, left);
+  });
 }
 
 /* ────────────────────────── Exploitation ────────────────────────── */

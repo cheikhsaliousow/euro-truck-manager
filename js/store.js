@@ -28,6 +28,9 @@ export const S = {
   adStreakLastDay: -1,
   repairAdDay: -1,
   repairAdsWatched: 0,
+  adLoyaltyProgress: 0,
+  adLoyaltyReady: false,
+  adLoyaltyLastDay: -1,
   transactions: [],
   totals: { revenue: 0, cost: 0, missions: 0, km: 0 },
 

@@ -42,6 +42,9 @@ import {
   ADS_PER_DAY, AD_SECONDS, AD_STREAK_DAYS, AD_STREAK_COINS, REPAIR_WEAR_PERCENT,
   adChestProgress, adProgress, claimAdReward, claimAdChest, repairAdProgress, claimRepairAd
 } from './ad-rewards.js';
+import {
+  LOYALTY_DAYS, claimLoyalty, loyaltyPhoto, loyaltyReward, unlockLoyalty
+} from './ad-loyalty.js';
 import { recordCoinDelta } from './anti-cheat.js';
 import { leaveOnlineRanking, setOnlineEnabled, setServerUrl } from './online-ranking.js';
 import { hasGarageIn } from './sites.js';
@@ -476,7 +479,10 @@ function updateRewardsButton() {
   if (!badge) return;
   const progress = adProgress(S.gameMinutes, S.adDay, S.adsWatched);
   const chest = adChestProgress(S.gameMinutes, S.adChestDay);
-  const available = progress.remaining + (progress.remaining === 0 && chest.ready ? 1 : 0);
+  const loyaltyReady = !!S.adLoyaltyReady && (Number(S.adLoyaltyProgress) || 0) < LOYALTY_DAYS;
+  const available = progress.remaining
+    + (progress.remaining === 0 && chest.ready ? 1 : 0)
+    + (loyaltyReady ? 1 : 0);
   badge.textContent = String(available);
   badge.classList.toggle('hidden', available <= 0);
   if (button) button.classList.toggle('has-rewards', available > 0);
@@ -1972,6 +1978,101 @@ function watchRepairAd(truckId) {
   });
 }
 
+function loyaltyVehicleById(modelId) {
+  return VEHICLES.find(vehicle => vehicle.id === modelId) || null;
+}
+
+function markLoyaltyAdWatched() {
+  const result = unlockLoyalty({
+    progress: S.adLoyaltyProgress,
+    ready: S.adLoyaltyReady,
+    lastDay: S.adLoyaltyLastDay
+  }, S.gameMinutes);
+  if (!result.changed) return;
+  S.adLoyaltyProgress = result.progress;
+  S.adLoyaltyReady = result.ready;
+  S.adLoyaltyLastDay = result.lastDay;
+  const reward = loyaltyReward(result.day);
+  const vehicle = reward.vehicle ? loyaltyVehicleById(reward.vehicle) : null;
+  const label = vehicle
+    ? `${vehicle.brand} ${vehicle.model}`
+    : `${formatCoins(reward.coins)} + ${formatMoney(reward.money)}`;
+  toast(`Jour ${result.day} débloqué · ${label}`, {
+    icon: vehicle ? 'car' : 'gift', tone: 'amber', ms: 6000
+  });
+  if (S.view === 'recompenses') renderRewards();
+  updateRewardsButton();
+}
+
+function claimLoyaltyReward() {
+  const result = claimLoyalty({
+    progress: S.adLoyaltyProgress,
+    ready: S.adLoyaltyReady,
+    lastDay: S.adLoyaltyLastDay
+  });
+  if (!result.claimed) {
+    toast(result.reason || 'Récompense de fidélité indisponible.', {
+      icon: 'clock', tone: 'amber'
+    });
+    return;
+  }
+  const reward = result.reward;
+  const vehicle = reward.vehicle ? loyaltyVehicleById(reward.vehicle) : null;
+  const cash = Math.max(0, Number(reward.money) || 0);
+  let granted = null;
+  if (vehicle) {
+    const created = grantVehicles([vehicle.id], undefined, { silent: true });
+    granted = created && created[0] ? created[0] : null;
+  }
+  const coins = Math.max(0, Number(reward.coins) || 0);
+  S.adLoyaltyProgress = result.progress;
+  S.adLoyaltyReady = result.ready;
+  S.adLoyaltyLastDay = result.lastDay;
+  if (cash > 0) grantBonusCash(cash, `Parcours fidélité · jour ${result.day}`);
+  if (coins > 0) {
+    S.coins = (Number(S.coins) || 0) + coins;
+    S.coinsEarned = (Number(S.coinsEarned) || 0) + coins;
+    S.adCoinsEarned = (Number(S.adCoinsEarned) || 0) + coins;
+    recordCoinDelta(coins, `Parcours fidélité · jour ${result.day}`);
+  }
+  const parts = [];
+  if (granted && vehicle) parts.push(`${vehicle.brand} ${vehicle.model}`);
+  if (cash > 0) parts.push(formatMoney(cash));
+  if (coins > 0) parts.push(formatCoins(coins));
+  notify(
+    'Parcours fidélité',
+    `Jour ${result.day} · ${parts.join(' + ')}`,
+    'finance'
+  );
+  toast(`Jour ${result.day} récupéré · ${parts.join(' + ')}`, {
+    icon: granted ? 'truck' : 'gift', tone: 'green', ms: 6000
+  });
+  renderRewards();
+  renderHeader();
+  renderIcons();
+  openModal({
+    title: granted ? 'Véhicule offert' : 'Récompense fidélité',
+    sub: `Jour ${result.day} sur ${LOYALTY_DAYS}`,
+    body: vehicle ? `
+      <div class="ad-loyalty-success">
+        <img class="ad-loyalty-success__photo" src="${loyaltyPhoto(vehicle.id) || photoOf(vehicle)}" alt="${vehicle.brand} ${vehicle.model}">
+        <p class="ad-loyalty-success__title">${vehicle.brand} ${vehicle.model}</p>
+        <p class="ad-loyalty-success__sub">Ajouté à votre flotte à ${(S.company && S.company.homeCity) || 'votre ville d’attache'}.</p>
+        <div class="ad-loyalty-success__pills">
+          ${cash > 0 ? `<span>${icon('wallet', 'w-3.5 h-3.5')} ${formatMoney(cash)}</span>` : ''}
+          ${coins > 0 ? `<span>${coinIcon(13)} ${formatCoins(coins)}</span>` : ''}
+        </div>
+      </div>` : `
+      <div class="ad-success">
+        <span class="ad-success__coin">${coinIcon(46)}</span>
+        <p class="ad-success__amount">${formatMoney(cash)}</p>
+        <p class="ad-success__sub">+ ${formatCoins(coins)}</p>
+        <p class="ad-success__next">Prochain palier : jour ${Math.min(LOYALTY_DAYS, result.day + 1)}</p>
+      </div>`,
+    actions: [{ label: 'Fermer', className: 'btn-dark' }]
+  });
+}
+
 function claimAd() {
   const result = claimAdReward(S.gameMinutes, S.adDay, S.adsWatched);
   if (!result.claimed) {
@@ -1984,6 +2085,7 @@ function claimAd() {
   S.coinsEarned = (Number(S.coinsEarned) || 0) + result.reward;
   S.adCoinsEarned = (Number(S.adCoinsEarned) || 0) + result.reward;
   recordCoinDelta(result.reward, 'Récompense publicitaire');
+  markLoyaltyAdWatched();
   notify(
     'Récompense pub',
     `+${formatCoins(result.reward)} · ${result.watched}/${ADS_PER_DAY} publicités aujourd’hui.`,
@@ -2024,6 +2126,7 @@ function claimRepairAdReward(truckId) {
   const before = Math.max(0, Math.round(Number(vehicle.wear) || 0));
   vehicle.wear = Math.max(0, before - REPAIR_WEAR_PERCENT);
   const after = Math.round(vehicle.wear);
+  markLoyaltyAdWatched();
   notify(
     'Réparation publicitaire',
     `${vehicle.brand} ${vehicle.model} · usure ${before} % → ${after} % · ${result.remaining} pub(s) de réparation restante(s).`,
@@ -2837,6 +2940,13 @@ const ACTIONS = {
   'ad-watch': () => watchAd(),
   'ad-claim': () => claimAd(),
   'ad-chest': () => claimAdChestReward(),
+  'ad-loyalty-claim': () => claimLoyaltyReward(),
+  'ad-loyalty-scroll': (el) => {
+    const track = document.getElementById('ad-loyalty-track');
+    if (!track) return;
+    const direction = Number(el.dataset.dir) || 1;
+    track.scrollBy({ left: direction * Math.max(180, track.clientWidth * 0.7), behavior: 'smooth' });
+  },
   'bank-repay': () => confirmAction({
     title: 'Solder votre prêt ?',
     message: 'Le montant restant sera débité de votre trésorerie immédiatement.',
