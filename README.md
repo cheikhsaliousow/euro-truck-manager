@@ -143,6 +143,13 @@ compte.
   sur les premiers paliers, puis 5 000 à 30 000 € pour les objectifs de flotte,
   de spécialité et de bénéfice. Les pièces restent un complément aux publicités
   et aux livraisons.
+- **Cinq banques** : **NORDIS**, **HELVIA**, **ATLAS CAPITAL**,
+  **MÉRIDIEN & FILS** et **ORBIS**, avec leurs visuels d’agence dédiés.
+  Un seul prêt à la fois. La capacité d’emprunt se calcule avec un **socle**
+  propre à chaque banque plus **60 % de la valeur d’achat de la flotte**,
+  plafonné par l’offre. Les banques supérieures exigent une flotte minimale :
+  60 000 € pour HELVIA, 200 000 € pour ATLAS, 400 000 € pour MÉRIDIEN et
+  700 000 € pour ORBIS. Taux de 2,8 % à 5,3 % par an, durées de 30 à 365 jours.
 - **Classement mondial en ligne** : les joueurs gagnent **3 points par livraison
   terminée** et accumulent ces points pendant la saison. Les saisons durent
   **15 jours réels** et **les points de saison repartent à zéro** à chaque

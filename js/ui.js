@@ -27,7 +27,7 @@ import { markNotificationsRead, closeModal, openModal, confirmAction, notify, to
 import { buyVehicle, selectVehicle, sellVehicle, saleValue, maintenanceCost, maintenanceDueKm, serviceVehicle, sendTruckToSite, useSite, garageChoicesForTruck, grantVehicles, attachTrailer, detachTrailer, sellTrailer } from './fleet.js';
 import { saveNow, resetGame, loadGame } from './persistence.js';
 import { settings, setSetting, resetSettings } from './settings.js';
-import { BANKS, takeLoan, repayLoan, quote } from './bank.js';
+import { BANKS, bankStatus, takeLoan, repayLoan, quote } from './bank.js';
 import { hireCandidate, refuseCandidate, fireDriver, assignEnsemble, unassignEnsemble, driverPermit, driverEnsemble, ensembleCompatible, freeVehicles, freeTrailers, trailerInUse, restDriver, trainDriver, renewDriverContract, allowedCategories, PERMIT_LABELS, requiredPermit } from './drivers.js';
 import { claimAllObjectives, claimObjective, objectivesSummary } from './objectives.js';
 import { NATIONAL_ZONE, ZONES, canOpenHub, canUnlockZone, reputationOf, zoneById } from './network.js';
@@ -2651,15 +2651,26 @@ const ACTIONS = {
   },
   'bank-open': (el) => {
     const bank = BANKS.find(item => item.id === el.dataset.bank) || BANKS[0];
+    const status = bankStatus(bank);
+    if (!status.eligible) {
+      toast(status.reason || 'Ce prêt n’est pas disponible.', { icon: 'alert-triangle', tone: 'amber' });
+      return;
+    }
+    const capacity = status.capacity;
+    const defaultAmount = Math.min(capacity, Math.max(bank.min, 50000));
     openModal({
       title: `Prêt ${bank.name}`,
       sub: `${(bank.rate * 100).toFixed(1)} % par an · ${bank.description}`,
       body: `
         <div class="space-y-3">
+          <div class="rounded-xl bg-slate-50 px-3 py-2.5 text-[10px] text-slate-600">
+            Disponible : <b class="text-slate-900">${formatMoney(capacity)}</b> · condition :
+            ${bank.minFleetValue > 0 ? `flotte ≥ ${formatMoney(bank.minFleetValue)}` : 'aucune flotte exigée'}
+          </div>
           <div>
             <label class="text-[9px] font-semibold uppercase tracking-wider text-slate-500 block mb-1">Montant</label>
-            <input id="loan-amount" type="number" min="${bank.min}" max="${bank.max}" step="500" value="${Math.min(bank.max, Math.max(bank.min, 50000))}" data-action="loan-preview" data-action-on="input" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-[12px] outline-none focus:border-slate-400">
-            <p class="text-[9px] text-slate-500 mt-1">De ${formatMoney(bank.min)} à ${formatMoney(bank.max)}</p>
+            <input id="loan-amount" type="number" min="${bank.min}" max="${capacity}" step="500" value="${defaultAmount}" data-action="loan-preview" data-action-on="input" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-[12px] outline-none focus:border-slate-400">
+            <p class="text-[9px] text-slate-500 mt-1">De ${formatMoney(bank.min)} à ${formatMoney(capacity)}</p>
           </div>
           <div>
             <label class="text-[9px] font-semibold uppercase tracking-wider text-slate-500 block mb-1">Durée</label>

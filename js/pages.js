@@ -15,7 +15,7 @@ import {
   formatDuration, formatKm, formatMoney, formatSignedMoney, formatTonnes, formatCoins, formatNumber,
   escapeHtml as esc, clamp
 } from './utils.js';
-import { BANKS, currentLoan, loanProgress, quote } from './bank.js';
+import { BANKS, bankStatus, currentLoan, loanProgress, quote } from './bank.js';
 import { objectives, objectivesSummary } from './objectives.js';
 import { settings } from './settings.js';
 import { countryFlagSVG, countryCodeFromName } from './country-flags.js';
@@ -840,21 +840,31 @@ function loanPanel() {
 
 function bankCards() {
   return BANKS.map(bank => {
-    const sample = quote(bank.id, bank.max, bank.terms[bank.terms.length - 1]);
+    const status = bankStatus(bank);
+    const sample = status.eligible
+      ? quote(bank.id, status.capacity, bank.terms[bank.terms.length - 1])
+      : null;
     return `
-      <div class="bank-card">
-        <div class="flex items-start justify-between gap-3">
-          <div class="w-10 h-10 rounded-xl bg-${bank.tone}-50 text-${bank.tone}-700 grid place-items-center">${icon(bank.icon, 'w-5 h-5')}</div>
-          <span class="chip chip--green">${(bank.rate * 100).toFixed(1)} % / an</span>
+      <div class="bank-card ${status.eligible ? '' : 'is-locked'}">
+        <div class="bank-card__media" style="--bank-color:${bank.color};--bank-accent:${bank.accent}">
+          <img src="${bank.image}" alt="${esc(bank.name)}" loading="lazy" decoding="async">
+          <span class="bank-card__badge">${(bank.rate * 100).toFixed(1)} % / an</span>
         </div>
-        <p class="text-[13px] font-semibold text-slate-900 mt-3">${bank.name}</p>
-        <p class="text-[10px] text-slate-600 mt-1 leading-relaxed">${bank.description}</p>
-        <dl class="mt-2">
-          <div class="kv"><dt>Montant</dt><dd>${formatMoney(bank.min)} – ${formatMoney(bank.max)}</dd></div>
-          <div class="kv"><dt>Durées</dt><dd>${bank.terms.join(' / ')} jours</dd></div>
-          <div class="kv"><dt>Exemple max.</dt><dd>${formatMoney(sample.daily)} /jour</dd></div>
-        </dl>
-        <button type="button" data-action="bank-open" data-bank="${bank.id}" class="btn-light w-full mt-3">Simuler un prêt</button>
+        <div class="bank-card__body">
+          <p class="text-[13px] font-semibold text-slate-900">${bank.name}</p>
+          <p class="text-[10px] text-slate-600 mt-1 leading-relaxed">${bank.description}</p>
+          <dl class="mt-2">
+            <div class="kv"><dt>Disponible</dt><dd>${status.eligible ? formatMoney(status.capacity) : '—'}</dd></div>
+            <div class="kv"><dt>Plafond</dt><dd>${formatMoney(bank.max)}</dd></div>
+            <div class="kv"><dt>Durées</dt><dd>${bank.terms.join(' / ')} jours</dd></div>
+            <div class="kv"><dt>Condition</dt><dd>${bank.minFleetValue > 0 ? `Flotte ≥ ${formatMoney(bank.minFleetValue)}` : 'Sans condition'}</dd></div>
+            ${sample ? `<div class="kv"><dt>Exemple max.</dt><dd>${formatMoney(sample.daily)} /jour</dd></div>` : ''}
+          </dl>
+          ${!status.eligible ? `<p class="bank-card__reason">${esc(status.reason)}</p>` : ''}
+          <button type="button" data-action="bank-open" data-bank="${bank.id}" class="btn-light w-full mt-3" ${status.eligible ? '' : 'disabled'}>
+            ${status.eligible ? 'Simuler un prêt' : 'Flotte insuffisante'}
+          </button>
+        </div>
       </div>`;
   }).join('');
 }
@@ -873,7 +883,9 @@ export function renderBankSimulator() {
   const amountEl = document.getElementById('bank-sim-amount');
   const termEl = document.getElementById('bank-sim-term');
   if (!out || !amountEl || !termEl) return;
-  const amount = Number(amountEl.value) || Math.round(BANKS[0].max / 2);
+  const firstStatus = bankStatus(BANKS[0]);
+  const fallbackAmount = Math.min(firstStatus.capacity, 50000);
+  const amount = Number(amountEl.value) || fallbackAmount;
   const term = Number(termEl.value) || 90;
   const offer = quote(BANKS[0].id, amount, term);
   if (label) label.textContent = formatMoney(offer.principal);
