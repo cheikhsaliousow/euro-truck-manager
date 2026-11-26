@@ -1615,30 +1615,7 @@ export function renderRewards() {
     list.innerHTML = `
       ${loyaltyCard()}
       ${adRewardsCard()}
-      ${adChestCard(progress, chest, streak)}
-      <div class="panel p-5 mt-3">
-        <div class="flex items-start gap-3">
-          <span class="w-10 h-10 rounded-xl bg-amber-50 text-amber-700 grid place-items-center shrink-0">${icon('sparkles', 'w-5 h-5')}</span>
-          <div>
-            <h3 class="text-[13px] font-semibold text-slate-900">Utilisez vos pièces</h3>
-            <p class="text-[10px] text-slate-500 mt-0.5">Les pièces se gagnent uniquement avec les publicités et les livraisons. Aucun argent réel n’est demandé.</p>
-          </div>
-        </div>
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 mt-3">
-          <div class="rounded-xl border border-slate-200 p-3">
-            <p class="text-[10px] font-semibold text-slate-900">Terminer un trajet</p>
-            <p class="text-[9px] text-slate-500 mt-1">1 pièce par 25 km restants, plafonné à 100 pièces.</p>
-          </div>
-          <div class="rounded-xl border border-slate-200 p-3">
-            <p class="text-[10px] font-semibold text-slate-900">Véhicules Premium</p>
-            <p class="text-[9px] text-slate-500 mt-1">Les modèles en pièces restent disponibles au concessionnaire.</p>
-          </div>
-          <div class="rounded-xl border border-slate-200 p-3">
-            <p class="text-[10px] font-semibold text-slate-900">Sans achat intégré</p>
-            <p class="text-[9px] text-slate-500 mt-1">Aucun pack, bonus ou trésorerie ne s’achète avec de l’argent réel.</p>
-          </div>
-        </div>
-      </div>`;
+      ${adChestCard(progress, chest, streak)}`;
   }
   requestAnimationFrame(() => {
     const track = document.getElementById('ad-loyalty-track');
