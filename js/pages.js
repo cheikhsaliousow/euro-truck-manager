@@ -1151,6 +1151,14 @@ function seasonRemaining(ms) {
   return `${Math.max(1, minutes)} min`;
 }
 
+function seasonEndLabel(endsAt) {
+  const value = Number(endsAt);
+  if (!Number.isFinite(value)) return '—';
+  return new Date(value).toLocaleString('fr-FR', {
+    weekday: 'short', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit'
+  });
+}
+
 function rankingCountryFlag(country, height = 10) {
   const value = String(country || '').trim();
   const code = /^[a-z]{2}$/i.test(value) ? value.toUpperCase() : countryCodeFromName(value);
@@ -1284,6 +1292,7 @@ export function renderRanking() {
   const myLocalRank = localRows.findIndex(row => row.mine) + 1;
   const me = data && data.me ? data.me : null;
   const season = data && data.season ? data.season : null;
+  const displayPoints = online && me ? Number(me.points) || 0 : points;
 
   const head = document.getElementById('ranking-summary');
   if (head) {
@@ -1299,7 +1308,7 @@ export function renderRanking() {
           <p class="text-[13px] font-semibold text-slate-900">${title}</p>
           <p class="text-[11px] text-slate-500 mt-0.5">${subtitle}</p>
         </div>
-        <span class="chip chip--amber">${formatNumber(points)} pts</span>
+        <span class="chip chip--amber">${formatNumber(displayPoints)} pts</span>
       </div>
       <div class="ranking-points-note">${icon('route', 'w-3.5 h-3.5')} 3 points par livraison terminée</div>
       ${rankingTabs(tab)}
@@ -1307,9 +1316,10 @@ export function renderRanking() {
       ${online && season ? `<div class="ranking-season">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <p class="ranking-season__title">${icon('trophy', 'w-3.5 h-3.5')} Saison ${season.id} · ${season.days} jours</p>
-          <p class="ranking-season__time">${icon('clock', 'w-3 h-3')} fin dans ${seasonRemaining(season.endsInMs)} · ${formatNumber(season.participants)} participants</p>
+          <p class="ranking-season__time">${icon('clock', 'w-3 h-3')} fin le ${seasonEndLabel(season.endsAt)} · ${seasonRemaining(season.endsInMs)} · ${formatNumber(season.participants)} participants</p>
         </div>
         <p class="ranking-season__rewards">Top 1–3 : <b>camion</b> · Top 4–10 : <b>pièces</b> · Top 11–20 : <b>argent</b></p>
+        <p class="ranking-season__rewards">Les points de saison repartent à zéro à chaque nouvelle saison.</p>
         <p class="ranking-season__rewards">1er : Stetson King · 2e : Stetson Titan · 3e : Stetson Ranger · 4e–10e : 32 à 14 pièces · 11e–20e : 20 000 à 2 000 €</p>
         ${data.lastSeason ? `<p class="ranking-season__last">Dernière saison : ${esc(data.lastSeason.top && data.lastSeason.top[0] ? (data.lastSeason.top[0].company || data.lastSeason.top[0].name) : '—')} champion${data.lastSeason.top && data.lastSeason.top[0] && data.lastSeason.top[0].points ? ` · ${formatNumber(data.lastSeason.top[0].points)} pts` : ''}</p>` : ''}
       </div>` : ''}`;

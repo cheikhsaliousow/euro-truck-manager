@@ -50,8 +50,9 @@ son entrée et ses récompenses sont supprimées du serveur.
 
 ## Règles
 
-- **3 points par livraison terminée**, cumulés sur la carrière.
-- Saisons de **15 jours réels**.
+- **3 points par livraison terminée**, cumulés sur la saison.
+- Saisons de **15 jours réels**, clôturées automatiquement par le serveur.
+- **Les points repartent à zéro** au début de chaque saison.
 - Récompenses : top 1–3 camion, top 4–10 pièces, top 11–20 argent.
 - Une entrée est liée à un identifiant et un secret de joueur ; le serveur
   vérifie aussi la cohérence distance / temps de jeu et limite les envois.

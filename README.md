@@ -144,8 +144,9 @@ compte.
   de spécialité et de bénéfice. Les pièces restent un complément aux publicités
   et aux livraisons.
 - **Classement mondial en ligne** : les joueurs gagnent **3 points par livraison
-  terminée** et accumulent ces points au fil de leur carrière. Les saisons durent
-  **15 jours réels**. Récompenses de fin de saison : **top 1–3 = camion**
+  terminée** et accumulent ces points pendant la saison. Les saisons durent
+  **15 jours réels** et **les points de saison repartent à zéro** à chaque
+  nouvelle saison. Récompenses de fin de saison : **top 1–3 = camion**
   (Stetson King, Titan, Ranger), **top 4–10 = pièces**, **top 11–20 = argent**.
   La participation est **volontaire** : le joueur colle l'adresse de son serveur
   dans **Plus → Classement**, puis active « Participer ». Sans serveur, un

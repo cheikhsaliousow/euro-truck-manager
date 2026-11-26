@@ -68,6 +68,24 @@ test('un identifiant ne peut pas être repris avec un autre secret', () => {
   assert.match(result.reason, /déjà utilisé/);
 });
 
+test('les points de saison repartent à zéro à chaque nouvelle saison', () => {
+  const entries = {};
+  const first = core.validateAndNormalize(submission({ deliveries: 20, km: 5000, points: 60 }), 1);
+  core.upsertEntry(entries, first, 'hash-a', 10, 1);
+  assert.equal(entries.player_abc123.points, 60);
+
+  const second = core.validateAndNormalize(submission({ deliveries: 30, km: 7000, points: 90 }), 2);
+  core.upsertEntry(entries, second, 'hash-a', 20, 1);
+  assert.equal(entries.player_abc123.points, 90);
+  assert.equal(entries.player_abc123.careerPoints, 90);
+
+  const third = core.validateAndNormalize(submission({ deliveries: 40, km: 9000, points: 120 }), 3);
+  core.upsertEntry(entries, third, 'hash-a', 30, 2);
+  assert.equal(entries.player_abc123.points, 30);
+  assert.equal(entries.player_abc123.careerPoints, 120);
+  assert.equal(entries.player_abc123.seasonId, 2);
+});
+
 test('les saisons durent 15 jours et la récompense dépend du rang', () => {
   const season = core.seasonInfo(Date.UTC(2026, 0, 1));
   assert.equal(season.days, 15);

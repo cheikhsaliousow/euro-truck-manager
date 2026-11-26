@@ -156,6 +156,11 @@ function createLeaderboard(options = {}) {
     return true;
   }
 
+  /* Clôture automatique de la saison, même sans visiteur. */
+  ensureSeason(Date.now());
+  const seasonTimer = setInterval(() => ensureSeason(Date.now()), 60 * 1000);
+  if (typeof seasonTimer.unref === 'function') seasonTimer.unref();
+
   function playerAllowed(playerId) {
     const now = Date.now();
     const last = Number(lastPlayerSubmit.get(playerId)) || 0;
@@ -250,7 +255,7 @@ function createLeaderboard(options = {}) {
         sendJson(res, 429, { error: 'Mise à jour trop fréquente. Réessayez dans quelques secondes.' });
         return true;
       }
-      const result = core.upsertEntry(entries, validated, secretHash(validated.secret), Date.now());
+      const result = core.upsertEntry(entries, validated, secretHash(validated.secret), Date.now(), season.id);
       if (!result.ok) {
         sendJson(res, 403, { error: result.reason });
         return true;
@@ -332,6 +337,7 @@ function createLeaderboard(options = {}) {
   }
 
   function close() {
+    clearInterval(seasonTimer);
     if (saveTimer) {
       clearTimeout(saveTimer);
       saveTimer = null;

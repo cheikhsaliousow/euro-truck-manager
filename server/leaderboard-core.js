@@ -96,6 +96,7 @@ function publicEntry(entry) {
     company: entry.company,
     country: entry.country,
     points: entry.points,
+    careerPoints: entry.careerPoints,
     deliveries: entry.deliveries,
     km: entry.km,
     reputation: entry.reputation,
@@ -111,19 +112,28 @@ function sortEntries(entries) {
   );
 }
 
-function upsertEntry(entries, validated, secretHash, now = Date.now()) {
+function upsertEntry(entries, validated, secretHash, now = Date.now(), seasonId = 1) {
   const store = entries && typeof entries === 'object' ? entries : {};
   const incoming = validated.entry;
   const existing = store[incoming.playerId];
   if (existing && existing.secretHash && existing.secretHash !== secretHash) {
     return { ok: false, reason: 'Identifiant déjà utilisé par un autre joueur.' };
   }
+  const incomingTotal = Math.max(0, number(incoming.points));
+  const previousTotal = existing
+    ? Math.max(number(existing.careerPoints), number(existing.totalPoints), number(existing.points))
+    : 0;
+  const sameSeason = !!existing && Number(existing.seasonId) === Number(seasonId);
+  const gained = existing ? Math.max(0, incomingTotal - previousTotal) : incomingTotal;
   const entry = {
     ...incoming,
+    points: sameSeason ? Math.max(0, number(existing.points) + gained) : gained,
+    careerPoints: Math.max(previousTotal, incomingTotal),
+    seasonId: Number(seasonId) || 1,
     secretHash,
     firstSeenAt: existing ? existing.firstSeenAt : now,
     lastSubmittedAt: now,
-    bestPoints: Math.max(number(existing && existing.bestPoints), incoming.points)
+    bestPoints: Math.max(number(existing && existing.bestPoints), sameSeason ? number(existing.points) + gained : gained)
   };
   store[incoming.playerId] = entry;
   return { ok: true, entry };
