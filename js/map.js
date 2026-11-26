@@ -264,11 +264,9 @@ function sitePopup(sites) {
 
 export function syncSiteLayers() {
   if (!S.map || !S.layers.sites) return;
-  /* Les stations et garages sont nombreux : on ne les affiche qu'en zoom
-     rapproché pour garder une carte fluide au doigt. */
-  const show = S.map.getZoom() >= 7;
-  if (show && !S.map.hasLayer(S.layers.sites)) S.layers.sites.addTo(S.map);
-  if (!show && S.map.hasLayer(S.layers.sites)) S.map.removeLayer(S.layers.sites);
+  /* Les stations et garages restent visibles à tous les niveaux de zoom.
+     Une seule icône est créée par ville pour limiter la surcharge. */
+  if (!S.map.hasLayer(S.layers.sites)) S.layers.sites.addTo(S.map);
 }
 
 export function renderSiteMarkers() {

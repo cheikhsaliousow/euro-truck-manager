@@ -279,11 +279,12 @@ compte.
   carburant tout seul. Les arrêts sont contrôlés par
   `node --test tests/mission-stops.test.mjs` (500 simulations aléatoires).
 - **Stations et garages sur la carte** : le réseau est sélectionné pour être
-  dense sans surcharge. Les stations sont espacées d’environ **150 km** et
-  les garages d’environ **210 km**, avec les capitales, le siège et les
-  agences toujours inclus. Une **seule icône par ville** regroupe la station
-  et son **atelier intégré** ; un petit badge d’atelier signale les villes
-  équipées d’un garage. Le popup s’ouvre sur la station, et l’onglet
+  dense sans surcharge. Les stations sont espacées d'environ **150 km** et
+  les garages d'environ **210 km**, avec les capitales, le siège et les
+  agences toujours inclus. Les **106 icônes de villes équipées restent
+  visibles à tous les niveaux de zoom**, avec une icône par ville qui regroupe
+  la station et son **atelier intégré** ; un petit badge d’atelier signale les
+  villes équipées d’un garage. Le popup s’ouvre sur la station, et l’onglet
   **Atelier intégré** donne accès à la révision sans empiler deux fiches
   complètes.
   Les marques partenaires couvrent cinq réseaux par type :
