@@ -439,8 +439,16 @@ export function initMap() {
   </div>`;
   (element.parentElement || element).appendChild(mapError);
   const hideLoading = () => loading.classList.add('hidden');
+  const hasVisibleTile = () => [...element.querySelectorAll('.leaflet-tile')]
+    .some(tile => tile.complete && tile.naturalWidth > 0);
   const showMapError = () => {
-    if (S.mapTileLoaded) return;
+    /* Même si le calque détaillé échoue, une tuile de fond suffit :
+       on ne masque jamais une carte déjà lisible. */
+    if (S.mapTileLoaded || hasVisibleTile()) {
+      hideLoading();
+      hideMapError();
+      return;
+    }
     hideLoading();
     mapError.classList.remove('hidden');
   };
@@ -501,6 +509,7 @@ export function initMap() {
       hideLoading();
       hideMapError();
     };
+    rough.on('tileload', tileLoaded);
     detail.on('tileload', tileLoaded);
     detail.on('tileerror', () => {
       tileErrors += 1;
