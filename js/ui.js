@@ -40,7 +40,7 @@ import { addTransaction, grantBonusCash } from './finance.js';
 import { coinPriceOf, coinSaleValue, isCoinVehicle } from './coin-prices.js';
 import {
   ADS_PER_DAY, AD_SECONDS, AD_STREAK_DAYS, AD_STREAK_COINS, REPAIR_WEAR_PERCENT,
-  adProgress, claimAdReward, claimAdChest, repairAdProgress, claimRepairAd
+  adChestProgress, adProgress, claimAdReward, claimAdChest, repairAdProgress, claimRepairAd
 } from './ad-rewards.js';
 import { recordCoinDelta } from './anti-cheat.js';
 import { leaveOnlineRanking, setOnlineEnabled, setServerUrl } from './online-ranking.js';
@@ -470,11 +470,24 @@ function updateReputationWidget() {
   if (score) score.textContent = String(value);
 }
 
+function updateRewardsButton() {
+  const button = document.getElementById('rewards-button');
+  const badge = document.getElementById('rewards-notification-badge');
+  if (!badge) return;
+  const progress = adProgress(S.gameMinutes, S.adDay, S.adsWatched);
+  const chest = adChestProgress(S.gameMinutes, S.adChestDay);
+  const available = progress.remaining + (progress.remaining === 0 && chest.ready ? 1 : 0);
+  badge.textContent = String(available);
+  badge.classList.toggle('hidden', available <= 0);
+  if (button) button.classList.toggle('has-rewards', available > 0);
+}
+
 function renderHeader() {
   const wallet = document.getElementById('walletAmount');
   if (wallet) wallet.textContent = formatMoney(S.money);
 
   updateReputationWidget();
+  updateRewardsButton();
 
   const missionsBadge = document.getElementById('missions-badge');
   if (missionsBadge) {
@@ -1649,6 +1662,7 @@ export function updateLiveUI() {
   const wallet = document.getElementById('walletAmount');
   if (wallet) wallet.textContent = formatMoney(S.money);
   updateReputationWidget();
+  updateRewardsButton();
 
   /* La messagerie ne contient que le fret et l'équipe : pas les alertes. */
   const unreadRequests = (S.offers || []).filter(offer => offer.read !== true).length;

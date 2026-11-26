@@ -369,6 +369,8 @@ compte.
   **2 / 3 / 4 / 5 / 6 pièces** (20 pièces maximum par jour). Quand les 5 pubs
   sont terminées, un **coffre quotidien** donne **5 000 € + 5 pièces**.
   Une **série de 7 jours complets** ajoute **25 pièces** au coffre suivant.
+  Une **icône cadeau** à côté des notifications affiche le nombre de pubs
+  restantes et s’illumine quand le coffre est prêt.
   Trois **publicités de réparation** par jour restaurent **25 % d’usure**
   sur le véhicule choisi, sans passer par un garage.
   Le compteur repart à zéro chaque jour de jeu. Le format rewarded est
