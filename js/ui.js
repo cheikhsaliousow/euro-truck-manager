@@ -21,7 +21,7 @@ import {
   formatDuration, formatKm, formatMoney, formatSignedMoney, formatTonnes, formatVolume, formatCoins,
   round, escapeHtml as esc
 } from './utils.js';
-import { focusCity, focusMission, invalidateMap, openHangar, renderSiteMarkers, updateTruckPosition } from './map.js';
+import { focusCity, focusMission, invalidateMap, openHangar, renderSiteMarkers, retryMap, updateTruckPosition } from './map.js';
 import { loadRoute } from './routing.js';
 import { markNotificationsRead, closeModal, openModal, confirmAction, notify, toast } from './feedback.js';
 import { buyVehicle, selectVehicle, sellVehicle, saleValue, maintenanceCost, maintenanceDueKm, serviceVehicle, sendTruckToSite, useSite, garageChoicesForTruck, grantVehicles, attachTrailer, detachTrailer, sellTrailer } from './fleet.js';
@@ -432,6 +432,7 @@ export function showView(name) {
         S.routeFocused = true;
       }
     }, 120);
+    setTimeout(() => invalidateMap(), 620);
   }
   renderView();
   renderIcons();
@@ -2054,6 +2055,7 @@ const ACTIONS = {
     renderIcons();
   },
   'notifications-open': () => openNotifications(),
+  'map-retry': () => retryMap(),
   'reputation-info': () => {
     const value = Math.round(reputationOf(S.company));
     const tier = reputationTier(value);

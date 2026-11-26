@@ -113,46 +113,56 @@ function rememberTile(url, blob) {
   }
 }
 
-function loadTileBlob(url) {
-  const inMemory = memoryTiles.get(url);
+// Keep the first URL as the cache key; try mirrors in order.
+function loadTileBlob(urlOrUrls) {
+  const urls = (Array.isArray(urlOrUrls) ? urlOrUrls : [urlOrUrls]).filter(Boolean);
+  if (!urls.length) return Promise.resolve(null);
+  const cacheKey = urls[0];
+  const inMemory = memoryTiles.get(cacheKey);
   if (inMemory) return Promise.resolve(inMemory);
 
-  const existing = pending.get(url);
+  const existing = pending.get(cacheKey);
   if (existing) return existing;
 
   const promise = (async () => {
-    try {
-      const response = await fetch(url, { mode: 'cors', credentials: 'omit' });
-      if (!response.ok) return null;
-      const blob = await response.blob();
-      rememberTile(url, blob);
-      return blob;
-    } catch (error) {
-      return null;
-    } finally {
-      pending.delete(url);
+    for (const url of urls) {
+      try {
+        const response = await fetch(url, { mode: 'cors', credentials: 'omit' });
+        if (!response.ok) continue;
+        const blob = await response.blob();
+        rememberTile(cacheKey, blob);
+        return blob;
+      } catch (error) {
+        /* Essaye le miroir suivant. */
+      }
     }
-  })();
+    return null;
+  })().finally(() => {
+    pending.delete(cacheKey);
+  });
 
-  pending.set(url, promise);
+  pending.set(cacheKey, promise);
   return promise;
 }
 
 /* Fond affiché sous la tuile pendant son chargement : parente en cache. */
 
 export function createCachedTileLayer(template, options = {}) {
+  const templates = (Array.isArray(template) ? template : [template]).filter(Boolean);
+  const primaryTemplate = templates[0] || template;
   const CachedTiles = L.TileLayer.extend({
     createTile(coords, done) {
       const tile = document.createElement('img');
       tile.alt = '';
       tile.setAttribute('role', 'presentation');
       const key = `${coords.z}/${coords.x}/${coords.y}`;
-      const url = this.getTileUrl(coords);
+      const urls = templates.map(item => templateUrl(item, coords.x, coords.y, coords.z));
+      const url = urls[0] || this.getTileUrl(coords);
       let settled = false;
-      const finish = () => {
+      const finish = (error = null) => {
         if (settled) return;
         settled = true;
-        done(null, tile);
+        done(error, tile);
       };
 
       const showBlob = (blob) => {
@@ -164,16 +174,26 @@ export function createCachedTileLayer(template, options = {}) {
         tile.onerror = () => {
           URL.revokeObjectURL(objectUrl);
           tile.onload = null;
-          tile.onerror = finish;
-          tile.src = url;
+          tile.onerror = null;
+          showRemote(0);
         };
         tile.src = objectUrl;
       };
 
-      const showRemote = () => {
-        tile.onload = finish;
-        tile.onerror = finish;
-        tile.src = url;
+      /* Essaie les miroirs dans l'ordre, puis signale l'échec à Leaflet. */
+      const showRemote = (index = 0) => {
+        if (index >= urls.length) {
+          tile.style.visibility = 'hidden';
+          finish(new Error('Tuile indisponible'));
+          return;
+        }
+        tile.onload = () => finish();
+        tile.onerror = () => {
+          tile.onload = null;
+          tile.onerror = null;
+          showRemote(index + 1);
+        };
+        tile.src = urls[index];
       };
 
       /* Une tuile peut être demandée par les deux calques en même temps.
@@ -187,7 +207,7 @@ export function createCachedTileLayer(template, options = {}) {
       if (inFlight) {
         inFlight.then(blob => {
           if (blob) showBlob(blob);
-          else showRemote();
+          else showRemote(0);
         });
         return tile;
       }
@@ -198,19 +218,19 @@ export function createCachedTileLayer(template, options = {}) {
           return;
         }
         /* Une seule requête : le blob sert à l'affichage ET au cache. */
-        loadTileBlob(url).then(blob => {
+        loadTileBlob(urls).then(blob => {
           if (!blob) {
-            showRemote();
+            showRemote(0);
             return;
           }
           putCachedTile(key, blob);
           showBlob(blob);
-        }).catch(showRemote);
+        }).catch(() => showRemote(0));
       });
       return tile;
     }
   });
-  return new CachedTiles(template, options);
+  return new CachedTiles(primaryTemplate, options);
 }
 
 /* Précharge une couronne de tuiles autour de la vue courante. */

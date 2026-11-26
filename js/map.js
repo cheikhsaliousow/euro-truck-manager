@@ -16,7 +16,12 @@ import { stopPlanForSite } from './mission-stops.js';
 import { instantFinishCoinCost } from './trip-cost.js';
 import { escapeHtml as esc } from './utils.js';
 
-const TILE_URL = 'https://tile.openstreetmap.de/{z}/{x}/{y}.png';
+const TILE_URLS = [
+  'https://tile.openstreetmap.de/{z}/{x}/{y}.png',
+  'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+  'https://tile.openstreetmap.fr/osmfr/{z}/{x}/{y}.png'
+];
+const TILE_URL = TILE_URLS[0];
 
 /* Carte OSM classique (tuiles raster), comme Euro Coach Manager.
    Les packs PMTiles restent dans le projet : passer à true pour
@@ -425,8 +430,43 @@ export function initMap() {
   loading.className = 'map-loading';
   loading.innerHTML = `<div class="map-loading__box"><span class="map-loading__spinner"></span><span>Chargement de la carte</span></div>`;
   (element.parentElement || element).appendChild(loading);
+  const mapError = document.createElement('div');
+  mapError.className = 'map-error hidden';
+  mapError.innerHTML = `<div class="map-error__box">
+    <p class="map-error__title">Carte temporairement indisponible</p>
+    <p class="map-error__text">Les tuiles n’ont pas pu être chargées. Vérifiez la connexion puis réessayez.</p>
+    <button type="button" class="map-error__button" data-action="map-retry">Réessayer</button>
+  </div>`;
+  (element.parentElement || element).appendChild(mapError);
   const hideLoading = () => loading.classList.add('hidden');
-  setTimeout(hideLoading, 3500);
+  const showMapError = () => {
+    if (S.mapTileLoaded) return;
+    hideLoading();
+    mapError.classList.remove('hidden');
+  };
+  const hideMapError = () => mapError.classList.add('hidden');
+  S.mapError = mapError;
+  S.mapShowError = showMapError;
+  S.mapHideError = hideMapError;
+  S.mapTileLoaded = false;
+  setTimeout(() => {
+    if (!S.mapTileLoaded) hideLoading();
+  }, 7000);
+  setTimeout(() => {
+    if (!S.mapTileLoaded) showMapError();
+  }, 8500);
+
+  if (typeof ResizeObserver === 'function') {
+    const resizeObserver = new ResizeObserver(() => {
+      if (S.map) S.map.invalidateSize({ pan: false });
+    });
+    resizeObserver.observe(element);
+    S.mapResizeObserver = resizeObserver;
+  }
+  setTimeout(() => {
+    if (S.map) S.map.invalidateSize({ pan: false });
+    if (S.truck) updateTruckPosition();
+  }, 900);
 
   /* Chaque continent utilise son pack vectoriel PMTiles local (hors ligne).
      Si le moteur vectoriel manque ou si le pack ne se charge pas,
@@ -436,13 +476,13 @@ export function initMap() {
 
   const addRasterLayers = () => {
     /* Fond grossier : évite les carrés blancs pendant les déplacements. */
-    createCachedTileLayer(TILE_URL, {
+    const rough = createCachedTileLayer(TILE_URLS, {
       minZoom: 3, maxZoom: MAX_ZOOM, maxNativeZoom: isTouchMap ? 3 : 4,
       updateWhenIdle: isTouchMap, updateWhenZooming: false,
       keepBuffer: isTouchMap ? 1 : 2, fadeAnimation: false, opacity: 1, zIndex: 0
     }).addTo(S.map);
 
-    const detail = createCachedTileLayer(TILE_URL, {
+    const detail = createCachedTileLayer(TILE_URLS, {
       maxZoom: MAX_ZOOM,
       updateWhenIdle: isTouchMap,
       updateWhenZooming: !isTouchMap,
@@ -452,7 +492,20 @@ export function initMap() {
       attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a>'
     });
     detail.addTo(S.map);
-    detail.once('load', hideLoading);
+    S.mapTileLayers = [rough, detail];
+    S.mapTileLoaded = false;
+    let tileErrors = 0;
+    const tileLoaded = () => {
+      S.mapTileLoaded = true;
+      tileErrors = 0;
+      hideLoading();
+      hideMapError();
+    };
+    detail.on('tileload', tileLoaded);
+    detail.on('tileerror', () => {
+      tileErrors += 1;
+      if (!S.mapTileLoaded && tileErrors >= 6) setTimeout(showMapError, 700);
+    });
 
     let prefetchTimer = 0;
     S.map.on('moveend', () => {
@@ -1139,5 +1192,26 @@ export function focusCity(name, zoom = 6) {
 
 export function invalidateMap() {
   if (S.map) setTimeout(() => S.map.invalidateSize(), 80);
+}
+
+/* Relance le chargement des tuiles après une erreur réseau. */
+export function retryMap() {
+  if (!S.map) return false;
+  S.mapTileLoaded = false;
+  const loading = document.querySelector('.map-loading');
+  const error = document.querySelector('.map-error');
+  if (error) error.classList.add('hidden');
+  if (loading) loading.classList.remove('hidden');
+  try { S.map.invalidateSize({ pan: false }); } catch (errorSize) { S.map.invalidateSize(); }
+  (S.mapTileLayers || []).forEach(layer => {
+    try { layer.redraw(); } catch (errorRedraw) { /* calque déjà retiré */ }
+  });
+  setTimeout(() => {
+    if (!S.mapTileLoaded) {
+      if (loading) loading.classList.add('hidden');
+      if (typeof S.mapShowError === 'function') S.mapShowError();
+    }
+  }, 7000);
+  return true;
 }
 

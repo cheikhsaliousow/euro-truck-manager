@@ -110,6 +110,24 @@
     animation: mapSpin .8s linear infinite;
   }
   @keyframes mapSpin { to { transform: rotate(360deg); } }
+  .map-error {
+    position:absolute; inset:0; z-index:710;
+    display:flex; align-items:center; justify-content:center;
+    padding:18px; background:rgba(232,238,242,.82); backdrop-filter:blur(2px);
+  }
+  .map-error.hidden { display:none; }
+  .map-error__box {
+    max-width:340px; padding:16px 18px; border-radius:16px;
+    background:#fff; border:1px solid #dbe3ea; text-align:center;
+    box-shadow:0 10px 30px rgba(15,23,42,.15);
+  }
+  .map-error__title { font-size:13px; font-weight:700; color:#0f172a; }
+  .map-error__text { margin-top:5px; font-size:10px; line-height:1.5; color:#64748b; }
+  .map-error__button {
+    margin-top:10px; padding:7px 14px; border:0; border-radius:999px;
+    background:#0f172a; color:#fff; font-size:10px; font-weight:700; cursor:pointer;
+  }
+  .map-error__button:hover { background:#1e293b; }
   .map-marker-canvas { display:block; will-change: transform; }
   .leaflet-map-pane { will-change: transform; }
   /* ── Photos fournisseurs (Marché) ── */

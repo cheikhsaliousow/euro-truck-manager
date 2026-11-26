@@ -50,7 +50,10 @@ compte.
   l’**envoyer en maintenance** : la liste des stations avec atelier est triée
   par distance, la plus proche est mise en avant avec la durée et le coût du
   convoyage. Zoom limité (5–7) et
-  déplacement borné au continent avec 2° de marge. Les packs PMTiles locaux
+  déplacement borné au continent avec 2° de marge. Trois miroirs de tuiles sont
+  essayés automatiquement, la carte se redimensionne quand elle devient visible
+  et un bouton **Réessayer** remplace l’écran vide en cas de coupure réseau.
+  Les packs PMTiles locaux
   restent dans le projet : la constante `USE_VECTOR_MAP` de `map.js` permet de
   rebasculer sur le rendu vectoriel hors ligne. Attribution :
   © OpenStreetMap contributors (ODbL).
