@@ -832,7 +832,7 @@ function loanPanel() {
         <div class="kv"><dt>Montant emprunté</dt><dd>${formatMoney(loan.principal)}</dd></div>
         <div class="kv"><dt>Coût total du crédit</dt><dd>${formatMoney(loan.total)}</dd></div>
         <div class="kv"><dt>Durée</dt><dd>${loan.termDays} jours</dd></div>
-        <div class="kv"><dt>Taux annuel</dt><dd>${(loan.rate * 100).toFixed(1)} %</dd></div>
+        <div class="kv"><dt>Taux mensuel</dt><dd>${(loan.rate * 100).toFixed(1)} % / mois</dd></div>
       </dl>
       <button type="button" data-action="bank-repay" class="btn-dark w-full mt-4">Rembourser par anticipation</button>
     </div>`;
@@ -861,7 +861,7 @@ function bankCards() {
       <div class="bank-card ${status.eligible ? '' : 'is-locked'}">
         <div class="bank-card__media" style="--bank-color:${bank.color};--bank-accent:${bank.accent}">
           <img src="${bank.image}" alt="${esc(bank.name)}" loading="lazy" decoding="async">
-          <span class="bank-card__badge">${(bank.rate * 100).toFixed(1)} % / an</span>
+          <span class="bank-card__badge">${(bank.rate * 100).toFixed(1)} % / mois</span>
         </div>
         <div class="bank-card__body">
           <p class="text-[13px] font-semibold text-slate-900">${bank.name}</p>

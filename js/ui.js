@@ -2662,7 +2662,7 @@ const ACTIONS = {
     const defaultAmount = Math.min(capacity, Math.max(bank.min, 50000));
     openModal({
       title: `Demande de prêt · ${bank.name}`,
-      sub: `${(bank.rate * 100).toFixed(1)} % par an · ${bank.description}`,
+      sub: `${(bank.rate * 100).toFixed(1)} % par mois · ${bank.description}`,
       body: `
         <div class="space-y-3">
           <div class="rounded-xl bg-slate-50 px-3 py-2.5 text-[10px] text-slate-600">

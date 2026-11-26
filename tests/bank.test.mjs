@@ -40,7 +40,7 @@ test('les cinq banques reprennent les noms et les visuels Euro Coach', () => {
       'assets/banks/orbis.webp'
     ]
   );
-  assert.equal(bankById('nordis').rate, 0.032);
+  assert.equal(bankById('nordis').rate, 0.024);
 });
 
 test('NORDIS reste accessible sans flotte mais exige 3 livraisons', () => {
@@ -57,7 +57,7 @@ test('NORDIS reste accessible sans flotte mais exige 3 livraisons', () => {
   assert.equal(status.capacity, 20000);
 });
 
-test('les banques supérieures exigent flotte, chiffre d’affaires et réputation', () => {
+test('les banques supérieures exigent flotte, chiffre d’affaires et prêts soldés', () => {
   reset();
   for (const id of ['helvia', 'atlas', 'meridien', 'orbis']) {
     const status = bankStatus(id);
@@ -65,7 +65,7 @@ test('les banques supérieures exigent flotte, chiffre d’affaires et réputati
     assert.ok(status.missing, id);
   }
 
-  reset([60000], [], { missions: 15, revenue: 40000, reputation: 55, money: 24000 });
+  reset([60000], [], { missions: 15, revenue: 40000, money: 24000 });
   assert.equal(bankStatus('helvia').eligible, true);
 });
 
@@ -102,7 +102,8 @@ test('le devis est plafonné par la capacité réelle et demande un apport', () 
   assert.equal(offer.capacity, 20000);
   assert.equal(offer.principal, 20000);
   assert.equal(offer.apport, 2000);
-  assert.ok(offer.daily > 0);
+  assert.equal(offer.interest, 960);
+  assert.equal(offer.daily, 350);
   assert.ok(offer.total > offer.principal);
 
   reset();

@@ -147,10 +147,10 @@ compte.
   **MÉRIDIEN & FILS** et **ORBIS**, avec leurs visuels d’agence dédiés.
   Un seul prêt à la fois. La capacité d’emprunt se calcule avec un **socle**
   propre à chaque banque plus **50 % de la valeur d’achat de la flotte**,
-  plafonné par l’offre. Chaque banque impose ses conditions : livraisons,
-  chiffre d’affaires, réputation, valeur de flotte et prêts déjà remboursés.
+  plafonné par l'offre. Chaque banque impose ses conditions : livraisons,
+  chiffre d'affaires, valeur de flotte et prêts déjà remboursés.
   Un **apport de 10 %** doit rester disponible en trésorerie. Les taux vont de
-  **3,2 % à 5,8 % par an**, avec des durées de 30 à 365 jours. La demande se fait
+  **2,4 % à 4,6 % par mois**, avec des durées de 30 à 365 jours. La demande se fait
   directement depuis la carte de la banque, sans simulateur séparé.
 - **Classement mondial en ligne** : les joueurs gagnent **3 points par livraison
   terminée** et accumulent ces points pendant la saison. Les saisons durent

@@ -4,7 +4,7 @@
    démarrage plus rapide après la première visite.
    ============================================================ */
 
-const CACHE = 'etm-shell-v15';
+const CACHE = 'etm-shell-v16';
 const CORE = [
   '/',
   '/index.html',

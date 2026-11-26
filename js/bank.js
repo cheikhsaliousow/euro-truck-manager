@@ -22,7 +22,7 @@ export const BANKS = [
     image: 'assets/banks/nordis.webp',
     icon: 'landmark',
     tone: 'emerald',
-    rate: 0.032,
+    rate: 0.024,
     min: 5000,
     max: 100000,
     baseCapacity: 20000,
@@ -30,7 +30,6 @@ export const BANKS = [
     minFleetValue: 0,
     minDeliveries: 3,
     minRevenue: 0,
-    minReputation: 45,
     minLoansRepaid: 0,
     apportRatio: 0.10,
     terms: [30, 60, 90]
@@ -44,7 +43,7 @@ export const BANKS = [
     image: 'assets/banks/helvia.webp',
     icon: 'banknote',
     tone: 'blue',
-    rate: 0.038,
+    rate: 0.029,
     min: 5000,
     max: 250000,
     baseCapacity: 40000,
@@ -52,7 +51,6 @@ export const BANKS = [
     minFleetValue: 60000,
     minDeliveries: 15,
     minRevenue: 40000,
-    minReputation: 55,
     minLoansRepaid: 0,
     apportRatio: 0.10,
     terms: [60, 120, 180]
@@ -66,7 +64,7 @@ export const BANKS = [
     image: 'assets/banks/atlas.webp',
     icon: 'landmark',
     tone: 'indigo',
-    rate: 0.044,
+    rate: 0.034,
     min: 5000,
     max: 500000,
     baseCapacity: 60000,
@@ -74,7 +72,6 @@ export const BANKS = [
     minFleetValue: 200000,
     minDeliveries: 40,
     minRevenue: 200000,
-    minReputation: 65,
     minLoansRepaid: 1,
     apportRatio: 0.10,
     terms: [90, 180, 270]
@@ -88,7 +85,7 @@ export const BANKS = [
     image: 'assets/banks/meridian.webp',
     icon: 'briefcase',
     tone: 'amber',
-    rate: 0.050,
+    rate: 0.040,
     min: 5000,
     max: 800000,
     baseCapacity: 80000,
@@ -96,7 +93,6 @@ export const BANKS = [
     minFleetValue: 400000,
     minDeliveries: 100,
     minRevenue: 500000,
-    minReputation: 75,
     minLoansRepaid: 2,
     apportRatio: 0.10,
     terms: [120, 240, 365]
@@ -110,7 +106,7 @@ export const BANKS = [
     image: 'assets/banks/orbis.webp',
     icon: 'globe-2',
     tone: 'emerald',
-    rate: 0.058,
+    rate: 0.046,
     min: 5000,
     max: 1200000,
     baseCapacity: 100000,
@@ -118,7 +114,6 @@ export const BANKS = [
     minFleetValue: 700000,
     minDeliveries: 200,
     minRevenue: 1000000,
-    minReputation: 85,
     minLoansRepaid: 3,
     apportRatio: 0.10,
     terms: [180, 365]
@@ -153,7 +148,6 @@ export function bankStatus(bankOrId, state = S) {
   const totals = state.totals || {};
   const deliveries = Math.max(0, Number(totals.missions) || 0);
   const revenue = Math.max(0, Number(totals.revenue) || 0);
-  const reputation = Math.max(0, Number(state.company && state.company.reputation) || 50);
   const loansRepaid = Math.max(0, Number(careerState().loansRepaid) || 0);
   const minFleet = Math.max(0, Number(bank.minFleetValue) || 0);
   const capacity = bankCapacity(bank, state);
@@ -178,13 +172,6 @@ export function bankStatus(bankOrId, state = S) {
       ok: revenue >= bank.minRevenue,
       currentLabel: formatMoney(revenue),
       targetLabel: formatMoney(bank.minRevenue)
-    },
-    {
-      id: 'reputation',
-      label: 'Réputation',
-      ok: reputation >= bank.minReputation,
-      currentLabel: `${Math.round(reputation)}`,
-      targetLabel: `${Math.round(bank.minReputation)}`
     },
     {
       id: 'loans',
@@ -222,7 +209,7 @@ export function quote(bankId, amount, termDays) {
   const principal = eligible
     ? Math.round(clamp(Number(amount) || 0, bank.min, capacity))
     : 0;
-  const interest = principal * bank.rate * (term / 365);
+  const interest = principal * bank.rate * (term / 30);
   const total = Math.round(principal + interest);
   const daily = principal > 0 ? Math.ceil(total / term) : 0;
   const apport = principal > 0
