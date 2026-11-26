@@ -30,7 +30,7 @@ import { settings, setSetting, resetSettings } from './settings.js';
 import { BANKS, bankStatus, takeLoan, repayLoan, quote } from './bank.js';
 import { hireCandidate, refuseCandidate, fireDriver, assignEnsemble, unassignEnsemble, driverPermit, driverEnsemble, ensembleCompatible, freeVehicles, freeTrailers, trailerInUse, restDriver, trainDriver, renewDriverContract, allowedCategories, PERMIT_LABELS, requiredPermit } from './drivers.js';
 import { claimAllObjectives, claimObjective, objectivesSummary } from './objectives.js';
-import { NATIONAL_ZONE, ZONES, canOpenHub, canUnlockZone, reputationOf, zoneById } from './network.js';
+import { NATIONAL_ZONE, ZONES, canOpenHub, canUnlockZone, reputationOf, reputationTier, zoneById } from './network.js';
 import {
   renderMail, renderBank, renderBankSimulator, renderStats, renderObjectivesPage,
   renderAccount, renderRanking, renderSettingsPage, renderShop, renderOperations,
@@ -444,9 +444,33 @@ export function renderAll() {
   renderIcons();
 }
 
+function reputationTierKey(value) {
+  const score = Number(value) || 0;
+  if (score >= 90) return 'emerald';
+  if (score >= 75) return 'blue';
+  if (score >= 55) return 'amber';
+  if (score >= 35) return 'slate';
+  return 'rose';
+}
+
+function updateReputationWidget() {
+  const widget = document.getElementById('reputation-widget');
+  if (!widget) return;
+  const value = Math.round(reputationOf(S.company));
+  const tier = reputationTier(value);
+  widget.dataset.tier = reputationTierKey(value);
+  widget.title = `Réputation ${value}/100 · ${tier.label}`;
+  const ring = document.getElementById('reputation-ring-value');
+  if (ring) ring.setAttribute('stroke-dasharray', `${Math.max(0, Math.min(100, value))} 100`);
+  const score = document.getElementById('reputation-score');
+  if (score) score.textContent = String(value);
+}
+
 function renderHeader() {
   const wallet = document.getElementById('walletAmount');
   if (wallet) wallet.textContent = formatMoney(S.money);
+
+  updateReputationWidget();
 
   const missionsBadge = document.getElementById('missions-badge');
   if (missionsBadge) {
@@ -1615,6 +1639,7 @@ export function updateLiveUI() {
   updateClockUI();
   const wallet = document.getElementById('walletAmount');
   if (wallet) wallet.textContent = formatMoney(S.money);
+  updateReputationWidget();
 
   /* La messagerie ne contient que le fret et l'équipe : pas les alertes. */
   const unreadRequests = (S.offers || []).filter(offer => offer.read !== true).length;
@@ -2029,6 +2054,25 @@ const ACTIONS = {
     renderIcons();
   },
   'notifications-open': () => openNotifications(),
+  'reputation-info': () => {
+    const value = Math.round(reputationOf(S.company));
+    const tier = reputationTier(value);
+    openModal({
+      title: 'Réputation de l’entreprise',
+      sub: `${tier.label} · ${value}/100`,
+      body: `
+        <div class="rounded-xl border border-slate-200 p-4">
+          <div class="flex items-end justify-between gap-3">
+            <p class="text-[30px] font-extrabold text-slate-900 tabular-nums leading-none">${value}<span class="text-[12px] text-slate-400">/100</span></p>
+            <span class="chip chip--amber">${tier.label}</span>
+          </div>
+          <div class="gauge gauge--green mt-3"><span style="width:${Math.max(0, Math.min(100, value))}%"></span></div>
+        </div>
+        <p class="text-[11px] text-slate-700 mt-3"><b>+3 points</b> à chaque livraison terminée.</p>
+        <p class="text-[10px] text-slate-500 mt-1 leading-relaxed">La réputation améliore les tarifs proposés, aide à débloquer les zones internationales et donne accès aux agences.</p>`,
+      actions: [{ label: 'Fermer', className: 'btn-dark' }]
+    });
+  },
   'modal-close': () => closeModal(),
   'open-history': () => { S.missionTab = 'history'; showView('missions'); },
   'open-requests': () => {

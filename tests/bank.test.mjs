@@ -114,6 +114,10 @@ test('le devis est plafonné par la capacité réelle et demande un apport', () 
   assert.equal(offer.daily, 700);
   assert.ok(offer.total > offer.principal);
 
+  const short = quote('nordis', 20000, 7);
+  assert.equal(short.interest, 1000);
+  assert.equal(short.daily, 3000);
+
   reset();
   const unavailable = quote('orbis', 900000, 180);
   assert.equal(unavailable.eligible, false);

@@ -209,7 +209,9 @@ export function quote(bankId, amount, termDays) {
   const principal = eligible
     ? Math.round(clamp(Number(amount) || 0, bank.min, capacity))
     : 0;
-  const interest = principal * bank.rate * (term / 30);
+  /* Au moins un mois d'intérêts est facturé, même sur un prêt très court. */
+  const billedMonths = Math.max(1, term / 30);
+  const interest = principal * bank.rate * billedMonths;
   const total = Math.round(principal + interest);
   const daily = principal > 0 ? Math.ceil(total / term) : 0;
   const apport = principal > 0

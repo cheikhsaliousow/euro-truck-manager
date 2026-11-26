@@ -11,7 +11,7 @@ import { fuelIndex, offerDemandMultiplier } from './market.js';
 import { clientFidelity, recordClientDelivery } from './clients.js';
 import { productFitsVehicle, productTransportClasses, vehicleFitsLoad, vehicleRequirementLabelForProduct } from './cargo-rules.js';
 import {
-  NATIONAL_ZONE, addReputation, availableCountries, countryOfCity, deliveryReputationDelta,
+  NATIONAL_ZONE, addReputation, availableCountries, countryOfCity,
   hubBonus, reputationOf, reputationRateMultiplier, zoneBorderMinutes, zoneOfCountry,
   zoneRateBonus
 } from './network.js';
@@ -1588,7 +1588,8 @@ export function completeMission(missionId = null, showSummary = true) {
     if (Number(mission.incidentDelay) > 0) driver.stats.incidents = (Number(driver.stats.incidents) || 0) + 1;
   }
   const reputationBefore = reputationOf(S.company);
-  const reputationDelta = deliveryReputationDelta(lateMinutes);
+  /* Chaque livraison terminée rapporte 3 points de réputation. */
+  const reputationDelta = 3;
   const reputationAfter = addReputation(S.company, reputationDelta);
   recordClientDelivery(S.company, offer.shipper, S.gameMinutes, lateMinutes, net);
   const record = {

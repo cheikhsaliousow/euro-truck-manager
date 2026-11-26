@@ -775,6 +775,55 @@ body[data-background="missions"] .mission-row.is-active { background: rgba(241, 
 @media (max-width: 640px) {
   .bank-card__media { height: 140px; }
 }
+
+/* Jauge ronde de réputation dans la barre principale */
+.reputation-widget {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  flex: none;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+}
+.reputation-ring {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.reputation-ring circle {
+  fill: none;
+  stroke-width: 4;
+}
+.reputation-ring__track { stroke: #e2e8f0; }
+.reputation-ring__value {
+  stroke: #f59e0b;
+  stroke-linecap: round;
+  transition: stroke-dasharray .35s ease, stroke .35s ease;
+}
+.reputation-widget__score {
+  position: relative;
+  z-index: 1;
+  font-size: 10px;
+  font-weight: 800;
+  color: #334155;
+  font-variant-numeric: tabular-nums;
+}
+.reputation-widget[data-tier="emerald"] .reputation-ring__value { stroke: #059669; }
+.reputation-widget[data-tier="emerald"] .reputation-widget__score { color: #047857; }
+.reputation-widget[data-tier="blue"] .reputation-ring__value { stroke: #2563eb; }
+.reputation-widget[data-tier="blue"] .reputation-widget__score { color: #1d4ed8; }
+.reputation-widget[data-tier="amber"] .reputation-ring__value { stroke: #d97706; }
+.reputation-widget[data-tier="amber"] .reputation-widget__score { color: #b45309; }
+.reputation-widget[data-tier="slate"] .reputation-ring__value { stroke: #64748b; }
+.reputation-widget[data-tier="slate"] .reputation-widget__score { color: #475569; }
+.reputation-widget[data-tier="rose"] .reputation-ring__value { stroke: #e11d48; }
+.reputation-widget[data-tier="rose"] .reputation-widget__score { color: #be123c; }
+.reputation-widget:hover { background: #f8fafc; }
 .day-chart {
   display: grid;
   grid-template-columns: repeat(7, 1fr);

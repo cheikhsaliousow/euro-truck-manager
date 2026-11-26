@@ -150,7 +150,8 @@ compte.
   plafonné par l'offre. Chaque banque impose ses conditions : livraisons,
   chiffre d'affaires, valeur de flotte et prêts déjà remboursés.
   Un **apport de 20 %** doit rester disponible en trésorerie. Les taux vont de
-  **5 % à 25 % par mois**, avec des durées courtes de **7 à 120 jours**. La demande se fait
+  **5 % à 25 % par mois**, avec des durées courtes de **7 à 120 jours**. Un mois
+  d’intérêts minimum est facturé, même sur un prêt de 7 jours. La demande se fait
   directement depuis la carte de la banque, sans simulateur séparé.
 - **Classement mondial en ligne** : les joueurs gagnent **3 points par livraison
   terminée** et accumulent ces points pendant la saison. Les saisons durent
@@ -334,8 +335,9 @@ compte.
   | Balkans / Est | 82 | 70 | 2 dont 1 en centrale | 120 000 € |
   | Russie / Turquie | 90 | 110 | 3 dont 1 à l'Est | 250 000 € |
 
-  La **réputation** démarre à 50 et évolue à chaque livraison : +1,6 dans
-  les délais, −1,2 en retard, −2,4 après 3 h de retard. Les contrats
+  La **réputation** démarre à 50 et **gagne +3 points à chaque livraison
+  terminée**, jusqu’à 100. Une **jauge ronde** dans la barre principale affiche
+  en permanence le score et sa couleur ; un clic ouvre le détail. Les contrats
   internationaux paient **+5 à +24 %** selon la zone, les agences
   **+8 %** au départ de leur ville (+2 % pour le dépôt principal), et la
   réputation ajoute jusqu'à +6 %. Une **agence** ne s'ouvre que dans la
