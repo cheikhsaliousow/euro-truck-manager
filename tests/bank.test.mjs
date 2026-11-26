@@ -43,15 +43,15 @@ test('les cinq banques reprennent les noms et les visuels Euro Coach', () => {
   assert.equal(bankById('nordis').rate, 0.024);
 });
 
-test('NORDIS reste accessible sans flotte mais exige 3 livraisons', () => {
+test('NORDIS reste accessible sans flotte mais exige 15 livraisons', () => {
   reset([], [], { deliveries: 0 });
-  S.totals.missions = 2;
+  S.totals.missions = 14;
   let status = bankStatus('nordis');
   assert.equal(status.capacity, 20000);
   assert.equal(status.eligible, false);
   assert.equal(status.missing.id, 'deliveries');
 
-  S.totals.missions = 3;
+  S.totals.missions = 15;
   status = bankStatus('nordis');
   assert.equal(status.eligible, true);
   assert.equal(status.capacity, 20000);
@@ -65,19 +65,21 @@ test('les banques supérieures exigent flotte, chiffre d’affaires et prêts so
     assert.ok(status.missing, id);
   }
 
-  reset([60000], [], { missions: 15, revenue: 40000, money: 24000 });
+  reset([120000], [], {
+    missions: 30, revenue: 100000, money: 24000, loansRepaid: 1
+  });
   assert.equal(bankStatus('helvia').eligible, true);
 });
 
 test('les prêts déjà remboursés sont exigés pour les banques haut de gamme', () => {
-  reset([700000], [], {
-    missions: 200, revenue: 1000000, reputation: 85, loansRepaid: 2
+  reset([1000000], [], {
+    missions: 300, revenue: 1500000, loansRepaid: 3
   });
   assert.equal(bankStatus('meridien').eligible, true);
   assert.equal(bankStatus('orbis').eligible, false);
   assert.equal(bankStatus('orbis').missing.id, 'loans');
 
-  S.career.loansRepaid = 3;
+  S.career.loansRepaid = 4;
   assert.equal(bankStatus('orbis').eligible, true);
 });
 
@@ -86,24 +88,30 @@ test('la capacité augmente avec la valeur de la flotte', () => {
   assert.equal(bankCapacity('nordis'), 100000);
   assert.equal(bankCapacity('helvia'), 240000);
   assert.equal(bankCapacity('atlas'), 260000);
-  assert.equal(bankCapacity('meridien'), 280000);
+  assert.equal(bankCapacity('meridien'), 0);
   assert.equal(bankStatus('orbis').eligible, false);
 
-  reset([700000], [], {
-    missions: 200, revenue: 1000000, reputation: 85, loansRepaid: 3
+  reset([600000], [], {
+    missions: 150, revenue: 800000, loansRepaid: 3
+  });
+  assert.equal(bankStatus('meridien').eligible, true);
+  assert.equal(bankCapacity('meridien'), 380000);
+
+  reset([1000000], [], {
+    missions: 300, revenue: 1500000, loansRepaid: 4
   });
   assert.equal(bankStatus('orbis').eligible, true);
-  assert.equal(bankCapacity('orbis'), 450000);
+  assert.equal(bankCapacity('orbis'), 600000);
 });
 
 test('le devis est plafonné par la capacité réelle et demande un apport', () => {
   reset();
-  const offer = quote('nordis', 90000, 60);
+  const offer = quote('nordis', 90000, 45);
   assert.equal(offer.capacity, 20000);
   assert.equal(offer.principal, 20000);
-  assert.equal(offer.apport, 2000);
-  assert.equal(offer.interest, 960);
-  assert.equal(offer.daily, 350);
+  assert.equal(offer.apport, 4000);
+  assert.equal(offer.interest, 720);
+  assert.equal(offer.daily, 461);
   assert.ok(offer.total > offer.principal);
 
   reset();
@@ -116,5 +124,5 @@ test('le devis est plafonné par la capacité réelle et demande un apport', () 
 test('une durée inconnue retombe sur la première durée de la banque', () => {
   reset();
   const offer = quote('nordis', 15000, 999);
-  assert.equal(offer.term, 30);
+  assert.equal(offer.term, 15);
 });

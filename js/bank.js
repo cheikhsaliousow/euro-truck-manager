@@ -28,11 +28,11 @@ export const BANKS = [
     baseCapacity: 20000,
     fleetRatio: 0.5,
     minFleetValue: 0,
-    minDeliveries: 3,
-    minRevenue: 0,
+    minDeliveries: 15,
+    minRevenue: 25000,
     minLoansRepaid: 0,
-    apportRatio: 0.10,
-    terms: [30, 60, 90]
+    apportRatio: 0.20,
+    terms: [15, 30, 45]
   },
   {
     id: 'helvia',
@@ -48,12 +48,12 @@ export const BANKS = [
     max: 250000,
     baseCapacity: 40000,
     fleetRatio: 0.5,
-    minFleetValue: 60000,
-    minDeliveries: 15,
-    minRevenue: 40000,
-    minLoansRepaid: 0,
-    apportRatio: 0.10,
-    terms: [60, 120, 180]
+    minFleetValue: 120000,
+    minDeliveries: 30,
+    minRevenue: 100000,
+    minLoansRepaid: 1,
+    apportRatio: 0.20,
+    terms: [30, 60, 90]
   },
   {
     id: 'atlas',
@@ -69,12 +69,12 @@ export const BANKS = [
     max: 500000,
     baseCapacity: 60000,
     fleetRatio: 0.5,
-    minFleetValue: 200000,
-    minDeliveries: 40,
-    minRevenue: 200000,
-    minLoansRepaid: 1,
-    apportRatio: 0.10,
-    terms: [90, 180, 270]
+    minFleetValue: 300000,
+    minDeliveries: 80,
+    minRevenue: 350000,
+    minLoansRepaid: 2,
+    apportRatio: 0.20,
+    terms: [60, 90, 120]
   },
   {
     id: 'meridien',
@@ -90,12 +90,12 @@ export const BANKS = [
     max: 800000,
     baseCapacity: 80000,
     fleetRatio: 0.5,
-    minFleetValue: 400000,
-    minDeliveries: 100,
-    minRevenue: 500000,
-    minLoansRepaid: 2,
-    apportRatio: 0.10,
-    terms: [120, 240, 365]
+    minFleetValue: 600000,
+    minDeliveries: 150,
+    minRevenue: 800000,
+    minLoansRepaid: 3,
+    apportRatio: 0.20,
+    terms: [90, 120, 180]
   },
   {
     id: 'orbis',
@@ -111,12 +111,12 @@ export const BANKS = [
     max: 1200000,
     baseCapacity: 100000,
     fleetRatio: 0.5,
-    minFleetValue: 700000,
-    minDeliveries: 200,
-    minRevenue: 1000000,
-    minLoansRepaid: 3,
-    apportRatio: 0.10,
-    terms: [180, 365]
+    minFleetValue: 1000000,
+    minDeliveries: 300,
+    minRevenue: 1500000,
+    minLoansRepaid: 4,
+    apportRatio: 0.20,
+    terms: [120, 180]
   }
 ];
 
