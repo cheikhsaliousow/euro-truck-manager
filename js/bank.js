@@ -22,7 +22,7 @@ export const BANKS = [
     image: 'assets/banks/nordis.webp',
     icon: 'landmark',
     tone: 'emerald',
-    rate: 0.024,
+    rate: 0.05,
     min: 5000,
     max: 100000,
     baseCapacity: 20000,
@@ -32,7 +32,7 @@ export const BANKS = [
     minRevenue: 25000,
     minLoansRepaid: 0,
     apportRatio: 0.20,
-    terms: [15, 30, 45]
+    terms: [7, 15, 30]
   },
   {
     id: 'helvia',
@@ -43,7 +43,7 @@ export const BANKS = [
     image: 'assets/banks/helvia.webp',
     icon: 'banknote',
     tone: 'blue',
-    rate: 0.029,
+    rate: 0.08,
     min: 5000,
     max: 250000,
     baseCapacity: 40000,
@@ -53,7 +53,7 @@ export const BANKS = [
     minRevenue: 100000,
     minLoansRepaid: 1,
     apportRatio: 0.20,
-    terms: [30, 60, 90]
+    terms: [15, 30, 45]
   },
   {
     id: 'atlas',
@@ -64,7 +64,7 @@ export const BANKS = [
     image: 'assets/banks/atlas.webp',
     icon: 'landmark',
     tone: 'indigo',
-    rate: 0.034,
+    rate: 0.12,
     min: 5000,
     max: 500000,
     baseCapacity: 60000,
@@ -74,7 +74,7 @@ export const BANKS = [
     minRevenue: 350000,
     minLoansRepaid: 2,
     apportRatio: 0.20,
-    terms: [60, 90, 120]
+    terms: [30, 45, 60]
   },
   {
     id: 'meridien',
@@ -85,7 +85,7 @@ export const BANKS = [
     image: 'assets/banks/meridian.webp',
     icon: 'briefcase',
     tone: 'amber',
-    rate: 0.040,
+    rate: 0.18,
     min: 5000,
     max: 800000,
     baseCapacity: 80000,
@@ -95,7 +95,7 @@ export const BANKS = [
     minRevenue: 800000,
     minLoansRepaid: 3,
     apportRatio: 0.20,
-    terms: [90, 120, 180]
+    terms: [45, 60, 90]
   },
   {
     id: 'orbis',
@@ -106,7 +106,7 @@ export const BANKS = [
     image: 'assets/banks/orbis.webp',
     icon: 'globe-2',
     tone: 'emerald',
-    rate: 0.046,
+    rate: 0.25,
     min: 5000,
     max: 1200000,
     baseCapacity: 100000,
@@ -116,7 +116,7 @@ export const BANKS = [
     minRevenue: 1500000,
     minLoansRepaid: 4,
     apportRatio: 0.20,
-    terms: [120, 180]
+    terms: [60, 90, 120]
   }
 ];
 

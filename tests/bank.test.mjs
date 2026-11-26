@@ -40,7 +40,7 @@ test('les cinq banques reprennent les noms et les visuels Euro Coach', () => {
       'assets/banks/orbis.webp'
     ]
   );
-  assert.equal(bankById('nordis').rate, 0.024);
+  assert.equal(bankById('nordis').rate, 0.05);
 });
 
 test('NORDIS reste accessible sans flotte mais exige 15 livraisons', () => {
@@ -106,12 +106,12 @@ test('la capacité augmente avec la valeur de la flotte', () => {
 
 test('le devis est plafonné par la capacité réelle et demande un apport', () => {
   reset();
-  const offer = quote('nordis', 90000, 45);
+  const offer = quote('nordis', 90000, 30);
   assert.equal(offer.capacity, 20000);
   assert.equal(offer.principal, 20000);
   assert.equal(offer.apport, 4000);
-  assert.equal(offer.interest, 720);
-  assert.equal(offer.daily, 461);
+  assert.equal(offer.interest, 1000);
+  assert.equal(offer.daily, 700);
   assert.ok(offer.total > offer.principal);
 
   reset();
@@ -124,5 +124,5 @@ test('le devis est plafonné par la capacité réelle et demande un apport', () 
 test('une durée inconnue retombe sur la première durée de la banque', () => {
   reset();
   const offer = quote('nordis', 15000, 999);
-  assert.equal(offer.term, 15);
+  assert.equal(offer.term, 7);
 });

@@ -150,7 +150,7 @@ compte.
   plafonné par l'offre. Chaque banque impose ses conditions : livraisons,
   chiffre d'affaires, valeur de flotte et prêts déjà remboursés.
   Un **apport de 20 %** doit rester disponible en trésorerie. Les taux vont de
-  **2,4 % à 4,6 % par mois**, avec des durées courtes de **15 à 180 jours**. La demande se fait
+  **5 % à 25 % par mois**, avec des durées courtes de **7 à 120 jours**. La demande se fait
   directement depuis la carte de la banque, sans simulateur séparé.
 - **Classement mondial en ligne** : les joueurs gagnent **3 points par livraison
   terminée** et accumulent ces points pendant la saison. Les saisons durent
