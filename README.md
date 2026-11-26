@@ -367,8 +367,10 @@ compte.
 - **Récompenses publicitaires** : dans **Plus → Récompenses**, le joueur
   regarde jusqu’à **5 publicités rewarded de 15 secondes par jour**, avec
   **2 / 3 / 4 / 5 / 6 pièces** (20 pièces maximum par jour). Quand les 5 pubs
-  sont terminées, un **coffre quotidien** donne **2 500 € + 5 pièces**.
+  sont terminées, un **coffre quotidien** donne **5 000 € + 5 pièces**.
   Une **série de 7 jours complets** ajoute **25 pièces** au coffre suivant.
+  Trois **publicités de réparation** par jour restaurent **25 % d’usure**
+  sur le véhicule choisi, sans passer par un garage.
   Le compteur repart à zéro chaque jour de jeu. Le format rewarded est
   volontairement optionnel et moins intrusif qu’un interstitiel. En production,
   la durée exacte sera imposée par la régie et le jeu attendra le callback de

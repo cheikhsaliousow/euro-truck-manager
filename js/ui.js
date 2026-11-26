@@ -39,8 +39,8 @@ import {
 import { addTransaction, grantBonusCash } from './finance.js';
 import { coinPriceOf, coinSaleValue, isCoinVehicle } from './coin-prices.js';
 import {
-  ADS_PER_DAY, AD_SECONDS, AD_STREAK_DAYS, AD_STREAK_COINS,
-  adProgress, claimAdReward, claimAdChest
+  ADS_PER_DAY, AD_SECONDS, AD_STREAK_DAYS, AD_STREAK_COINS, REPAIR_WEAR_PERCENT,
+  adProgress, claimAdReward, claimAdChest, repairAdProgress, claimRepairAd
 } from './ad-rewards.js';
 import { recordCoinDelta } from './anti-cheat.js';
 import { leaveOnlineRanking, setOnlineEnabled, setServerUrl } from './online-ranking.js';
@@ -1203,12 +1203,13 @@ function specSheet(vehicle, mode) {
 export function renderFleetMaintenance() {
   const box = document.getElementById('fleet-maintenance');
   if (!box) return;
+  const repairAds = repairAdProgress(S.gameMinutes, S.repairAdDay, S.repairAdsWatched);
 
   box.innerHTML = `
     <div class="panel overflow-hidden">
       <div class="panel-head">
         <p class="panel-title">Entretien de la flotte</p>
-        <p class="panel-sub">État de la flotte · révisions des camions depuis la carte</p>
+        <p class="panel-sub">État de la flotte · réparations pub : ${repairAds.remaining}/${repairAds.total} restantes</p>
       </div>
       ${[...S.fleet, ...(S.trailers || [])].map(vehicle => {
         const due = maintenanceDueKm(vehicle);
@@ -1247,6 +1248,10 @@ export function renderFleetMaintenance() {
                 </button>
                 ${atGarage ? '' : `<p class="text-[8px] text-slate-400 mt-1">${esc(vehicle.city || '')}</p>`}`
               : `<p class="text-[8px] text-slate-400 mt-1 max-w-[110px]">Sur la carte : cliquez sur le camion.</p>`}
+              ${wear > 0 ? `<button type="button" data-action="fleet-ad-repair" data-id="${vehicle.id}" ${repairAds.remaining ? '' : 'disabled'}
+                class="mt-1.5 w-full rounded-md px-2 py-1 text-[9px] font-bold transition ${repairAds.remaining ? 'bg-amber-100 text-amber-900 hover:bg-amber-200' : 'bg-slate-100 text-slate-400 cursor-not-allowed'}">
+                ${icon('clapperboard', 'w-3 h-3 inline-block mr-0.5')} Réparer ${REPAIR_WEAR_PERCENT} % · pub
+              </button>` : ''}
             </div>
           </div>`;
       }).join('')}
@@ -1273,7 +1278,7 @@ export function fitFleetToViewport() {
 
 export function renderFleet() {
   requestAnimationFrame(fitFleetToViewport);
-  const tab = ['shop', 'trailers'].includes(S.fleetTab) ? S.fleetTab : 'mine';
+  const tab = ['shop', 'trailers', 'maintenance'].includes(S.fleetTab) ? S.fleetTab : 'mine';
   const parkTab = S.parkTab === 'trailers' ? 'trailers' : 'trucks';
   const trailerPark = S.trailers || [];
   const isOwnedTrailers = tab === 'mine' && parkTab === 'trailers';
@@ -1847,12 +1852,12 @@ function openGarageChooser(truckId) {
 let adTimer = 0;
 let adTimeout = 0;
 
-function adPlayerBody(reward, seconds) {
+function adPlayerBody(rewardLabel, seconds) {
   return `
     <div class="ad-player">
       <p class="ad-player__tag">Publicité rewarded · ${AD_SECONDS} s</p>
       <p class="ad-player__title">Votre récompense arrive</p>
-      <p class="ad-player__sub">Restez jusqu’à la fin pour recevoir ${formatCoins(reward)}.</p>
+      <p class="ad-player__sub">Restez jusqu’à la fin pour recevoir ${rewardLabel}.</p>
       <p class="ad-player__count" id="ad-countdown">${seconds}</p>
       <div class="ad-player__bar"><span id="ad-progress" style="width:0%"></span></div>
     </div>
@@ -1860,57 +1865,47 @@ function adPlayerBody(reward, seconds) {
     <p class="text-[9px] text-slate-500 mt-2 text-center">Aucune publicité réelle n’est diffusée : le système est simulé pour le prototype.</p>`;
 }
 
-function watchAd() {
-  const progress = adProgress(S.gameMinutes, S.adDay, S.adsWatched);
-  if (!progress.nextReward) {
-    toast('Les récompenses pub du jour sont terminées. Revenez demain.', {
-      icon: 'clock', tone: 'amber'
-    });
-    return;
-  }
+function playRewardedAd({ title, sub, rewardLabel, claimHtml }) {
   clearInterval(adTimer);
   clearTimeout(adTimeout);
   const total = AD_SECONDS;
   const endAt = Date.now() + total * 1000;
   let shown = total;
   openModal({
-    title: 'Publicité',
-    sub: `Récompense : ${formatCoins(progress.nextReward)}`,
-    body: adPlayerBody(progress.nextReward, total),
+    title,
+    sub,
+    body: adPlayerBody(rewardLabel, total),
     actions: [{ label: 'Fermer', className: 'btn-light' }]
   });
+  const stop = () => {
+    clearInterval(adTimer);
+    clearTimeout(adTimeout);
+    adTimer = 0;
+    adTimeout = 0;
+  };
   const finish = () => {
     const modal = document.getElementById('modal');
     if (!modal || modal.classList.contains('hidden')) {
-      clearInterval(adTimer);
-      clearTimeout(adTimeout);
-      adTimer = 0;
-      adTimeout = 0;
+      stop();
       return;
     }
-    if (document.getElementById('ad-claim-slot')) {
-      const slot = document.getElementById('ad-claim-slot');
-      slot.innerHTML = `<button type="button" class="btn-dark w-full mt-3" data-action="ad-claim">${coinIcon(14)} Récupérer +${formatCoins(progress.nextReward)}</button>`;
+    const slot = document.getElementById('ad-claim-slot');
+    if (slot) {
+      slot.innerHTML = claimHtml;
       const bar = document.getElementById('ad-progress');
       if (bar) bar.style.width = '100%';
       const countdown = document.getElementById('ad-countdown');
       if (countdown) countdown.textContent = '0';
       if (window.lucide) window.lucide.createIcons();
     }
-    clearInterval(adTimer);
-    clearTimeout(adTimeout);
-    adTimer = 0;
-    adTimeout = 0;
+    stop();
   };
   adTimeout = setTimeout(finish, total * 1000);
   adTimer = setInterval(() => {
     const modal = document.getElementById('modal');
     const countdown = document.getElementById('ad-countdown');
     if (!modal || modal.classList.contains('hidden') || !countdown) {
-      clearInterval(adTimer);
-      clearTimeout(adTimeout);
-      adTimer = 0;
-      adTimeout = 0;
+      stop();
       return;
     }
     const remaining = Math.max(0, Math.ceil((endAt - Date.now()) / 1000));
@@ -1922,6 +1917,45 @@ function watchAd() {
     }
     if (Date.now() >= endAt) finish();
   }, 200);
+}
+
+function watchAd() {
+  const progress = adProgress(S.gameMinutes, S.adDay, S.adsWatched);
+  if (!progress.nextReward) {
+    toast('Les récompenses pub du jour sont terminées. Revenez demain.', {
+      icon: 'clock', tone: 'amber'
+    });
+    return;
+  }
+  const reward = progress.nextReward;
+  playRewardedAd({
+    title: 'Publicité',
+    sub: `Récompense : ${formatCoins(reward)}`,
+    rewardLabel: formatCoins(reward),
+    claimHtml: `<button type="button" class="btn-dark w-full mt-3" data-action="ad-claim">${coinIcon(14)} Récupérer +${formatCoins(reward)}</button>`
+  });
+}
+
+function watchRepairAd(truckId) {
+  const vehicle = [...(S.fleet || []), ...(S.trailers || [])].find(item => item.id === truckId);
+  if (!vehicle) return;
+  const progress = repairAdProgress(S.gameMinutes, S.repairAdDay, S.repairAdsWatched);
+  if (!progress.remaining) {
+    toast('Les réparations publicitaires du jour sont épuisées.', {
+      icon: 'clock', tone: 'amber'
+    });
+    return;
+  }
+  if ((Number(vehicle.wear) || 0) <= 0) {
+    toast('Ce véhicule n’a aucune usure à réparer.', { icon: 'wrench', tone: 'amber' });
+    return;
+  }
+  playRewardedAd({
+    title: 'Publicité · réparation',
+    sub: `${vehicle.brand} ${vehicle.model} · réparation de ${REPAIR_WEAR_PERCENT} %`,
+    rewardLabel: `${REPAIR_WEAR_PERCENT} % de réparation`,
+    claimHtml: `<button type="button" class="btn-dark w-full mt-3" data-action="repair-ad-claim" data-id="${vehicle.id}">${icon('wrench', 'w-4 h-4')} Récupérer la réparation</button>`
+  });
 }
 
 function claimAd() {
@@ -1956,6 +1990,45 @@ function claimAd() {
         ${result.nextReward
           ? `<p class="ad-success__next">Prochaine récompense : ${formatCoins(result.nextReward)}</p>`
           : `<p class="ad-success__next">Revenez demain pour ${ADS_PER_DAY} nouvelles récompenses.</p>`}
+      </div>`,
+    actions: [{ label: 'Fermer', className: 'btn-dark' }]
+  });
+}
+
+function claimRepairAdReward(truckId) {
+  const vehicle = [...(S.fleet || []), ...(S.trailers || [])].find(item => item.id === truckId);
+  if (!vehicle) return;
+  const result = claimRepairAd(S.gameMinutes, S.repairAdDay, S.repairAdsWatched);
+  if (!result.claimed) {
+    toast(result.reason || 'Réparation publicitaire indisponible.', {
+      icon: 'clock', tone: 'amber'
+    });
+    return;
+  }
+  S.repairAdDay = result.day;
+  S.repairAdsWatched = result.watched;
+  const before = Math.max(0, Math.round(Number(vehicle.wear) || 0));
+  vehicle.wear = Math.max(0, before - REPAIR_WEAR_PERCENT);
+  const after = Math.round(vehicle.wear);
+  notify(
+    'Réparation publicitaire',
+    `${vehicle.brand} ${vehicle.model} · usure ${before} % → ${after} % · ${result.remaining} pub(s) de réparation restante(s).`,
+    'fleet'
+  );
+  toast(`Réparation de ${REPAIR_WEAR_PERCENT} % · ${vehicle.plate || ''}`, {
+    icon: 'wrench', tone: 'green', ms: 5000
+  });
+  renderFleetMaintenance();
+  renderIcons();
+  openModal({
+    title: 'Véhicule réparé',
+    sub: `${vehicle.brand} ${vehicle.model}${vehicle.plate ? ` · ${vehicle.plate}` : ''}`,
+    body: `
+      <div class="ad-success">
+        <span class="ad-success__coin">${icon('wrench', 'w-10 h-10 text-emerald-600')}</span>
+        <p class="ad-success__amount">− ${REPAIR_WEAR_PERCENT} % d’usure</p>
+        <p class="ad-success__sub">Usure : ${before} % → ${after} %</p>
+        <p class="ad-success__next">${result.remaining} réparation${result.remaining > 1 ? 's' : ''} publicitaire${result.remaining > 1 ? 's' : ''} restante${result.remaining > 1 ? 's' : ''} aujourd’hui.</p>
       </div>`,
     actions: [{ label: 'Fermer', className: 'btn-dark' }]
   });
@@ -2356,6 +2429,8 @@ const ACTIONS = {
   'fleet-service': (el) => {
     if (serviceVehicle(el.dataset.id)) renderFleetMaintenance();
   },
+  'fleet-ad-repair': (el) => watchRepairAd(el.dataset.id),
+  'repair-ad-claim': (el) => claimRepairAdReward(el.dataset.id),
   'fleet-sell': (el) => {
     const vehicle = S.fleet.find(item => item.id === el.dataset.id);
     if (!vehicle) return;

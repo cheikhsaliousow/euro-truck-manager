@@ -8,8 +8,8 @@ import test from 'node:test';
 
 import {
   AD_FORMAT, AD_SECONDS, AD_REWARDS, ADS_PER_DAY, AD_TOTAL_COINS, AD_CHEST_CASH,
-  AD_CHEST_COINS, AD_STREAK_DAYS, AD_STREAK_COINS, adDay, adChestProgress, adProgress,
-  claimAdReward, claimAdChest
+  AD_CHEST_COINS, AD_STREAK_DAYS, AD_STREAK_COINS, REPAIR_ADS_PER_DAY, REPAIR_WEAR_PERCENT,
+  adDay, adChestProgress, adProgress, repairAdProgress, claimAdReward, claimAdChest, claimRepairAd
 } from '../js/ad-rewards.js';
 
 test('le format rewarded reste rentable et les gains restent mesurés', () => {
@@ -84,4 +84,23 @@ test('la série continue jour après jour et offre un bonus tous les sept jours'
   assert.equal(streak, AD_STREAK_DAYS);
   assert.equal(weekly, true);
   assert.equal(claimAdChest(AD_STREAK_DAYS * 1440, AD_STREAK_DAYS, 5, chest, streak, -1).streak, 1);
+});
+
+test('les réparations publicitaires sont limitées et réparent 25 % d’usure', () => {
+  assert.equal(REPAIR_ADS_PER_DAY, 3);
+  assert.equal(REPAIR_WEAR_PERCENT, 25);
+  let day = 0;
+  let watched = 0;
+  for (let index = 0; index < REPAIR_ADS_PER_DAY; index += 1) {
+    const result = claimRepairAd(0, day, watched);
+    assert.equal(result.claimed, true);
+    day = result.day;
+    watched = result.watched;
+  }
+  assert.equal(repairAdProgress(0, day, watched).remaining, 0);
+  assert.equal(claimRepairAd(0, day, watched).claimed, false);
+
+  const nextDay = claimRepairAd(1440, 0, watched);
+  assert.equal(nextDay.claimed, true);
+  assert.equal(nextDay.watched, 1);
 });

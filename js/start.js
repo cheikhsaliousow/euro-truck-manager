@@ -463,6 +463,8 @@ function createCompany() {
   S.adChestDay = -1;
   S.adStreak = 0;
   S.adStreakLastDay = -1;
+  S.repairAdDay = -1;
+  S.repairAdsWatched = 0;
   S.drivers = [];
   S.candidates = [];
   S.driverPayrollAt = 0;

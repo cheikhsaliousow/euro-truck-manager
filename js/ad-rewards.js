@@ -13,9 +13,11 @@ export const ADS_PER_DAY = AD_REWARDS.length;
 export const AD_TOTAL_COINS = AD_REWARDS.reduce((sum, value) => sum + value, 0);
 export const AD_SECONDS = 15;
 export const AD_CHEST_COINS = 5;
-export const AD_CHEST_CASH = 2500;
+export const AD_CHEST_CASH = 5000;
 export const AD_STREAK_DAYS = 7;
 export const AD_STREAK_COINS = 25;
+export const REPAIR_ADS_PER_DAY = 3;
+export const REPAIR_WEAR_PERCENT = 25;
 
 export function adDay(gameMinutes) {
   return Math.floor(Math.max(0, Number(gameMinutes) || 0) / 1440);
@@ -63,6 +65,32 @@ export function claimAdChest(gameMinutes, day, watched, chestDay, streak, lastFu
     weekly,
     coins: AD_CHEST_COINS + (weekly ? AD_STREAK_COINS : 0),
     cash: AD_CHEST_CASH
+  };
+}
+
+export function repairAdProgress(gameMinutes, day, watched) {
+  const today = adDay(gameMinutes);
+  const count = Number(day) === today
+    ? Math.max(0, Math.min(REPAIR_ADS_PER_DAY, Number(watched) || 0))
+    : 0;
+  return {
+    day: today,
+    watched: count,
+    remaining: REPAIR_ADS_PER_DAY - count,
+    total: REPAIR_ADS_PER_DAY
+  };
+}
+
+export function claimRepairAd(gameMinutes, day, watched) {
+  const progress = repairAdProgress(gameMinutes, day, watched);
+  if (!progress.remaining) {
+    return { claimed: false, reason: 'Les réparations publicitaires du jour sont épuisées.' };
+  }
+  return {
+    claimed: true,
+    day: progress.day,
+    watched: progress.watched + 1,
+    remaining: progress.remaining - 1
   };
 }
 
