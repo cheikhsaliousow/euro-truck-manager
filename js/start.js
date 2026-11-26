@@ -411,7 +411,7 @@ function createCompany() {
     country: form.country,
     continent: 'europe',
     foundedAt: 0,
-    reputation: 50,
+    reputation: 0,
     zones: [NATIONAL_ZONE],
     hubs: [form.homeCity],
     clients: {}

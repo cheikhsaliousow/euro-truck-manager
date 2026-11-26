@@ -335,7 +335,7 @@ compte.
   | Balkans / Est | 82 | 70 | 2 dont 1 en centrale | 120 000 € |
   | Russie / Turquie | 90 | 110 | 3 dont 1 à l'Est | 250 000 € |
 
-  La **réputation** démarre à 50 et **gagne +3 points à chaque livraison
+  La **réputation** démarre à **0** et **gagne +3 points à chaque livraison
   terminée**, jusqu’à 100. Une **jauge ronde** dans la barre principale affiche
   en permanence le score et sa couleur ; un clic ouvre le détail. Les contrats
   internationaux paient **+5 à +24 %** selon la zone, les agences

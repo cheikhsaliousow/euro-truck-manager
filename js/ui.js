@@ -461,7 +461,7 @@ function updateReputationWidget() {
   widget.dataset.tier = reputationTierKey(value);
   widget.title = `Réputation ${value}/100 · ${tier.label}`;
   const ring = document.getElementById('reputation-ring-value');
-  if (ring) ring.setAttribute('stroke-dasharray', `${Math.max(0, Math.min(100, value))} 100`);
+  if (ring) ring.style.strokeDasharray = `${Math.max(0, Math.min(100, value))} 100`;
   const score = document.getElementById('reputation-score');
   if (score) score.textContent = String(value);
 }

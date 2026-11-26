@@ -778,52 +778,108 @@ body[data-background="missions"] .mission-row.is-active { background: rgba(241, 
 
 /* Jauge ronde de réputation dans la barre principale */
 .reputation-widget {
+  --rep-color: #d97706;
+  --rep-dot: #f59e0b;
   position: relative;
   display: grid;
   place-items: center;
-  width: 38px;
-  height: 38px;
+  width: 42px;
+  height: 42px;
   flex: none;
-  border: 0;
+  border: 1px solid #e2e8f0;
   border-radius: 50%;
-  background: transparent;
+  background:
+    radial-gradient(circle at 32% 24%, #ffffff 0%, #f8fafc 62%, #eef2f6 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .95),
+    0 3px 8px rgba(15, 23, 42, .08);
   cursor: pointer;
+  transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease;
+}
+.reputation-widget:hover {
+  transform: translateY(-1px) scale(1.03);
+  border-color: #cbd5e1;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .95),
+    0 5px 12px rgba(15, 23, 42, .14);
 }
 .reputation-ring {
   position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
+  inset: 2px;
+  width: calc(100% - 4px);
+  height: calc(100% - 4px);
+  transform: rotate(-90deg);
 }
 .reputation-ring circle {
   fill: none;
-  stroke-width: 4;
+  stroke-width: 3.6;
 }
 .reputation-ring__track { stroke: #e2e8f0; }
 .reputation-ring__value {
-  stroke: #f59e0b;
+  stroke: var(--rep-color);
   stroke-linecap: round;
-  transition: stroke-dasharray .35s ease, stroke .35s ease;
+  transition: stroke-dasharray .55s cubic-bezier(.2, .8, .2, 1), stroke .3s ease;
+  filter: drop-shadow(0 0 2px rgba(15, 23, 42, .18));
 }
 .reputation-widget__score {
   position: relative;
   z-index: 1;
-  font-size: 10px;
-  font-weight: 800;
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: -.03em;
   color: #334155;
   font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 0 #ffffff;
 }
-.reputation-widget[data-tier="emerald"] .reputation-ring__value { stroke: #059669; }
+.reputation-widget::after {
+  content: '';
+  position: absolute;
+  right: -1px;
+  bottom: -1px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  border: 1.5px solid #ffffff;
+  background: var(--rep-dot);
+  box-shadow: 0 1px 3px rgba(15, 23, 42, .18);
+}
+.reputation-widget[data-tier="emerald"] {
+  --rep-color: #059669;
+  --rep-dot: #10b981;
+  border-color: #a7f3d0;
+}
 .reputation-widget[data-tier="emerald"] .reputation-widget__score { color: #047857; }
-.reputation-widget[data-tier="blue"] .reputation-ring__value { stroke: #2563eb; }
+.reputation-widget[data-tier="blue"] {
+  --rep-color: #2563eb;
+  --rep-dot: #3b82f6;
+  border-color: #bfdbfe;
+}
 .reputation-widget[data-tier="blue"] .reputation-widget__score { color: #1d4ed8; }
-.reputation-widget[data-tier="amber"] .reputation-ring__value { stroke: #d97706; }
+.reputation-widget[data-tier="amber"] {
+  --rep-color: #d97706;
+  --rep-dot: #f59e0b;
+  border-color: #fde68a;
+}
 .reputation-widget[data-tier="amber"] .reputation-widget__score { color: #b45309; }
-.reputation-widget[data-tier="slate"] .reputation-ring__value { stroke: #64748b; }
+.reputation-widget[data-tier="slate"] {
+  --rep-color: #64748b;
+  --rep-dot: #94a3b8;
+  border-color: #cbd5e1;
+}
 .reputation-widget[data-tier="slate"] .reputation-widget__score { color: #475569; }
-.reputation-widget[data-tier="rose"] .reputation-ring__value { stroke: #e11d48; }
+.reputation-widget[data-tier="rose"] {
+  --rep-color: #e11d48;
+  --rep-dot: #f43f5e;
+  border-color: #fecdd3;
+}
 .reputation-widget[data-tier="rose"] .reputation-widget__score { color: #be123c; }
-.reputation-widget:hover { background: #f8fafc; }
+.reputation-widget[data-tier="emerald"] .reputation-ring__value {
+  animation: reputationGlow 2.6s ease-in-out infinite;
+}
+@keyframes reputationGlow {
+  0%, 100% { filter: drop-shadow(0 0 1px rgba(16, 185, 129, .35)); }
+  50% { filter: drop-shadow(0 0 5px rgba(16, 185, 129, .65)); }
+}
 .day-chart {
   display: grid;
   grid-template-columns: repeat(7, 1fr);
