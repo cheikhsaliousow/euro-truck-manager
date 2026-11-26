@@ -7,7 +7,9 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import {
-  AD_FORMAT, AD_SECONDS, AD_REWARDS, ADS_PER_DAY, AD_TOTAL_COINS, adDay, adProgress, claimAdReward
+  AD_FORMAT, AD_SECONDS, AD_REWARDS, ADS_PER_DAY, AD_TOTAL_COINS, AD_CHEST_CASH,
+  AD_CHEST_COINS, AD_STREAK_DAYS, AD_STREAK_COINS, adDay, adChestProgress, adProgress,
+  claimAdReward, claimAdChest
 } from '../js/ad-rewards.js';
 
 test('le format rewarded reste rentable et les gains restent mesurés', () => {
@@ -47,4 +49,39 @@ test('les récompenses augmentent puis s’arrêtent après cinq publicités', (
   assert.equal(blocked.claimed, false);
   assert.equal(blocked.reward, 0);
   assert.equal(blocked.nextReward, 0);
+});
+
+test('le coffre quotidien exige les cinq publicités et ne s’ouvre qu’une fois', () => {
+  const day = 0;
+  const tooEarly = claimAdChest(0, day, 4, -1, 0, -1);
+  assert.equal(tooEarly.claimed, false);
+
+  const first = claimAdChest(0, day, 5, -1, 0, -1);
+  assert.equal(first.claimed, true);
+  assert.equal(first.cash, AD_CHEST_CASH);
+  assert.equal(first.coins, AD_CHEST_COINS);
+  assert.equal(first.streak, 1);
+  assert.equal(adChestProgress(0, 0).claimed, true);
+
+  const again = claimAdChest(0, day, 5, 0, 1, 0);
+  assert.equal(again.claimed, false);
+  assert.match(again.reason, /déjà/);
+});
+
+test('la série continue jour après jour et offre un bonus tous les sept jours', () => {
+  let streak = 0;
+  let last = -1;
+  let chest = -1;
+  let weekly = false;
+  for (let day = 0; day < AD_STREAK_DAYS; day += 1) {
+    const result = claimAdChest(day * 1440, day, 5, chest, streak, last);
+    assert.equal(result.claimed, true);
+    streak = result.streak;
+    last = result.day;
+    chest = result.day;
+    weekly = result.weekly;
+  }
+  assert.equal(streak, AD_STREAK_DAYS);
+  assert.equal(weekly, true);
+  assert.equal(claimAdChest(AD_STREAK_DAYS * 1440, AD_STREAK_DAYS, 5, chest, streak, -1).streak, 1);
 });

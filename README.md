@@ -366,14 +366,17 @@ compte.
 - **Historique** des livraisons et **journal des notifications**.
 - **Récompenses publicitaires** : dans **Plus → Récompenses**, le joueur
   regarde jusqu’à **5 publicités rewarded de 15 secondes par jour**, avec
-  **2 / 3 / 4 / 5 / 6 pièces** (20 pièces maximum par jour). Le compteur repart
-  à zéro chaque jour de jeu. Le format rewarded est volontairement optionnel et
-  moins intrusif qu’un interstitiel. En production, la durée exacte sera imposée
-  par la régie et le jeu attendra le callback de récompense du SDK.
-  **Aucun achat intégré, pack, trésorerie ou bonus ne s’achète avec de l’argent
-  réel.** Les pièces servent uniquement à **terminer un trajet instantanément**
-  — **1 pièce par tranche de 25 km restants**, minimum 1, maximum 100 par trajet
-  — et à acheter les **modèles Premium** du concessionnaire.
+  **2 / 3 / 4 / 5 / 6 pièces** (20 pièces maximum par jour). Quand les 5 pubs
+  sont terminées, un **coffre quotidien** donne **2 500 € + 5 pièces**.
+  Une **série de 7 jours complets** ajoute **25 pièces** au coffre suivant.
+  Le compteur repart à zéro chaque jour de jeu. Le format rewarded est
+  volontairement optionnel et moins intrusif qu’un interstitiel. En production,
+  la durée exacte sera imposée par la régie et le jeu attendra le callback de
+  récompense du SDK. **Aucun achat intégré, pack, trésorerie ou bonus ne
+  s’achète avec de l’argent réel.** Les pièces servent uniquement à **terminer
+  un trajet instantanément** — **1 pièce par tranche de 25 km restants**, minimum
+  1, maximum 100 par trajet — et à acheter les **modèles Premium** du
+  concessionnaire.
 - **Drapeaux** des pays : images PNG locales (149 pays, 55 Ko au total),
   affichées dans la création, la Flotte, le Classement et la carte.
 - **Flotte fluide** : seules les photos du véhicule affiché et de ses voisins

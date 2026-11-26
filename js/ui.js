@@ -36,9 +36,12 @@ import {
   renderAccount, renderRanking, renderSettingsPage, renderRewards, renderOperations,
   renderNetwork, refreshRankingOnline
 } from './pages.js';
-import { addTransaction } from './finance.js';
+import { addTransaction, grantBonusCash } from './finance.js';
 import { coinPriceOf, coinSaleValue, isCoinVehicle } from './coin-prices.js';
-import { ADS_PER_DAY, AD_SECONDS, adProgress, claimAdReward } from './ad-rewards.js';
+import {
+  ADS_PER_DAY, AD_SECONDS, AD_STREAK_DAYS, AD_STREAK_COINS,
+  adProgress, claimAdReward, claimAdChest
+} from './ad-rewards.js';
 import { recordCoinDelta } from './anti-cheat.js';
 import { leaveOnlineRanking, setOnlineEnabled, setServerUrl } from './online-ranking.js';
 import { hasGarageIn } from './sites.js';
@@ -1958,6 +1961,53 @@ function claimAd() {
   });
 }
 
+function claimAdChestReward() {
+  const result = claimAdChest(
+    S.gameMinutes,
+    S.adDay,
+    S.adsWatched,
+    S.adChestDay,
+    S.adStreak,
+    S.adStreakLastDay
+  );
+  if (!result.claimed) {
+    toast(result.reason || 'Le coffre publicitaire n’est pas disponible.', {
+      icon: 'gift', tone: 'amber'
+    });
+    return;
+  }
+  S.adChestDay = result.day;
+  S.adStreak = result.streak;
+  S.adStreakLastDay = result.day;
+  grantBonusCash(result.cash, 'Coffre publicitaire');
+  S.coins = (Number(S.coins) || 0) + result.coins;
+  S.coinsEarned = (Number(S.coinsEarned) || 0) + result.coins;
+  S.adCoinsEarned = (Number(S.adCoinsEarned) || 0) + result.coins;
+  recordCoinDelta(result.coins, 'Coffre publicitaire');
+  notify(
+    'Coffre publicitaire',
+    `${formatMoney(result.cash)} + ${formatCoins(result.coins)} · série ${result.streak} jour${result.streak > 1 ? 's' : ''}.`,
+    'finance'
+  );
+  toast(`Coffre ouvert · ${formatMoney(result.cash)} + ${formatCoins(result.coins)}`, {
+    icon: 'gift', tone: 'green', ms: 5000
+  });
+  renderRewards();
+  renderHeader();
+  renderIcons();
+  openModal({
+    title: 'Coffre publicitaire ouvert',
+    sub: `Série de ${result.streak} jour${result.streak > 1 ? 's' : ''}`,
+    body: `
+      <div class="ad-success">
+        <span class="ad-success__coin">${icon('gift', 'w-10 h-10 text-amber-600')}</span>
+        <p class="ad-success__amount">${formatMoney(result.cash)} + ${formatCoins(result.coins)}</p>
+        <p class="ad-success__sub">${result.weekly ? `Bonus de série : +${formatCoins(AD_STREAK_COINS)} supplémentaires.` : `Prochain bonus de série dans ${AD_STREAK_DAYS - (result.streak % AD_STREAK_DAYS)} jour${AD_STREAK_DAYS - (result.streak % AD_STREAK_DAYS) > 1 ? 's' : ''}.`}</p>
+      </div>`,
+    actions: [{ label: 'Fermer', className: 'btn-dark' }]
+  });
+}
+
 const ACTIONS = {
   'map-zoom-in': () => { if (S.map) S.map.zoomIn(); },
   'map-zoom-out': () => { if (S.map) S.map.zoomOut(); },
@@ -2697,6 +2747,7 @@ const ACTIONS = {
   'bank-sim': () => renderBankSimulator(),
   'ad-watch': () => watchAd(),
   'ad-claim': () => claimAd(),
+  'ad-chest': () => claimAdChestReward(),
   'bank-repay': () => confirmAction({
     title: 'Solder votre prêt ?',
     message: 'Le montant restant sera débité de votre trésorerie immédiatement.',

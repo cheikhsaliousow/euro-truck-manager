@@ -23,6 +23,9 @@ export const S = {
   adDay: 0,
   adsWatched: 0,
   adCoinsEarned: 0,
+  adChestDay: -1,
+  adStreak: 0,
+  adStreakLastDay: -1,
   transactions: [],
   totals: { revenue: 0, cost: 0, missions: 0, km: 0 },
 

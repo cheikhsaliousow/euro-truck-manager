@@ -32,7 +32,10 @@ import {
   restQuote, trainingQuote, DRIVER_CONTRACT_DAYS
 } from './drivers.js';
 import { incomeTaxSummary } from './tax.js';
-import { ADS_PER_DAY, AD_SECONDS, adProgress } from './ad-rewards.js';
+import {
+  ADS_PER_DAY, AD_SECONDS, AD_CHEST_CASH, AD_CHEST_COINS, AD_STREAK_DAYS, AD_STREAK_COINS,
+  adChestProgress, adProgress
+} from './ad-rewards.js';
 import {
   onlineEnabled, rankingPoints, refreshOnlineRanking, serverUrl, setOnlineEnabled, setServerUrl
 } from './online-ranking.js';
@@ -1457,8 +1460,31 @@ function adRewardsCard() {
     </div>`;
 }
 
+function adChestCard(progress, chest, streak) {
+  const ready = progress.remaining === 0 && chest.ready;
+  const claimed = chest.claimed;
+  const nextWeekly = AD_STREAK_DAYS - (streak % AD_STREAK_DAYS);
+  return `
+    <div class="ad-chest ${ready ? 'is-ready' : ''} ${claimed ? 'is-claimed' : ''}">
+      <div class="ad-chest__icon">${icon(ready ? 'gift' : claimed ? 'check' : 'lock', 'w-5 h-5')}</div>
+      <div class="min-w-0 flex-1">
+        <div class="flex flex-wrap items-center gap-2">
+          <p class="ad-chest__title">Coffre publicitaire du jour</p>
+          <span class="ad-chest__badge">${claimed ? 'Ouvert' : ready ? 'Prêt' : `${progress.remaining} pub${progress.remaining > 1 ? 's' : ''} restante${progress.remaining > 1 ? 's' : ''}`}</span>
+        </div>
+        <p class="ad-chest__text">Terminez les ${ADS_PER_DAY} publicités pour gagner <b>${formatMoney(AD_CHEST_CASH)}</b> et <b>${formatCoins(AD_CHEST_COINS)}</b>.</p>
+        <p class="ad-chest__streak">Série : <b>${streak} jour${streak > 1 ? 's' : ''}</b> · bonus de <b>${formatCoins(AD_STREAK_COINS)}</b> tous les ${AD_STREAK_DAYS} jours${nextWeekly < AD_STREAK_DAYS ? ` (dans ${nextWeekly} j)` : ''}</p>
+      </div>
+      <button type="button" class="ad-chest__button" data-action="ad-chest" ${ready ? '' : 'disabled'}>
+        ${ready ? `${icon('gift', 'w-3.5 h-3.5')} Ouvrir` : claimed ? 'Déjà ouvert' : '5 pubs requises'}
+      </button>
+    </div>`;
+}
+
 export function renderRewards() {
   const progress = adProgress(S.gameMinutes, S.adDay, S.adsWatched);
+  const chest = adChestProgress(S.gameMinutes, S.adChestDay);
+  const streak = Math.max(0, Number(S.adStreak) || 0);
   const earned = Number(S.adCoinsEarned) || 0;
   const summary = document.getElementById('rewards-summary');
   if (summary) {
@@ -1469,9 +1495,10 @@ export function renderRewards() {
           <p class="text-[24px] font-extrabold text-slate-900 tabular-nums leading-none mt-1">${formatCoins(S.coins || 0)}</p>
           <p class="text-[10px] text-slate-500 mt-1">Gagnées aujourd’hui : ${formatCoins(earned)} · pubs restantes : ${progress.remaining}/${ADS_PER_DAY}</p>
         </div>
-        <div class="flex items-center gap-2">
+        <div class="flex flex-wrap items-center gap-2">
           <span class="chip chip--amber">${progress.watched}/${ADS_PER_DAY} pubs</span>
-          <span class="chip chip--green">Total : ${formatCoins(S.coinsEarned || 0)}</span>
+          <span class="chip chip--green">Série : ${streak} j</span>
+          <span class="chip chip--slate">Total : ${formatCoins(S.coinsEarned || 0)}</span>
         </div>
       </div>`;
   }
@@ -1479,6 +1506,7 @@ export function renderRewards() {
   if (list) {
     list.innerHTML = `
       ${adRewardsCard()}
+      ${adChestCard(progress, chest, streak)}
       <div class="panel p-5 mt-3">
         <div class="flex items-start gap-3">
           <span class="w-10 h-10 rounded-xl bg-amber-50 text-amber-700 grid place-items-center shrink-0">${icon('sparkles', 'w-5 h-5')}</span>

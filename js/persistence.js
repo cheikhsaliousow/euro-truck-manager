@@ -162,6 +162,9 @@ function snapshot() {
     adDay: S.adDay,
     adsWatched: S.adsWatched,
     adCoinsEarned: S.adCoinsEarned,
+    adChestDay: S.adChestDay,
+    adStreak: S.adStreak,
+    adStreakLastDay: S.adStreakLastDay,
     transactions: S.transactions,
     totals: S.totals,
     tax: S.tax,
@@ -275,6 +278,9 @@ export function loadGame(slot = S.activeSaveSlot) {
   S.adDay = Number.isFinite(Number(saved.adDay)) ? Number(saved.adDay) : Math.floor(S.gameMinutes / 1440);
   S.adsWatched = Number(saved.adsWatched) || 0;
   S.adCoinsEarned = Number(saved.adCoinsEarned) || 0;
+  S.adChestDay = Number.isFinite(Number(saved.adChestDay)) ? Number(saved.adChestDay) : -1;
+  S.adStreak = Math.max(0, Number(saved.adStreak) || 0);
+  S.adStreakLastDay = Number.isFinite(Number(saved.adStreakLastDay)) ? Number(saved.adStreakLastDay) : -1;
   S.transactions = Array.isArray(saved.transactions) ? saved.transactions : [];
   S.totals = saved.totals || { revenue: 0, cost: 0, missions: 0, km: 0 };
   S.tax = saved.tax && typeof saved.tax === 'object'
