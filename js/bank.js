@@ -10,7 +10,7 @@ import { addTransaction } from './finance.js';
 import { notify, toast } from './feedback.js';
 import { clamp, formatMoney } from './utils.js';
 import { MINUTES_PER_DAY } from './clock.js';
-import { trackLoanRepaid } from './career.js';
+import { trackLoanRepaid, careerState } from './career.js';
 
 export const BANKS = [
   {
@@ -22,12 +22,17 @@ export const BANKS = [
     image: 'assets/banks/nordis.webp',
     icon: 'landmark',
     tone: 'emerald',
-    rate: 0.028,
+    rate: 0.032,
     min: 5000,
     max: 100000,
-    baseCapacity: 40000,
-    fleetRatio: 0.6,
+    baseCapacity: 20000,
+    fleetRatio: 0.5,
     minFleetValue: 0,
+    minDeliveries: 3,
+    minRevenue: 0,
+    minReputation: 45,
+    minLoansRepaid: 0,
+    apportRatio: 0.10,
     terms: [30, 60, 90]
   },
   {
@@ -39,12 +44,17 @@ export const BANKS = [
     image: 'assets/banks/helvia.webp',
     icon: 'banknote',
     tone: 'blue',
-    rate: 0.034,
+    rate: 0.038,
     min: 5000,
     max: 250000,
-    baseCapacity: 60000,
-    fleetRatio: 0.6,
+    baseCapacity: 40000,
+    fleetRatio: 0.5,
     minFleetValue: 60000,
+    minDeliveries: 15,
+    minRevenue: 40000,
+    minReputation: 55,
+    minLoansRepaid: 0,
+    apportRatio: 0.10,
     terms: [60, 120, 180]
   },
   {
@@ -56,12 +66,17 @@ export const BANKS = [
     image: 'assets/banks/atlas.webp',
     icon: 'landmark',
     tone: 'indigo',
-    rate: 0.040,
+    rate: 0.044,
     min: 5000,
     max: 500000,
-    baseCapacity: 90000,
-    fleetRatio: 0.6,
+    baseCapacity: 60000,
+    fleetRatio: 0.5,
     minFleetValue: 200000,
+    minDeliveries: 40,
+    minRevenue: 200000,
+    minReputation: 65,
+    minLoansRepaid: 1,
+    apportRatio: 0.10,
     terms: [90, 180, 270]
   },
   {
@@ -73,12 +88,17 @@ export const BANKS = [
     image: 'assets/banks/meridian.webp',
     icon: 'briefcase',
     tone: 'amber',
-    rate: 0.046,
+    rate: 0.050,
     min: 5000,
     max: 800000,
-    baseCapacity: 120000,
-    fleetRatio: 0.6,
+    baseCapacity: 80000,
+    fleetRatio: 0.5,
     minFleetValue: 400000,
+    minDeliveries: 100,
+    minRevenue: 500000,
+    minReputation: 75,
+    minLoansRepaid: 2,
+    apportRatio: 0.10,
     terms: [120, 240, 365]
   },
   {
@@ -90,12 +110,17 @@ export const BANKS = [
     image: 'assets/banks/orbis.webp',
     icon: 'globe-2',
     tone: 'emerald',
-    rate: 0.053,
+    rate: 0.058,
     min: 5000,
     max: 1200000,
-    baseCapacity: 150000,
-    fleetRatio: 0.6,
+    baseCapacity: 100000,
+    fleetRatio: 0.5,
     minFleetValue: 700000,
+    minDeliveries: 200,
+    minRevenue: 1000000,
+    minReputation: 85,
+    minLoansRepaid: 3,
+    apportRatio: 0.10,
     terms: [180, 365]
   }
 ];
@@ -125,20 +150,65 @@ export function bankCapacity(bankOrId, state = S) {
 export function bankStatus(bankOrId, state = S) {
   const bank = typeof bankOrId === 'string' ? bankById(bankOrId) : bankOrId;
   const fleetValue = fleetAssetValue(state);
+  const totals = state.totals || {};
+  const deliveries = Math.max(0, Number(totals.missions) || 0);
+  const revenue = Math.max(0, Number(totals.revenue) || 0);
+  const reputation = Math.max(0, Number(state.company && state.company.reputation) || 50);
+  const loansRepaid = Math.max(0, Number(careerState().loansRepaid) || 0);
   const minFleet = Math.max(0, Number(bank.minFleetValue) || 0);
   const capacity = bankCapacity(bank, state);
-  const eligible = capacity >= bank.min && fleetValue >= minFleet;
+  const requirements = [
+    {
+      id: 'deliveries',
+      label: 'Livraisons',
+      ok: deliveries >= bank.minDeliveries,
+      currentLabel: `${deliveries}`,
+      targetLabel: `${bank.minDeliveries}`
+    },
+    {
+      id: 'fleet',
+      label: 'Valeur de flotte',
+      ok: fleetValue >= minFleet,
+      currentLabel: formatMoney(fleetValue),
+      targetLabel: formatMoney(minFleet)
+    },
+    {
+      id: 'revenue',
+      label: 'Chiffre d’affaires',
+      ok: revenue >= bank.minRevenue,
+      currentLabel: formatMoney(revenue),
+      targetLabel: formatMoney(bank.minRevenue)
+    },
+    {
+      id: 'reputation',
+      label: 'Réputation',
+      ok: reputation >= bank.minReputation,
+      currentLabel: `${Math.round(reputation)}`,
+      targetLabel: `${Math.round(bank.minReputation)}`
+    },
+    {
+      id: 'loans',
+      label: 'Prêts remboursés',
+      ok: loansRepaid >= bank.minLoansRepaid,
+      currentLabel: `${loansRepaid}`,
+      targetLabel: `${bank.minLoansRepaid}`
+    }
+  ];
+  const missing = requirements.find(requirement => !requirement.ok);
+  const eligible = !missing && capacity >= bank.min;
   return {
     bank,
     fleetValue,
     capacity,
     minFleetValue: minFleet,
+    requirements,
     eligible,
+    missing,
     missingFleet: Math.max(0, minFleet - fleetValue),
     reason: eligible
       ? ''
-      : fleetValue < minFleet
-        ? `Flotte insuffisante : ${formatMoney(minFleet)} requis.`
+      : missing
+        ? `Condition non remplie : ${missing.label} ${missing.currentLabel} / ${missing.targetLabel}.`
         : `Montant disponible insuffisant (${formatMoney(capacity)}).`
   };
 }
@@ -155,6 +225,9 @@ export function quote(bankId, amount, termDays) {
   const interest = principal * bank.rate * (term / 365);
   const total = Math.round(principal + interest);
   const daily = principal > 0 ? Math.ceil(total / term) : 0;
+  const apport = principal > 0
+    ? Math.ceil(principal * Math.max(0, Number(bank.apportRatio) || 0))
+    : 0;
   return {
     bank,
     principal,
@@ -162,6 +235,8 @@ export function quote(bankId, amount, termDays) {
     interest: Math.round(interest),
     total,
     daily,
+    apport,
+    apportRatio: Math.max(0, Number(bank.apportRatio) || 0),
     capacity,
     eligible
   };
@@ -190,6 +265,12 @@ export function takeLoan(bankId, amount, termDays) {
   const offer = quote(bankId, amount, termDays);
   if (offer.principal < offer.bank.min) {
     toast(`Montant minimum : ${formatMoney(offer.bank.min)}.`, { icon: 'alert-triangle', tone: 'red' });
+    return false;
+  }
+  if (S.money < offer.apport) {
+    toast(`Apport de ${formatMoney(offer.apport)} requis en trésorerie.`, {
+      icon: 'banknote', tone: 'red'
+    });
     return false;
   }
   addTransaction(`Prêt ${offer.bank.name}`, offer.principal, { icon: 'landmark' });

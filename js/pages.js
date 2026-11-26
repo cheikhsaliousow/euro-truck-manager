@@ -838,12 +838,25 @@ function loanPanel() {
     </div>`;
 }
 
+function bankRequirementLabel(requirement) {
+  if (requirement.targetLabel === '0' || requirement.targetLabel === '0 €') return '';
+  if (requirement.id === 'deliveries') return `${requirement.targetLabel} livraisons`;
+  if (requirement.id === 'fleet') return `Flotte ${requirement.targetLabel}`;
+  if (requirement.id === 'revenue') return `CA ${requirement.targetLabel}`;
+  if (requirement.id === 'reputation') return `Rép. ${requirement.targetLabel}`;
+  if (requirement.id === 'loans') return `${requirement.targetLabel} prêt${Number(requirement.targetLabel) > 1 ? 's' : ''} soldé${Number(requirement.targetLabel) > 1 ? 's' : ''}`;
+  return `${requirement.targetLabel}`;
+}
+
 function bankCards() {
   return BANKS.map(bank => {
     const status = bankStatus(bank);
     const sample = status.eligible
       ? quote(bank.id, status.capacity, bank.terms[bank.terms.length - 1])
       : null;
+    const requirements = status.requirements
+      .map(requirement => ({ ...requirement, shortLabel: bankRequirementLabel(requirement) }))
+      .filter(requirement => requirement.shortLabel);
     return `
       <div class="bank-card ${status.eligible ? '' : 'is-locked'}">
         <div class="bank-card__media" style="--bank-color:${bank.color};--bank-accent:${bank.accent}">
@@ -857,12 +870,15 @@ function bankCards() {
             <div class="kv"><dt>Disponible</dt><dd>${status.eligible ? formatMoney(status.capacity) : '—'}</dd></div>
             <div class="kv"><dt>Plafond</dt><dd>${formatMoney(bank.max)}</dd></div>
             <div class="kv"><dt>Durées</dt><dd>${bank.terms.join(' / ')} jours</dd></div>
-            <div class="kv"><dt>Condition</dt><dd>${bank.minFleetValue > 0 ? `Flotte ≥ ${formatMoney(bank.minFleetValue)}` : 'Sans condition'}</dd></div>
-            ${sample ? `<div class="kv"><dt>Exemple max.</dt><dd>${formatMoney(sample.daily)} /jour</dd></div>` : ''}
+            <div class="kv"><dt>Apport</dt><dd>${Math.round((bank.apportRatio || 0) * 100)} %</dd></div>
+            ${sample ? `<div class="kv"><dt>Mensualité max.</dt><dd>${formatMoney(sample.daily)} /jour</dd></div>` : ''}
           </dl>
+          <div class="bank-card__reqs">
+            ${requirements.map(requirement => `<span class="bank-req ${requirement.ok ? 'is-ok' : 'is-missing'}">${icon(requirement.ok ? 'check' : 'x', 'w-2.5 h-2.5')} ${requirement.shortLabel}</span>`).join('')}
+          </div>
           ${!status.eligible ? `<p class="bank-card__reason">${esc(status.reason)}</p>` : ''}
           <button type="button" data-action="bank-open" data-bank="${bank.id}" class="btn-light w-full mt-3" ${status.eligible ? '' : 'disabled'}>
-            ${status.eligible ? 'Simuler un prêt' : 'Flotte insuffisante'}
+            ${status.eligible ? 'Demander ce prêt' : 'Conditions non remplies'}
           </button>
         </div>
       </div>`;

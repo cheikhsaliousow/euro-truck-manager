@@ -1771,7 +1771,9 @@ function previewLoan() {
   const termEl = document.getElementById('loan-term');
   if (!box || !amountEl || !termEl) return;
   const offer = quote(box.dataset.bank || BANKS[0].id, Number(amountEl.value), Number(termEl.value));
-  box.innerHTML = `Échéance <b class="text-slate-900">${formatMoney(offer.daily)}/jour</b> · coût total <b class="text-slate-900">${formatMoney(offer.total)}</b> · intérêts ${formatMoney(offer.interest)}`;
+  const apportOk = S.money >= offer.apport;
+  box.innerHTML = `Échéance <b class="text-slate-900">${formatMoney(offer.daily)}/jour</b> · coût total <b class="text-slate-900">${formatMoney(offer.total)}</b> · intérêts ${formatMoney(offer.interest)}<br>
+    <span class="${apportOk ? 'text-emerald-700' : 'text-rose-600 font-semibold'}">Apport ${Math.round(offer.apportRatio * 100)} % : ${formatMoney(offer.apport)} ${apportOk ? 'disponible' : 'insuffisant'}</span>`;
 }
 
 function openGarageChooser(truckId) {
@@ -2659,21 +2661,32 @@ const ACTIONS = {
     const capacity = status.capacity;
     const defaultAmount = Math.min(capacity, Math.max(bank.min, 50000));
     openModal({
-      title: `Prêt ${bank.name}`,
+      title: `Demande de prêt · ${bank.name}`,
       sub: `${(bank.rate * 100).toFixed(1)} % par an · ${bank.description}`,
       body: `
         <div class="space-y-3">
           <div class="rounded-xl bg-slate-50 px-3 py-2.5 text-[10px] text-slate-600">
-            Disponible : <b class="text-slate-900">${formatMoney(capacity)}</b> · condition :
-            ${bank.minFleetValue > 0 ? `flotte ≥ ${formatMoney(bank.minFleetValue)}` : 'aucune flotte exigée'}
+            Disponible : <b class="text-slate-900">${formatMoney(capacity)}</b> ·
+            apport demandé : <b class="text-slate-900">${Math.round((bank.apportRatio || 0) * 100)} %</b> ·
+            trésorerie : <b class="text-slate-900">${formatMoney(S.money)}</b>
+          </div>
+          <div class="rounded-xl border border-slate-200 px-3 py-2.5">
+            <p class="text-[8px] font-bold uppercase tracking-wider text-slate-500">Conditions</p>
+            <div class="mt-1.5 space-y-1">
+              ${status.requirements.filter(requirement => requirement.targetLabel !== '0' && requirement.targetLabel !== '0 €').map(requirement => `
+                <p class="flex items-center justify-between gap-2 text-[9px] ${requirement.ok ? 'text-emerald-700' : 'text-rose-600'}">
+                  <span class="inline-flex items-center gap-1">${icon(requirement.ok ? 'check' : 'x', 'w-3 h-3')} ${requirement.label}</span>
+                  <b>${requirement.currentLabel} / ${requirement.targetLabel}</b>
+                </p>`).join('')}
+            </div>
           </div>
           <div>
-            <label class="text-[9px] font-semibold uppercase tracking-wider text-slate-500 block mb-1">Montant</label>
+            <label class="text-[9px] font-semibold uppercase tracking-wider text-slate-500 block mb-1">Montant souhaité</label>
             <input id="loan-amount" type="number" min="${bank.min}" max="${capacity}" step="500" value="${defaultAmount}" data-action="loan-preview" data-action-on="input" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-[12px] outline-none focus:border-slate-400">
             <p class="text-[9px] text-slate-500 mt-1">De ${formatMoney(bank.min)} à ${formatMoney(capacity)}</p>
           </div>
           <div>
-            <label class="text-[9px] font-semibold uppercase tracking-wider text-slate-500 block mb-1">Durée</label>
+            <label class="text-[9px] font-semibold uppercase tracking-wider text-slate-500 block mb-1">Durée de remboursement</label>
             <select id="loan-term" data-action="loan-preview" data-action-on="change" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-[12px] outline-none focus:border-slate-400">
               ${bank.terms.map(days => `<option value="${days}">${days} jours</option>`).join('')}
             </select>
@@ -2683,7 +2696,7 @@ const ACTIONS = {
       actions: [
         { label: 'Annuler', className: 'btn-light' },
         {
-          label: 'Emprunter',
+          label: 'Valider l’emprunt',
           className: 'btn-dark',
           onClick: () => {
             const amountEl = document.getElementById('loan-amount');
