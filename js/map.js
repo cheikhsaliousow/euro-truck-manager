@@ -90,6 +90,41 @@ function cityTier(city) {
   return city.tier || 3;
 }
 
+function cityPhotoSlug(name) {
+  return String(name || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[łŁ]/g, 'l')
+    .replace(/[øØ]/g, 'o')
+    .replace(/[ß]/g, 'ss')
+    .replace(/[æÆ]/g, 'ae')
+    .replace(/[œŒ]/g, 'oe')
+    .replace(/[đĐ]/g, 'd')
+    .replace(/[ðÐ]/g, 'd')
+    .replace(/[þÞ]/g, 'th')
+    .replace(/[ı]/g, 'i')
+    .toLowerCase()
+    .replace(/['’]/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+}
+
+function cityInitials(name) {
+  const words = String(name || '').trim().split(/[\s-]+/).filter(Boolean);
+  if (words.length >= 2) return ((words[0][0] || '') + (words[1][0] || '')).toUpperCase();
+  return String(name || '').slice(0, 2).toUpperCase();
+}
+
+/* Photo de la ville : les images embarquées viennent d'Euro Coach Manager. */
+function cityPhotoBlock(city) {
+  const slug = cityPhotoSlug(city.name);
+  return `<div class="city-popup__photo">
+        <img src="assets/cities/${slug}.webp" alt="${city.name}" loading="lazy"
+          onerror="this.closest('.city-popup__photo').classList.add('is-empty');this.remove();">
+        <span class="city-popup__initials">${cityInitials(city.name)}</span>
+      </div>`;
+}
+
 function cityPopup(city) {
   const country = countryName(city);
   const region = city.region && city.region !== country ? city.region : '';
@@ -98,6 +133,7 @@ function cityPopup(city) {
   if (!activeContinent) {
     return `
       <div class="city-popup">
+        ${cityPhotoBlock(city)}
         <div class="city-popup__name">${city.name}</div>
         ${region ? `<div class="city-popup__region">${region}</div>` : ''}
         <div class="city-popup__country">${countryFlagSVG(city.country, 11)} ${country}</div>
@@ -112,6 +148,7 @@ function cityPopup(city) {
   const offersHere = S.offers.filter(offer => offer.fromName === city.name).length;
   return `
     <div class="city-popup">
+      ${cityPhotoBlock(city)}
       <div class="city-popup__name">${city.name}</div>
       ${region ? `<div class="city-popup__region">${region}</div>` : ''}
       <div class="city-popup__country">${countryFlagSVG(city.country, 11)} ${country}</div>
