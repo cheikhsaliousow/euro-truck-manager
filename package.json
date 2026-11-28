@@ -1,0 +1,14 @@
+{
+  "name": "euro-truck-manager",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Euro Truck Manager — jeu de gestion de flotte de camions (web + PWA)",
+  "scripts": {
+    "start": "node serve.js",
+    "serve": "node serve.js",
+    "check": "node scripts/check.mjs"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
