@@ -201,6 +201,18 @@ function card({ title, subtitle, amount, coins = 0, buttonLabel, disabled, badge
   return wrapper;
 }
 
+/* Sous-titre de la carte « Récompenses » du menu Plus. */
+export function updatePlusRewardsHint() {
+  const el = document.getElementById('plus-rewards-hint');
+  if (!el) return;
+  const status = getDailyRewardStatus();
+  const extras = getDailyExtraStatus();
+  const available = (status.claimed ? 0 : 1) + extras.filter(item => !item.claimed).length;
+  el.textContent = available <= 0
+    ? 'Tout est récupéré aujourd’hui. Revenez demain.'
+    : `${available} récompense${available > 1 ? 's' : ''} disponible${available > 1 ? 's' : ''} aujourd’hui.`;
+}
+
 export function renderDailyRewards() {
   const summary = document.getElementById('rewards-summary');
   const list = document.getElementById('rewards-list');
@@ -249,4 +261,11 @@ export function renderDailyRewards() {
       }));
     });
   }
+
+  updatePlusRewardsHint();
+}
+
+if (typeof document !== 'undefined') {
+  setTimeout(updatePlusRewardsHint, 1500);
+  setInterval(updatePlusRewardsHint, 60000);
 }
