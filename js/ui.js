@@ -45,6 +45,7 @@ import {
 import {
   LOYALTY_DAYS, claimLoyalty, loyaltyPhoto, loyaltyReward, unlockLoyalty
 } from './ad-loyalty.js';
+import { getDailyExtraStatus, getDailyRewardStatus } from './daily-reward.js';
 import { recordCoinDelta } from './anti-cheat.js';
 import { leaveOnlineRanking, setOnlineEnabled, setServerUrl } from './online-ranking.js';
 import { hasGarageIn } from './sites.js';
@@ -483,15 +484,18 @@ function updateRewardsButton() {
   const button = document.getElementById('rewards-button');
   const badge = document.getElementById('rewards-notification-badge');
   if (!badge) return;
-  const progress = adProgress(S.gameMinutes, S.adDay, S.adsWatched);
-  const chest = adChestProgress(S.gameMinutes, S.adChestDay);
-  const loyaltyReady = !!S.adLoyaltyReady && (Number(S.adLoyaltyProgress) || 0) < LOYALTY_DAYS;
-  const available = progress.remaining
-    + (progress.remaining === 0 && chest.ready ? 1 : 0)
-    + (loyaltyReady ? 1 : 0);
+  /* Système Euro Coach : 1 récompense principale + 2 bonus par jour. */
+  const status = getDailyRewardStatus();
+  const extras = getDailyExtraStatus();
+  const available = (status.claimed ? 0 : 1) + extras.filter(item => !item.claimed).length;
   badge.textContent = String(available);
   badge.classList.toggle('hidden', available <= 0);
-  if (button) button.classList.toggle('has-rewards', available > 0);
+  if (button) {
+    button.classList.toggle('has-rewards', available > 0);
+    button.title = available > 0
+      ? `${available} récompense${available > 1 ? 's' : ''} à récupérer`
+      : 'Récompenses du jour récupérées';
+  }
 }
 
 function renderHeader() {
