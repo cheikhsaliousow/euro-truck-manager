@@ -15,6 +15,7 @@ import {
   formatDuration, formatKm, formatMoney, formatSignedMoney, formatTonnes, formatCoins, formatNumber,
   escapeHtml as esc, clamp
 } from './utils.js';
+import { renderDailyRewards } from './daily-reward.js';
 import { BANKS, bankStatus, currentLoan, loanProgress, quote } from './bank.js';
 import { objectives, objectivesSummary } from './objectives.js';
 import { settings } from './settings.js';
@@ -1571,64 +1572,9 @@ function adChestCard(progress, chest, streak) {
 }
 
 export function renderRewards() {
-  const progress = adProgress(S.gameMinutes, S.adDay, S.adsWatched);
-  const chest = adChestProgress(S.gameMinutes, S.adChestDay);
-  const streak = Math.max(0, Number(S.adStreak) || 0);
-  const earned = Number(S.adCoinsEarned) || 0;
-  const summary = document.getElementById('rewards-summary');
-  if (summary) {
-    const chestReady = chest.ready && progress.remaining === 0;
-    const segments = Array.from({ length: ADS_PER_DAY }, (_, index) =>
-      `<span class="${index < progress.watched ? 'is-on' : ''}"></span>`).join('');
-    summary.innerHTML = `
-      <div class="rw-hero">
-        <div class="rw-hero__glow"></div>
-        <div class="rw-hero__top">
-          <div class="rw-hero__wallet">
-            <span class="rw-hero__coin">${coinIcon(34)}</span>
-            <div>
-              <p class="rw-hero__label">Pièces disponibles</p>
-              <p class="rw-hero__amount">${formatCoins(S.coins || 0)}</p>
-            </div>
-          </div>
-          <div class="rw-hero__today">
-            <p class="rw-hero__today-label">Gagnées aujourd’hui</p>
-            <p class="rw-hero__today-value">${coinIcon(15)} ${formatCoins(earned)}</p>
-          </div>
-        </div>
-        <div class="rw-hero__progress">
-          <div class="rw-hero__segments">${segments}</div>
-          <span class="rw-hero__count">${progress.watched}/${ADS_PER_DAY}</span>
-        </div>
-        <div class="rw-hero__foot">
-          <span>${progress.remaining > 0
-            ? `${progress.remaining} publicité${progress.remaining > 1 ? 's' : ''} encore aujourd’hui`
-            : chestReady
-              ? `Coffre du jour prêt à ouvrir`
-              : `Toutes les publicités du jour sont faites`}</span>
-          <span class="rw-hero__streak">${icon('flame', 'w-3.5 h-3.5')} Série ${streak} jour${streak > 1 ? 's' : ''}</span>
-        </div>
-      </div>`;
-  }
-  const list = document.getElementById('rewards-list');
-  if (list) {
-    list.innerHTML = `
-      ${loyaltyCard()}
-      ${adRewardsCard()}
-      ${adChestCard(progress, chest, streak)}`;
-  }
-  requestAnimationFrame(() => {
-    const track = document.getElementById('ad-loyalty-track');
-    if (!track) return;
-    const current = track.querySelector('.ad-loyalty__tile.is-current')
-      || track.querySelector('.ad-loyalty__tile:last-child');
-    if (!current) return;
-    const trackRect = track.getBoundingClientRect();
-    const tileRect = current.getBoundingClientRect();
-    const left = tileRect.left - trackRect.left + track.scrollLeft
-      - (track.clientWidth - tileRect.width) / 2;
-    track.scrollLeft = Math.max(0, left);
-  });
+  /* Système Euro Coach Manager : 3 récompenses par jour réel
+     (1 principale + 2 bonus en argent via publicité de 30 s). */
+  renderDailyRewards();
 }
 
 /* ────────────────────────── Exploitation ────────────────────────── */
